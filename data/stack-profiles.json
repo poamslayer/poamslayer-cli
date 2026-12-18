@@ -1,0 +1,44 @@
+{
+  "Microsoft Entra ID": [
+    "idp_directory",
+    "mfa",
+    "pam_admin"
+  ],
+  "Microsoft Intune": [
+    "mdm_endpoint_cfg",
+    "patch_mgmt",
+    "disk_encryption",
+    "app_allowlist"
+  ],
+  "Microsoft 365 GCC High": [
+    "csp",
+    "app_rbac",
+    "dlp_info_prot"
+  ],
+  "Microsoft Defender for Endpoint": [
+    "edr_av",
+    "vuln_mgmt",
+    "dns_web_filter"
+  ],
+  "Active Directory (On-Prem + GPO)": [
+    "idp_directory",
+    "mdm_endpoint_cfg",
+    "ntp_time"
+  ],
+  "Firewall / NGFW": [
+    "firewall_ngfw",
+    "vpn_remote",
+    "dns_web_filter"
+  ],
+  "EDR": [
+    "edr_av",
+    "vuln_mgmt"
+  ],
+  "SIEM / SOC": [
+    "siem_logging",
+    "esp_msp"
+  ],
+  "Policy & SOP Pack": [
+    "policy_sop"
+  ]
+}
