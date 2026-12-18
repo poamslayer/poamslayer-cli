@@ -1,28 +1,111 @@
 # poamslayer
 
-An agent-friendly CMMC Level 2 CLI for Node.js 22.12+. The lookup commands run offline against the bundled assessment data.
+`poamslayer` helps consultants and IT teams turn CMMC Level 2 discovery notes
+into a system security plan (SSP), an evidence matrix, and a list of work to
+finish. It ships the 110 NIST SP 800-171 Rev. 2 controls and 320 assessment
+objectives, keeps each customer's control records in YAML, and checks for
+missing organization-defined parameters (ODPs), unaddressed asset exceptions,
+and broken evidence links.
 
-Run `npm ci`, then `npm test` to compile and test. Try `node dist/cli.js --help` or `npx --offline --package=. poamslayer --version`. Once published, use `npx poamslayer --help`.
+The CLI runs locally after installation. It uses the facts, statuses, and
+evidence paths you record. Collect and review your own evidence and confirm
+applicability and responsibility against the customer's actual boundary.
 
-Command results use compact JSON on stdout. Use `--pretty` for indentation and `--dry-run` to preview writes. Diagnostics go to stderr. Failures return a nonzero exit code.
+## Quickstart
 
-## Lookups
+Use Node.js 22.12 or later. The npm quickstart applies once the package is published.
 
-- `poamslayer search "session lock" --limit 3` ranks matching objectives.
-- `poamslayer get "AC.L2-3.1.10[b]" --guidance` returns the objective and practitioner guidance. Use a control ID to retrieve every objective under that control.
-- `poamslayer stack "Entra ID,Intune"` reports coverage by role, Technology gaps, and strict ODPs. Use `--preset m365-gcch` for the full preset and `--role E` to show only enforcer matches.
-- `poamslayer schema` lists available schemas. Pass a name such as `environment` to emit its JSON Schema.
+```bash
+npx poamslayer search "session lock" --limit 3
+npx poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run
+npx poamslayer init "Acme Precision Machining" --stack m365-gcch
+cd acme-precision-machining
+```
 
-## Client workspaces
+Review the sample assets in `environment.yaml` and enter the customer's actual
+boundary and dependencies. Retrieve an objective and record the confirmed
+parameter. This example uses a 15-minute timeout from the client's own policy.
 
-Run `poamslayer init "Acme Precision Machining" --dry-run` to preview the workspace. Omit `--dry-run` to write the starter graph, 110 control YAML files, and all 14 DIBCAC evidence folders. The default directory is derived from the client name. Use `--dir ./path` to choose a different location.
+```bash
+npx poamslayer get '3.1.10[a]' --guidance
+npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
+npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2'
+npx poamslayer check --group-by stakeholder
+```
 
-The default stack is `m365-gcch`. Use `--stack "Entra ID,Intune,SIEM"` to select products directly. An existing scaffold file stops initialization unless it is an empty `environment.yaml` placeholder. Review the sample assets and planned exceptions in the generated workspace before using it for an assessment.
+Use the agenda for follow-up discovery. When you've recorded the answers and
+linked the evidence, run `npx poamslayer check --strict-evidence` and review the
+returned gaps, warnings, and score. Preview and generate the SSP with
+`npx poamslayer render ssp --format docx --dry-run`, then rerun without
+`--dry-run`. Exports go in `exports/` by default.
 
-## Data
+To try the source checkout, run `npm ci` and `npm test`, then replace
+`npx poamslayer` with `node /path/to/poamslayer/dist/cli.js` in the examples.
 
-The checked-in bundle works without access to the source repositories. Maintainers can regenerate it with `npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements`. Without arguments the script uses the original local source paths.
+## Commands
 
-Each control in `data/cmmc-l2.json` carries metadata, Markdown guidance blocks and its objectives. Empty guidance arrays indicate absent sections. Null Level 1 mappings and SPRS scores and conditional POA&M eligibility text are preserved. ODP flags mark objectives that define a parameter or rule. Product categories are in `data/stack-profiles.json`.
+| Command | Use it to |
+| --- | --- |
+| `search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
+| `get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
+| `stack [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
+| `schema [type]` | List schemas or print one, such as `environment` or `objective-set`. |
+| `init <client> [--stack <preset-or-products>] [--dir <path>]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
+| `set <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
+| `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
+| `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
 
-MIT license.
+Use `--help` on a command to see its options. Results are compact JSON on
+stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
+exit nonzero. An audit can exit zero with open gaps. `init`, `set`, and
+`render` support `--dry-run`.
+
+Render targets and formats are `ssp` (MD, HTML, DOCX, PDF),
+`evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), and `build-plan` (MD, HTML).
+
+## Control-plane graph
+
+In `environment.yaml`, dependency keys point to named control planes or to
+explicit exceptions. This excerpt models centralized sign-in for the ERP with
+local ERP roles, and a CAD server with local accounts and manual configuration.
+
+```yaml
+schema_version: 1
+customer:
+  name: Acme Precision Machining
+  boundary: Engineering CUI enclave
+control_planes:
+  idp:
+    product: Microsoft Entra ID
+    categories: [idp_directory, mfa, pam_admin]
+assets:
+  - id: erp-app
+    type: cui_application
+    name: JobBOSS2 Cloud ERP
+    auth_via: idp
+    app_rbac: local
+  - id: cad-server
+    type: server
+    name: On-premises SolidWorks PDM CAD server
+    auth_via: standalone
+    managed_by: manual
+```
+
+See the [Acme discovery example](examples/acme-precision/) for the full graph
+and two synthetic meetings. A stack match helps identify possible mechanisms.
+Use the actual configuration and evidence to substantiate implementation.
+
+## Use with an agent
+
+Copy [`skills/poamslayer-cli/SKILL.md`](skills/poamslayer-cli/SKILL.md) into your
+agent's skills directory, or point the agent at that file. Provide the discovery
+transcript and the customer workspace path through your approved workflow.
+The skill walks the agent through retrieving objective text, previewing
+updates, building a stakeholder agenda, and rendering deliverables after
+follow-up.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the data and resolver design and
+[CONTRIBUTING.md](CONTRIBUTING.md) for adding vendor profiles. The checked-in
+data bundle is sufficient to build and test the CLI.
+
+[MIT License](LICENSE)
