@@ -1,0 +1,264 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parse } from 'yaml';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { loadDataset } from '../src/data.js';
+import { createResolver, resolveDependencies } from '../src/resolver.js';
+import { controlSchema, environmentSchema, type Environment } from '../src/workspace-schema.js';
+
+const dataset = loadDataset();
+const objectives = dataset.controls.flatMap(control => control.objectives);
+const cli = resolve('dist/cli.js');
+let temp: string;
+
+beforeEach(() => { temp = mkdtempSync(join(tmpdir(), 'poamslayer-test-')); });
+afterEach(() => { rmSync(temp, { recursive: true, force: true }); });
+
+function run(...args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd: temp, encoding: 'utf8' });
+}
+
+function readYaml(path: string) {
+  return parse(readFileSync(path, 'utf8'));
+}
+
+const evidenceFolders = [
+  '01-AC-Access-Control',
+  '02-AT-Awareness-and-Training',
+  '03-AU-Audit-and-Accountability',
+  '04-CM-Configuration-Management',
+  '05-IA-Identification-and-Authentication',
+  '06-IR-Incident-Response',
+  '07-MA-Maintenance',
+  '08-MP-Media-Protection',
+  '09-PS-Personnel-Security',
+  '10-PE-Physical-Protection',
+  '11-RA-Risk-Assessment',
+  '12-CA-Security-Assessment',
+  '13-SC-System-and-Communications-Protection',
+  '14-SI-System-and-Information-Integrity',
+];
+
+test('CLI init dry run returns the planned tree and writes zero files', () => {
+  const workspace = join(temp, 'acme-precision-machining');
+  const preview = run('init', ' Acme Precision Machining ', '--dry-run');
+  expect(preview).toMatchObject({ status: 0, stderr: '' });
+  expect(preview.stdout.trim().split('\n')).toHaveLength(1);
+  expect(JSON.parse(preview.stdout)).toMatchObject({
+    workspace,
+    dry_run: true,
+    environment_file: 'environment.yaml',
+    control_files: 110,
+    objectives: 320,
+    evidence_folders: 14,
+    exceptions: expect.any(Number),
+    evidence_directories: evidenceFolders.map(folder => join('evidence', folder)),
+  });
+  expect(readdirSync(temp)).toEqual([]);
+});
+
+test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all 14 evidence directories', () => {
+  const workspace = join(temp, 'client workspace');
+  mkdirSync(workspace);
+  const result = run('init', 'Acme Precision Machining', '--dir', workspace, '--pretty');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const summary = JSON.parse(result.stdout);
+  expect(summary).toMatchObject({ workspace, dry_run: false, control_files: 110, objectives: 320, evidence_folders: 14 });
+
+  const environment = environmentSchema.parse(readYaml(join(workspace, 'environment.yaml')));
+  expect(environment.customer).toMatchObject({ name: 'Acme Precision Machining', preset: 'm365-gcch' });
+  expect(environment.control_planes).toMatchObject({
+    idp: { product: 'Microsoft Entra ID' },
+    mdm: { product: 'Microsoft Intune' },
+    csp: { product: 'Microsoft 365 GCC High' },
+    edr: { product: 'Microsoft Defender for Endpoint' },
+    policy: { product: 'Policy & SOP Pack' },
+  });
+
+  expect(readdirSync(join(workspace, 'evidence')).sort()).toEqual(evidenceFolders);
+  for (const family of evidenceFolders) {
+    expect(readdirSync(join(workspace, 'evidence', family))).toEqual(['.gitkeep']);
+  }
+
+  const controlRoot = join(workspace, 'controls');
+  const families = readdirSync(controlRoot).sort();
+  expect(families).toEqual(evidenceFolders.map(name => name.slice(0, 5)));
+  const records = families.flatMap(family => readdirSync(join(controlRoot, family)).map(file => {
+    const record = controlSchema.parse(readYaml(join(controlRoot, family, file)));
+    expect(file).toBe(`${record.control_id}.yaml`);
+    return record;
+  }));
+  expect(records).toHaveLength(110);
+  const generated = Object.assign({}, ...records.map(record => record.objectives));
+  expect(Object.keys(generated).sort()).toEqual(objectives.map(objective => objective.objective_id).sort());
+  for (const objective of objectives) {
+    expect(generated[objective.objective_id]).toMatchObject({
+      pptdf: objective.pptdf,
+      odp_required: objective.odp_required,
+      odp_value: '',
+      status: 'planned',
+      evidence: [],
+    });
+  }
+  expect(generated['3.1.10[b]']).toMatchObject({
+    mechanism: expect.stringContaining('Microsoft Intune'),
+    target_assets: ['cui-workstations'],
+    exceptions: [expect.objectContaining({ asset_id: 'cad-server', reason: expect.stringContaining('managed_by: manual') })],
+  });
+  expect(summary.exceptions).toBe(records.flatMap(record => Object.values(record.objectives))
+    .reduce((count, objective) => count + objective.exceptions.length, 0));
+});
+
+test('CLI init supports an explicit product list and refuses to overwrite an existing workspace', () => {
+  const result = run('init', 'Custom Client', '--stack', 'Active Directory,EDR,SIEM');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const workspace = join(temp, 'custom-client');
+  const environmentFile = join(workspace, 'environment.yaml');
+  const original = readFileSync(environmentFile, 'utf8');
+  const environment = environmentSchema.parse(parse(original));
+  expect(environment.customer.preset).toBeUndefined();
+  expect(environment.control_planes.idp.product).toBe('Active Directory (On-Prem + GPO)');
+  expect(environment.control_planes.mdm.product).toBe('Active Directory (On-Prem + GPO)');
+  expect(environment.control_planes.siem.product).toBe('SIEM / SOC');
+  expect(run('init', 'Custom Client')).toMatchObject({
+    status: 1,
+    stdout: '',
+    stderr: expect.stringContaining('environment.yaml'),
+  });
+  expect(readFileSync(environmentFile, 'utf8')).toBe(original);
+});
+
+test('CLI init can fill an empty environment placeholder', () => {
+  const workspace = join(temp, 'acme');
+  const environment = join(workspace, 'environment.yaml');
+  mkdirSync(workspace);
+  writeFileSync(environment, '');
+  expect(run('init', 'Acme', '--dry-run')).toMatchObject({ status: 0, stderr: '' });
+  expect(readdirSync(workspace)).toEqual(['environment.yaml']);
+  expect(readFileSync(environment, 'utf8')).toBe('');
+  expect(run('init', 'Acme')).toMatchObject({ status: 0, stderr: '' });
+  expect(environmentSchema.parse(readYaml(environment)).customer.name).toBe('Acme');
+  expect(readdirSync(workspace).sort()).toEqual(['controls', 'environment.yaml', 'evidence']);
+});
+
+test('CLI init checks for scaffold collisions before writing any file', () => {
+  const workspace = join(temp, 'acme');
+  const folder = join(workspace, 'controls', '14-SI');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, '3.14.7.yaml'), 'existing control\n');
+  expect(run('init', 'Acme')).toMatchObject({
+    status: 1,
+    stdout: '',
+    stderr: expect.stringContaining('3.14.7.yaml'),
+  });
+  expect(existsSync(join(workspace, 'environment.yaml'))).toBe(false);
+  expect(existsSync(join(workspace, 'evidence'))).toBe(false);
+  expect(readFileSync(join(folder, '3.14.7.yaml'), 'utf8')).toBe('existing control\n');
+});
+
+function graph(): Environment {
+  return environmentSchema.parse({
+    schema_version: 1,
+    customer: { name: 'Acme', boundary: 'CUI enclave' },
+    control_planes: {
+      idp: { product: 'Microsoft Entra ID', categories: ['idp_directory', 'mfa', 'pam_admin'] },
+      mdm: { product: 'Microsoft Intune', categories: ['mdm_endpoint_cfg', 'patch_mgmt'] },
+      edr: { product: 'Microsoft Defender for Endpoint', categories: ['edr_av', 'vuln_mgmt'] },
+      siem: { product: 'SIEM / SOC', categories: ['siem_logging', 'esp_msp'] },
+    },
+    assets: [
+      ...Array.from({ length: 5 }, (_, index) => ({
+        id: `app-${index + 1}`,
+        type: 'cui_application',
+        auth_via: 'idp',
+        logs_to: 'siem',
+        ...(index === 0 && { app_rbac: 'local' }),
+      })),
+      {
+        id: 'laptops', type: 'workstations', count: 25,
+        auth_via: 'idp', managed_by: 'mdm', protected_by: 'edr', logs_to: 'siem',
+      },
+      {
+        id: 'cad-server', type: 'server',
+        auth_via: 'standalone', managed_by: 'manual', protected_by: 'none', logs_to: 'none',
+      },
+    ],
+  });
+}
+
+function objective(id: string) {
+  return objectives.find(row => row.objective_id === id)!;
+}
+
+test('control-plane resolver links five SSO apps and 25 managed laptops to their named planes', () => {
+  const environment = graph();
+  const links = resolveDependencies(environment);
+  const apps = links.filter(({ asset }) => asset.type === 'cui_application');
+  expect(apps).toHaveLength(5);
+  for (const app of apps) {
+    expect(app.links.get('auth_via')).toMatchObject({ kind: 'plane', plane_id: 'idp', plane: { product: 'Microsoft Entra ID' } });
+    expect(app.links.get('logs_to')).toMatchObject({ kind: 'plane', plane_id: 'siem' });
+  }
+  const laptops = links.find(({ asset }) => asset.id === 'laptops')!;
+  expect(laptops.asset.count).toBe(25);
+  expect(laptops.links.get('managed_by')).toMatchObject({ kind: 'plane', plane_id: 'mdm', plane: { product: 'Microsoft Intune' } });
+  expect(laptops.links.get('protected_by')).toMatchObject({ kind: 'plane', plane_id: 'edr' });
+
+  const resolve = createResolver(environment);
+  const auth = resolve(objective('3.1.1[d]'));
+  expect(auth.mechanism).toContain('Microsoft Entra ID (E/S)');
+  expect(auth.target_assets).toEqual(['app-1', 'app-2', 'app-3', 'app-4', 'app-5', 'laptops']);
+  expect(auth.exceptions.map(exception => exception.asset_id)).toEqual(['cad-server']);
+  for (const id of ['3.1.10[b]', '3.1.10[c]', '3.4.2[b]']) {
+    const managed = resolve(objective(id));
+    expect(managed.mechanism).toContain('Microsoft Intune (E)');
+    expect(managed.target_assets).toContain('laptops');
+    expect(managed.exceptions.some(exception => exception.asset_id === 'laptops')).toBe(false);
+  }
+});
+
+test('control-plane resolver flags standalone, manual, missing EDR and missing log forwarding', () => {
+  const resolve = createResolver(graph());
+  const cases = [
+    ['3.1.1[d]', 'auth_via: standalone'],
+    ['3.1.8[b]', 'auth_via: standalone'],
+    ['3.5.3[b]', 'auth_via: standalone'],
+    ['3.5.10[b]', 'auth_via: standalone'],
+    ['3.1.10[b]', 'managed_by: manual'],
+    ['3.1.10[c]', 'managed_by: manual'],
+    ['3.4.2[a]', 'managed_by: manual'],
+    ['3.4.2[b]', 'managed_by: manual'],
+    ['3.14.2[b]', 'protected_by: none'],
+    ['3.3.1[c]', 'logs_to: none'],
+  ];
+  for (const [id, reason] of cases) {
+    expect(resolve(objective(id)).exceptions, id).toContainEqual({
+      asset_id: 'cad-server', reason: expect.stringContaining(reason), status: 'planned', mechanism: '',
+    });
+  }
+  expect(resolve(objective('3.1.10[a]')).exceptions).toEqual([]);
+});
+
+test('control-plane resolver keeps local application RBAC visible even with SSO', () => {
+  const resolve = createResolver(graph());
+  for (const id of ['3.1.2[b]', '3.1.5[b]']) {
+    const state = resolve(objective(id));
+    expect(state.mechanism).toContain('Microsoft Entra ID');
+    expect(state.exceptions).toContainEqual({
+      asset_id: 'app-1',
+      reason: expect.stringContaining('app_rbac: local'),
+      mechanism: '',
+      status: 'planned',
+    });
+    expect(state.exceptions.some(exception => exception.asset_id === 'app-2')).toBe(false);
+  }
+});
+
+test('environment schema and resolver reject dangling dependency references', () => {
+  const environment = graph();
+  environment.assets[0].auth_via = 'missing-idp';
+  expect(environmentSchema.safeParse(environment).success).toBe(false);
+  expect(() => resolveDependencies(environment)).toThrow(/app-1.*missing-idp.*auth_via/);
+});

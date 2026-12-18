@@ -13,6 +13,12 @@ Command results use compact JSON on stdout. Use `--pretty` for indentation and `
 - `poamslayer stack "Entra ID,Intune"` reports coverage by role, Technology gaps, and strict ODPs. Use `--preset m365-gcch` for the full preset and `--role E` to show only enforcer matches.
 - `poamslayer schema` lists available schemas. Pass a name such as `environment` to emit its JSON Schema.
 
+## Client workspaces
+
+Run `poamslayer init "Acme Precision Machining" --dry-run` to preview the workspace. Omit `--dry-run` to write the starter graph, 110 control YAML files, and all 14 DIBCAC evidence folders. The default directory is derived from the client name. Use `--dir ./path` to choose a different location.
+
+The default stack is `m365-gcch`. Use `--stack "Entra ID,Intune,SIEM"` to select products directly. An existing scaffold file stops initialization unless it is an empty `environment.yaml` placeholder. Review the sample assets and planned exceptions in the generated workspace before using it for an assessment.
+
 ## Data
 
 The checked-in bundle works without access to the source repositories. Maintainers can regenerate it with `npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements`. Without arguments the script uses the original local source paths.

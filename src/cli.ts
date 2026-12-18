@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import { loadDataset, loadProfiles, roleSchema, type Role } from './data.js';
 import { get, schema, search } from './lookup.js';
 import { output, status } from './output.js';
-import { matchProducts, stack } from './stack.js';
+import { isStackPreset, matchProducts, stack } from './stack.js';
+import { init } from './workspace.js';
 
 const { version } = createRequire(import.meta.url)('../package.json');
 const program = new Command()
@@ -46,8 +47,18 @@ program.command('schema [type]')
   .description('Show data schemas')
   .action((type?: string) => print(schema(type)));
 
+program.command('init <client>')
+  .description('Create a client workspace')
+  .option('--stack <preset|products>', 'Named preset or list of products', 'm365-gcch')
+  .option('--dir <path>', 'Workspace directory')
+  .action((client: string, options: { stack: string; dir?: string }) => {
+    const selection = options.stack.trim().toLowerCase();
+    const preset = isStackPreset(selection) ? selection : undefined;
+    const products = matchProducts(loadProfiles(), preset ? [] : [options.stack], preset);
+    print(init(loadDataset(), products, { client, dir: options.dir, preset, dryRun: !!program.opts().dryRun }));
+  });
+
 for (const [signature, description] of [
-  ['init <client>', 'Create a client workspace'],
   ['set', 'Update assessment data'],
   ['check', 'Validate a workspace'],
   ['render', 'Generate assessment documents'],

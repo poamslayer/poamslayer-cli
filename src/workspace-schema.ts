@@ -8,6 +8,15 @@ const plane = z.strictObject({
   categories: z.array(text).min(1),
 });
 
+export const dependencies = {
+  auth_via: 'standalone',
+  managed_by: 'manual',
+  protected_by: 'none',
+  logs_to: 'none',
+} as const;
+
+export type Dependency = keyof typeof dependencies;
+
 const asset = z.strictObject({
   id: text,
   type: text,
@@ -30,6 +39,24 @@ export const environmentSchema = z.strictObject({
   }),
   control_planes: z.record(text, plane),
   assets: z.array(asset),
+}).superRefine(({ assets, control_planes }, context) => {
+  const ids = new Set<string>();
+  for (const [index, asset] of assets.entries()) {
+    if (ids.has(asset.id)) {
+      context.addIssue({ code: 'custom', path: ['assets', index, 'id'], message: `Duplicate asset ID "${asset.id}"` });
+    }
+    ids.add(asset.id);
+    for (const dependency of Object.keys(dependencies) as Dependency[]) {
+      const reference = asset[dependency];
+      if (reference !== undefined && reference !== dependencies[dependency] && !Object.hasOwn(control_planes, reference)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['assets', index, dependency],
+          message: `Unknown control plane "${reference}"`,
+        });
+      }
+    }
+  }
 });
 
 const status = z.enum(['implemented', 'planned', 'inherited', 'shared', 'na']);
