@@ -11,7 +11,7 @@ import { loadDataset, loadProfiles, roleSchema, type Role } from './data.js';
 import { get, schema, search } from './lookup.js';
 import { output, status } from './output.js';
 import { isStackPreset, matchProducts, stack } from './stack.js';
-import { init } from './workspace.js';
+import { init, workspaceDirectory } from './workspace.js';
 
 const { version } = createRequire(import.meta.url)('../package.json');
 const program = new Command()
@@ -61,18 +61,21 @@ program.command('init <client>')
   .description('Create a client workspace')
   .option('--stack <preset|products>', 'Named preset or list of products', 'm365-gcch')
   .option('--dir <path>', 'Workspace directory')
+  .option('--git', 'Initialize Git when scaffolding into an existing directory')
   .option('--sample', 'Include example machine-shop assets')
-  .action((client: string, options: { stack: string; dir?: string; sample?: boolean }) => {
+  .action((client: string, options: { stack: string; dir?: string; git?: boolean; sample?: boolean }) => {
     const selection = options.stack.trim().toLowerCase();
     const preset = isStackPreset(selection) ? selection : undefined;
     const products = matchProducts(loadProfiles(), preset ? [] : [options.stack], preset);
-    print(init(loadDataset(), products, { client, dir: options.dir, preset, sample: !!options.sample, dryRun: !!program.opts().dryRun }));
+    print(init(loadDataset(), products, {
+      client, dir: options.dir, git: options.git, preset, sample: !!options.sample, dryRun: !!program.opts().dryRun,
+    }));
   });
 
 program.command('sync')
   .description('Reconcile control files with the current workspace asset graph')
-  .option('--dir <path>', 'Workspace directory', '.')
-  .action(({ dir }) => print(sync(loadDataset(), dir, !!program.opts().dryRun)));
+  .option('--dir <path>', 'Workspace directory (auto-detected by default)')
+  .action(({ dir }) => print(sync(loadDataset(), workspaceDirectory(dir), !!program.opts().dryRun)));
 
 function collect(value: string, previous: string[] = []) {
   return [...previous, value];
@@ -87,7 +90,7 @@ function fields(value: string, names: string[], flag: string) {
 program.command('set [objective-id]')
   .description('Update one objective or a batch of objectives')
   .option('--batch', 'Read a batch of objective patches from standard input')
-  .option('--dir <path>', 'Workspace directory', '.')
+  .option('--dir <path>', 'Workspace directory (auto-detected by default)')
   .option('--stdin', 'Read an objective-set JSON patch from standard input')
   .option('--odp <value>', 'Organization-defined parameter value')
   .option('--mechanism <text>', 'Implementation mechanism')
@@ -114,20 +117,20 @@ program.command('set [objective-id]')
       if (!stdin || id !== undefined || Object.keys(patch).length) {
         throw new Error('Use set --batch --stdin without an objective ID or field flags.');
       }
-      print(setBatch(loadDataset(), dir, dryRun));
+      print(setBatch(loadDataset(), workspaceDirectory(dir), dryRun));
       return;
     }
     if (id === undefined) throw new Error('Provide an objective ID or use --batch --stdin.');
-    print(setObjective(loadDataset(), id, dir, patch, !!stdin, dryRun));
+    print(setObjective(loadDataset(), id, workspaceDirectory(dir), patch, !!stdin, dryRun));
   });
 
 program.command('check')
   .description('Validate and audit a workspace')
-  .option('--dir <path>', 'Workspace directory', '.')
+  .option('--dir <path>', 'Workspace directory (auto-detected by default)')
   .addOption(new Option('--group-by <group>', 'Include a grouped discovery agenda').choices(['stakeholder']))
   .option('--strict-evidence', 'Treat invalid evidence links as errors')
   .action(({ dir, groupBy, strictEvidence }) => {
-    const result = check(loadDataset(), dir, !!strictEvidence, groupBy === 'stakeholder');
+    const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder');
     print(result);
     if (result.errors.length) {
       status(`error: Workspace audit found ${result.errors.length} error(s).`);
@@ -138,10 +141,10 @@ program.command('check')
 program.command('render <target>')
   .description('Generate assessment documents (ssp, evidence-matrix, matrix, build-plan)')
   .option('--format <format>', 'Output format (md, html, docx, pdf)')
-  .option('--dir <path>', 'Workspace directory', '.')
+  .option('--dir <path>', 'Workspace directory (auto-detected by default)')
   .option('--out <path>', 'Override the output file path')
   .action(async (target: string, options) => {
-    print(await render(loadDataset(), target, { ...options, dryRun: !!program.opts().dryRun }));
+    print(await render(loadDataset(), target, { ...options, dir: workspaceDirectory(options.dir), dryRun: !!program.opts().dryRun }));
   });
 
 try {

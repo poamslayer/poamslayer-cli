@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -13,11 +13,19 @@ const objectives = dataset.controls.flatMap(control => control.objectives);
 const cli = resolve('dist/cli.js');
 let temp: string;
 
-beforeEach(() => { temp = mkdtempSync(join(tmpdir(), 'poamslayer-test-')); });
+beforeEach(() => { temp = realpathSync(mkdtempSync(join(tmpdir(), 'poamslayer-test-'))); });
 afterEach(() => { rmSync(temp, { recursive: true, force: true }); });
 
+function runIn(cwd: string, ...args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+}
+
 function run(...args: string[]) {
-  return spawnSync(process.execPath, [cli, ...args], { cwd: temp, encoding: 'utf8' });
+  return runIn(temp, ...args);
+}
+
+function git(cwd: string, ...args: string[]) {
+  return spawnSync('git', args, { cwd, encoding: 'utf8' });
 }
 
 function readYaml(path: string) {
@@ -49,6 +57,7 @@ test('CLI init dry run returns the planned tree and writes zero files', () => {
   expect(JSON.parse(preview.stdout)).toMatchObject({
     workspace,
     dry_run: true,
+    git: 'planned',
     environment_file: 'environment.yaml',
     control_files: 110,
     objectives: 320,
@@ -141,6 +150,79 @@ test('CLI init can fill an empty environment placeholder', () => {
   expect(run('init', 'Acme')).toMatchObject({ status: 0, stderr: '' });
   expect(environmentSchema.parse(readYaml(environment))).toMatchObject({ customer: { name: 'Acme' }, assets: [] });
   expect(readdirSync(workspace).sort()).toEqual(['controls', 'environment.yaml', 'evidence']);
+});
+
+test('CLI init creates a repository in a new workspace with an empty index and safe ignore defaults', () => {
+  expect(git(temp, 'init', '--quiet').status).toBe(0);
+  const workspace = join(temp, 'acme');
+  const result = run('init', 'Acme');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(result.stdout)).toMatchObject({ git: 'initialized' });
+  expect(git(workspace, 'rev-parse', '--show-prefix')).toMatchObject({ status: 0, stdout: '\n' });
+  expect(git(temp, 'ls-files').stdout).toBe('');
+  expect(git(workspace, 'ls-files').stdout).toBe('');
+  expect(git(workspace, 'rev-parse', '--verify', 'HEAD').status).not.toBe(0);
+  expect(git(workspace, 'remote').stdout).toBe('');
+  for (const path of ['evidence/raw.txt', 'evidence/01-AC-Access-Control/raw.txt', 'evidence/custom/nested/raw.txt', 'exports/ssp.md']) {
+    expect(git(workspace, 'check-ignore', '--', path)).toMatchObject({ status: 0, stdout: `${path}\n` });
+  }
+  for (const path of ['environment.yaml', 'controls/01-AC/3.1.1.yaml', 'evidence/01-AC-Access-Control/.gitkeep']) {
+    expect(git(workspace, 'check-ignore', '--', path).status).toBe(1);
+  }
+});
+
+test('CLI init opts into Git in an existing directory and preserves existing Git files', () => {
+  const workspace = join(temp, 'existing');
+  mkdirSync(workspace);
+  writeFileSync(join(workspace, '.gitignore'), 'local-notes.txt\n');
+  const preview = run('init', 'Acme', '--dir', workspace, '--git', '--dry-run');
+  expect(preview).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(preview.stdout)).toMatchObject({ git: 'planned' });
+  expect(readdirSync(workspace)).toEqual(['.gitignore']);
+  const result = run('init', 'Acme', '--dir', workspace, '--git');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(result.stdout)).toMatchObject({ git: 'initialized' });
+  expect(readFileSync(join(workspace, '.gitignore'), 'utf8')).toBe('local-notes.txt\n');
+
+  const existingRepo = join(temp, 'existing-repo');
+  mkdirSync(existingRepo);
+  expect(git(existingRepo, 'init', '--quiet').status).toBe(0);
+  expect(git(existingRepo, 'remote', 'add', 'example', 'https://example.invalid/repo').status).toBe(0);
+  const config = readFileSync(join(existingRepo, '.git', 'config'), 'utf8');
+  const reused = run('init', 'Existing Repo', '--dir', existingRepo);
+  expect(reused).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(reused.stdout)).toMatchObject({ git: 'existing' });
+  expect(readFileSync(join(existingRepo, '.git', 'config'), 'utf8')).toBe(config);
+  expect(git(existingRepo, 'check-ignore', '--', 'exports/ssp.md').status).toBe(0);
+});
+
+test('CLI init rolls back the scaffold when Git is unavailable', () => {
+  const result = spawnSync(process.execPath, [cli, 'init', 'Acme'], {
+    cwd: temp, env: { ...process.env, PATH: temp }, encoding: 'utf8',
+  });
+  expect(result).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining('Git is required') });
+  expect(readdirSync(temp)).toEqual([]);
+});
+
+test('workspace commands discover the nearest workspace from a subdirectory and honor --dir', () => {
+  const outer = join(temp, 'outer');
+  const inner = join(outer, 'inner');
+  mkdirSync(inner, { recursive: true });
+  expect(run('init', 'Outer', '--dir', outer).status).toBe(0);
+  expect(run('init', 'Inner', '--dir', inner).status).toBe(0);
+  const cwd = join(inner, 'controls', '01-AC');
+  for (const args of [
+    ['sync', '--dry-run'], ['set', '3.1.1[a]', '--owner', 'IT', '--dry-run'],
+    ['check'], ['render', 'ssp', '--dry-run'],
+  ]) {
+    const discovered = runIn(cwd, ...args);
+    const explicit = runIn(cwd, ...args, '--dir', inner);
+    expect(discovered.status).toBe(0);
+    expect(discovered.stdout).toBe(explicit.stdout);
+  }
+  const override = runIn(cwd, 'check', '--dir', outer);
+  expect(override.status).toBe(0);
+  expect(JSON.parse(override.stdout)).toMatchObject({ workspace: outer });
 });
 
 test('CLI init checks for scaffold collisions before writing any file', () => {

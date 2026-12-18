@@ -24,6 +24,18 @@ npx poamslayer init "Acme Precision Machining" --stack m365-gcch
 cd acme-precision-machining
 ```
 
+`init` uses Git on your `PATH` to make a local repository when it creates the
+workspace directory. Use `init --dir <path> --git` to scaffold into an existing
+directory and initialize Git there. If the directory is already a Git repo,
+`init` reuses it. The generated `.gitignore` excludes raw evidence and
+`exports/`, while keeping the evidence directory placeholders available to
+track. An existing `.gitignore` is preserved. Stage and commit the workspace
+with Git when you're ready.
+
+Run `sync`, `set`, `check`, or `render` from anywhere inside a workspace. The
+CLI looks for the nearest parent directory containing both `environment.yaml`
+and `controls/`. Pass `--dir <path>` to select a workspace explicitly.
+
 The default `init` creates an empty asset inventory. Use `init --sample` for a
 worked machine-shop example. During Meeting 1, record the customer's actual
 boundary, asset categories, and dependencies in `environment.yaml`. Then preview
@@ -57,7 +69,7 @@ To try the source checkout, run `npm ci` and `npm test`, then replace
 | `stack [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
 | `scope` | Review Level 2 asset categories, documentation, and discovery questions. |
 | `schema [type]` | List schemas or print one, such as `environment`, `objective-set`, or `objective-set-batch`. |
-| `init <client> [--stack <preset-or-products>] [--dir <path>] [--sample]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
+| `init <client> [--stack <preset-or-products>] [--dir <path>] [--git] [--sample]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
 | `sync [--dir <path>] [--dry-run]` | Reconcile targets, exceptions, and generated mechanisms and responsibilities with the current graph. |
 | `set <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
 | `set --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
