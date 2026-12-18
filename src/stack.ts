@@ -17,7 +17,7 @@ const aliases: Record<string, string[]> = {
   'Active Directory (On-Prem + GPO)': ['Active Directory', 'AD', 'GPO'],
   'Firewall / NGFW': ['Firewall', 'NGFW'],
   'SIEM / SOC': ['SIEM', 'SOC'],
-  'Policy & SOP Pack': ['Policy', 'SOP Pack'],
+  'Policy & SOP Pack': ['Policy', 'Policy Pack', 'SOP Pack', 'Policies'],
 };
 
 function normalizeProduct(name: string) {

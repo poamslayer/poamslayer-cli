@@ -34,6 +34,7 @@ const asset = z.strictObject({
   protected_by: text.optional(),
   logs_to: text.optional(),
   app_rbac: text.optional(),
+  has_internal_storage: z.boolean().optional(),
 });
 
 export const environmentSchema = z.strictObject({

@@ -312,3 +312,37 @@ test('scope limits SPA objectives and audits risk treatment and separation witho
   expect(gaps.filter(({ code, asset_id }: { code: string; asset_id: string }) =>
     code.includes('exception') && ['cnc', 'crma', 'guest-wifi'].includes(asset_id))).toEqual([]);
 });
+
+test('asset-type filtering keeps printer, firewall, and application exceptions relevant', () => {
+  const environment = graph();
+  environment.assets.push(
+    { id: 'cui-printer', type: 'printer', scope_category: 'cui', auth_via: 'standalone', managed_by: 'manual', logs_to: 'siem' },
+    { id: 'mfp-hdd', type: 'printer', scope_category: 'cui', auth_via: 'standalone', managed_by: 'manual', has_internal_storage: true, logs_to: 'siem' },
+    { id: 'edge-fw', type: 'firewall', scope_category: 'spa', auth_via: 'idp', managed_by: 'manual', logs_to: 'siem' },
+    { id: 'erp-standalone', type: 'cui_application', scope_category: 'cui', auth_via: 'standalone', app_rbac: 'local', logs_to: 'siem' },
+  );
+  const resolveObjective = createResolver(environment);
+
+  // Desktop / mobile noise is suppressed for printers, firewalls, and CUI apps
+  for (const id of ['3.1.10[b]', '3.1.18[b]', '3.4.8[c]', '3.4.9[b]']) {
+    const assets = resolveObjective(objective(id)).exceptions.map(row => row.asset_id);
+    expect(assets, id).not.toContain('cui-printer');
+    expect(assets, id).not.toContain('edge-fw');
+    expect(assets, id).not.toContain('erp-standalone');
+  }
+
+  // Real appliance, printer, and application controls stay enforced
+  expect(resolveObjective(objective('3.4.2[b]')).exceptions.map(row => row.asset_id))
+    .toEqual(expect.arrayContaining(['cui-printer', 'edge-fw']));
+  expect(resolveObjective(objective('3.5.10[a]')).exceptions.map(row => row.asset_id))
+    .toEqual(expect.arrayContaining(['cui-printer', 'erp-standalone']));
+
+  // Only printers with internal storage trigger at-rest encryption exceptions
+  expect(resolveObjective(objective('3.13.16[a]')).exceptions.map(row => row.asset_id)).not.toContain('cui-printer');
+  expect(resolveObjective(objective('3.13.16[a]')).exceptions.map(row => row.asset_id)).toContain('mfp-hdd');
+});
+
+test('CLI stack and init accept the Policy Pack shorthand alias', () => {
+  const result = run('init', 'Alias Test', '--stack', 'Entra ID,Policy Pack', '--dry-run');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+});
