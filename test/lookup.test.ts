@@ -89,7 +89,13 @@ test('CLI stack accepts single products, comma and space separators, presets, an
 test('CLI publishes all four object schemas', () => {
   const names = ['environment', 'control', 'objective-set', 'dataset'];
   expect(json('schema')).toEqual({ schemas: names });
-  for (const name of names) expect(json('schema', name)).toMatchObject({ type: 'object', $schema: expect.any(String) });
+  for (const name of ['environment', 'control', 'dataset']) {
+    expect(json('schema', name)).toMatchObject({ type: 'object', $schema: expect.any(String) });
+  }
+  expect(json('schema', 'objective-set')).toMatchObject({
+    $schema: expect.any(String),
+    anyOf: [{ type: 'object', properties: { odp_value: { type: 'string' } } }, { type: 'object', propertyNames: expect.any(Object) }],
+  });
   expect(json('schema', 'environment').properties).toHaveProperty('control_planes');
   expect(json('schema', 'control').properties).toHaveProperty('objectives');
   expect(json('schema', 'dataset').properties.controls).toMatchObject({ minItems: 110, maxItems: 110 });

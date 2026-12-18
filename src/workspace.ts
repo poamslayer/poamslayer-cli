@@ -94,7 +94,7 @@ function slug(value: string) {
     .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 }
 
-function familyPaths(control: Dataset['controls'][number]) {
+export function familyPaths(control: Dataset['controls'][number]) {
   const number = control.family.split('.')[1].padStart(2, '0');
   const code = control.cmmcId.split('.')[0];
   const family = `${number}-${code}`;

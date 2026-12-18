@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { Command, Option } from 'commander';
 import { createRequire } from 'node:module';
+import { check } from './check.js';
+import { setObjective } from './set.js';
+import { objectiveStateSchema } from './workspace-schema.js';
 import { loadDataset, loadProfiles, roleSchema, type Role } from './data.js';
 import { get, schema, search } from './lookup.js';
 import { output, status } from './output.js';
@@ -58,14 +61,59 @@ program.command('init <client>')
     print(init(loadDataset(), products, { client, dir: options.dir, preset, dryRun: !!program.opts().dryRun }));
   });
 
-for (const [signature, description] of [
-  ['set', 'Update assessment data'],
-  ['check', 'Validate a workspace'],
-  ['render', 'Generate assessment documents'],
-]) {
-  const command = program.command(signature).description(description);
-  command.action(() => command.error(`error: ${command.name()} is not implemented yet`));
+function collect(value: string, previous: string[] = []) {
+  return [...previous, value];
 }
+
+function fields(value: string, names: string[], flag: string) {
+  const parts = value.split('::');
+  if (parts.length !== names.length) throw new Error(`--${flag} expects ${names.join('::')}.`);
+  return Object.fromEntries(names.map((name, index) => [name, parts[index].trim()]));
+}
+
+program.command('set <objective-id>')
+  .description('Update an objective in its control file')
+  .option('--dir <path>', 'Workspace directory', '.')
+  .option('--stdin', 'Read an objective-set JSON patch from standard input')
+  .option('--odp <value>', 'Organization-defined parameter value')
+  .option('--mechanism <text>', 'Implementation mechanism')
+  .option('--owner <text>', 'Control owner')
+  .option('--operator <text>', 'Control operator')
+  .addOption(new Option('--status <status>', 'Implementation status').choices(objectiveStateSchema.shape.status.options))
+  .addOption(new Option('--responsibility <type>', 'Implementation responsibility').choices(objectiveStateSchema.shape.responsibility.options))
+  .option('--narrative <text>', 'Conformity narrative')
+  .option('--target-assets <csv>', 'Comma-separated asset list')
+  .option('--evidence <path::description>', 'Evidence link (repeatable)', collect)
+  .option('--exception <asset_id::reason::mechanism::status>', 'Asset exception (repeatable)', collect)
+  .action((id: string, { dir, stdin, odp, targetAssets, evidence, exception, ...options }) => {
+    const patch = {
+      ...options,
+      ...(odp !== undefined && { odp_value: odp }),
+      ...(targetAssets !== undefined && { target_assets: targetAssets === '' ? [] : targetAssets.split(',') }),
+      ...(evidence && { evidence: evidence.map((value: string) => fields(value, ['path', 'description'], 'evidence')) }),
+      ...(exception && {
+        exceptions: exception.map((value: string) => fields(value, ['asset_id', 'reason', 'mechanism', 'status'], 'exception')),
+      }),
+    };
+    print(setObjective(loadDataset(), id, dir, patch, !!stdin, !!program.opts().dryRun));
+  });
+
+program.command('check')
+  .description('Validate and audit a workspace')
+  .option('--dir <path>', 'Workspace directory', '.')
+  .addOption(new Option('--group-by <group>', 'Include a grouped discovery agenda').choices(['stakeholder']))
+  .option('--strict-evidence', 'Treat invalid evidence links as errors')
+  .action(({ dir, groupBy, strictEvidence }) => {
+    const result = check(loadDataset(), dir, !!strictEvidence, groupBy === 'stakeholder');
+    print(result);
+    if (result.errors.length) {
+      status(`error: Workspace audit found ${result.errors.length} error(s).`);
+      process.exitCode = 1;
+    }
+  });
+
+const renderCommand = program.command('render').description('Generate assessment documents');
+renderCommand.action(() => renderCommand.error('error: render is not implemented yet'));
 
 try {
   program.parse();

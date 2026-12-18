@@ -1,0 +1,186 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { calculateSprs } from '../src/check.js';
+import { loadDataset } from '../src/data.js';
+import { loadWorkspace } from '../src/workspace-read.js';
+import type { ControlState } from '../src/workspace-schema.js';
+
+const cli = resolve('dist/cli.js');
+let dir: string;
+let workspace: string;
+
+function run(args: string[], input?: string) {
+  return spawnSync(process.execPath, [cli, ...args], { cwd: dir, encoding: 'utf8', input });
+}
+
+function result(args: string[], input?: string) {
+  const command = run(args, input);
+  expect(command).toMatchObject({ status: 0, stderr: '' });
+  return JSON.parse(command.stdout);
+}
+
+function control(id: string) {
+  return join(workspace, 'controls', '01-AC', `${id}.yaml`);
+}
+
+function edit(id: string, update: (record: ControlState) => void) {
+  const path = control(id);
+  const record = parse(readFileSync(path, 'utf8')) as ControlState;
+  update(record);
+  writeFileSync(path, stringify(record));
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'poamslayer-audit-'));
+  workspace = join(dir, 'client');
+  result(['init', 'Client']);
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+test('set previews the patch without writing, supports both ID forms and updates only one objective', () => {
+  const file = control('3.1.10');
+  const original = readFileSync(file, 'utf8');
+  const args = ['--dir', workspace, '--odp', '15 minutes', '--owner', 'IT', '--operator', 'MSP',
+    '--mechanism', 'Access Control Policy', '--status', 'implemented', '--responsibility', 'shared',
+    '--target-assets', 'enterprise, workstations', '--narrative', 'Lock after inactivity.'];
+  const preview = result(['--dry-run', 'set', 'AC.L2-3.1.10[a]', ...args]);
+  expect(preview).toMatchObject({
+    dry_run: true, file, objective_id: '3.1.10[a]', before: { odp_value: '', status: 'planned' },
+    after: { odp_value: '15 minutes', owner: 'IT', operator: 'MSP', status: 'implemented',
+      responsibility: 'shared', target_assets: ['enterprise', 'workstations'],
+      mechanism: 'Access Control Policy', narrative: 'Lock after inactivity.' },
+  });
+  expect(readFileSync(file, 'utf8')).toBe(original);
+  expect(result(['set', '3.1.10[a]', ...args])).toMatchObject({ dry_run: false, file, bytes: expect.any(Number) });
+  const state = parse(readFileSync(file, 'utf8')).objectives;
+  expect(state['3.1.10[a]']).toEqual(preview.after);
+  expect(state['3.1.10[b]']).toEqual(parse(original).objectives['3.1.10[b]']);
+});
+
+test('set accepts keyed and flat stdin patches and uses supplied flags for overlapping fields', () => {
+  const args = ['set', '3.1.10[b]', '--stdin', '--dir', workspace];
+  const patch = { '3.1.10[b]': { narrative: 'Quotes "and"\nnewlines.', owner: 'Service Desk', exceptions: [] } };
+  result([...args, '--owner', 'IT', '--evidence', 'evidence/a.json::Profile', '--evidence', 'evidence/b.txt::Baseline',
+    '--exception', 'cad-server::Manual::GPO::implemented', '--exception', 'spare::Standalone::::planned'], JSON.stringify(patch));
+  const state = parse(readFileSync(control('3.1.10'), 'utf8')).objectives['3.1.10[b]'];
+  expect(state).toMatchObject({
+    narrative: patch['3.1.10[b]'].narrative, owner: 'IT',
+    evidence: [{ path: 'evidence/a.json', description: 'Profile' }, { path: 'evidence/b.txt', description: 'Baseline' }],
+    exceptions: [{ asset_id: 'cad-server', reason: 'Manual', mechanism: 'GPO', status: 'implemented' },
+      { asset_id: 'spare', reason: 'Standalone', mechanism: '', status: 'planned' }],
+  });
+  expect(result([...args, '--dry-run'], '{"mechanism":"Intune","odp_value":""}').after.mechanism).toBe('Intune');
+});
+
+test.each([
+  ['3.1.10', ['--owner', 'IT'], undefined, /Expected an objective ID/],
+  ['IA.L2-3.1.10[a]', ['--owner', 'IT'], undefined, /Unknown control or objective/],
+  ['3.1.10[b]', ['--odp', '5 minutes'], undefined, /odp_required is false/],
+  ['3.1.10[b]', ['--status', 'done'], undefined, /Allowed choices/],
+  ['3.1.10[b]', ['--evidence', 'bad'], undefined, /expects path::description/],
+  ['3.1.10[b]', ['--stdin'], '{"owner":42}', /Invalid input/],
+  ['3.1.10[b]', ['--stdin'], '{"unknown":true}', /Unrecognized key/],
+  ['3.1.10[b]', ['--stdin'], '{"3.1.10[a]":{"owner":"IT"}}', /must patch only/],
+])('set rejects invalid input for %s without writing', (id, flags, input, diagnostic) => {
+  const before = readFileSync(control('3.1.10'), 'utf8');
+  expect(run(['set', id, '--dir', workspace, ...flags], input)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(diagnostic) });
+  expect(readFileSync(control('3.1.10'), 'utf8')).toBe(before);
+});
+
+test('check flags ODP placeholders, missing and undocumented exceptions and builds the discovery agenda', () => {
+  edit('3.1.10', ({ objectives }) => {
+    objectives['3.1.10[a]'].odp_value = 'Defined period.';
+    objectives['3.1.10[b]'].exceptions = [];
+    objectives['3.1.10[c]'].exceptions[0].mechanism = 'Workstation GPO';
+  });
+  edit('3.1.2', ({ objectives }) => { objectives['3.1.2[a]'].odp_value = 'Per Access Control Policy.'; });
+  const audit = result(['check', '--dir', workspace, '--group-by', 'stakeholder', '--pretty']);
+  expect(audit.completeness).toMatchObject({ control_files: 110, objectives: 320 });
+  expect(audit.gaps).toEqual(expect.arrayContaining([
+    expect.objectContaining({ code: 'unresolved_odp', objective_id: '3.1.10[a]' }),
+    expect.objectContaining({ code: 'unresolved_odp', objective_id: '3.1.2[a]' }),
+    expect.objectContaining({ code: 'missing_exception', objective_id: '3.1.10[b]', asset_id: 'cad-server' }),
+    expect.objectContaining({ code: 'undocumented_exception', objective_id: '3.1.2[b]', asset_id: 'erp-app' }),
+  ]));
+  expect(audit.gaps).not.toContainEqual(expect.objectContaining({ objective_id: '3.1.10[c]', asset_id: 'cad-server' }));
+  expect(Object.keys(audit.stakeholder_agenda)).toEqual(['IT', 'HR', 'Physical', 'Management']);
+  for (const questions of Object.values(audit.stakeholder_agenda)) expect(questions).not.toHaveLength(0);
+  expect(audit.stakeholder_agenda.IT).toContainEqual(expect.objectContaining({ asset_id: 'cad-server' }));
+});
+
+test('check flags directory-only and endpoint configuration pitfalls and accepts independent evidence', () => {
+  edit('3.1.1', ({ objectives }) => {
+    objectives['3.1.1[a]'].narrative = 'The Active Directory user export is the list of users.';
+    objectives['3.1.1[b]'].responsibility = 'na';
+  });
+  edit('3.1.10', ({ objectives }) => {
+    objectives['3.1.10[b]'].mechanism = 'Entra ID';
+    objectives['3.1.10[c]'].mechanism = 'Entra ID and endpoint configuration through Intune';
+    objectives['3.1.10[a]'].status = 'na';
+  });
+  const args = ['check', '--dir', workspace];
+  const pitfalls = result(args).warnings.filter((row: { code: string }) => row.code === 'c3pao_pitfall');
+  expect(pitfalls.map((row: { objective_id: string }) => row.objective_id)).toEqual(['3.1.1[a]', '3.1.1[b]', '3.1.10[a]', '3.1.10[b]']);
+  edit('3.1.1', ({ objectives }) => {
+    objectives['3.1.1[a]'].evidence = [{ path: 'evidence/access-approval-forms.pdf', description: 'Approved access requests' }];
+  });
+  expect(result(args).warnings).not.toContainEqual(expect.objectContaining({ objective_id: '3.1.1[a]', code: 'c3pao_pitfall' }));
+});
+
+test('check verifies evidence files and rejects missing, directory, traversal and escaping symlink paths', () => {
+  writeFileSync(join(workspace, 'evidence', 'proof.txt'), 'proof');
+  writeFileSync(join(dir, 'outside.txt'), 'outside');
+  symlinkSync(join(dir, 'outside.txt'), join(workspace, 'evidence', 'linked.txt'));
+  const broken = ['evidence/missing.txt', 'evidence', '../outside.txt', 'evidence/linked.txt'];
+  edit('3.1.10', ({ objectives }) => {
+    objectives['3.1.10[a]'].evidence = ['evidence/proof.txt', ...broken].map(path => ({ path, description: 'Proof' }));
+  });
+  const args = ['check', '--dir', workspace];
+  expect(result(args).warnings.filter((row: { code: string }) => row.code === 'broken_evidence')
+    .map((row: { path: string }) => row.path)).toEqual(broken);
+  const strict = run([...args, '--strict-evidence']);
+  expect(strict.status).toBe(1);
+  const audit = JSON.parse(strict.stdout);
+  expect(audit.errors.map((row: { path: string }) => row.path)).toEqual(broken);
+  expect(audit.warnings).not.toContainEqual(expect.objectContaining({ code: 'broken_evidence' }));
+});
+
+test('check returns structured hard errors for missing objectives, missing controls and malformed environment data', () => {
+  edit('3.1.10', ({ objectives }) => { delete objectives['3.1.10[b]']; });
+  rmSync(control('3.1.1'));
+  writeFileSync(join(workspace, 'environment.yaml'), 'schema_version: 2');
+  const audit = run(['check', '--dir', workspace]);
+  expect(audit.status).toBe(1);
+  expect(JSON.parse(audit.stdout)).toMatchObject({
+    errors: [
+      { file: 'environment.yaml', code: 'invalid_workspace' },
+      { file: 'controls/01-AC/3.1.1.yaml', code: 'invalid_workspace' },
+      { file: 'controls/01-AC/3.1.10.yaml', message: expect.stringContaining('missing: 3.1.10[b]') },
+    ],
+    sprs: null,
+  });
+});
+
+test('SPRS deducts each open control once, handles null weights and preserves conditional eligibility', () => {
+  const data = loadDataset();
+  const { controls } = loadWorkspace(data, workspace);
+  const audit = result(['check', '--dir', workspace]);
+  const maxDeduction = data.controls.reduce((sum, row) => sum + (row.sprsPoints ?? 0), 0);
+  expect(audit.sprs.score).toBe(110 - maxDeduction);
+  for (const { control, state } of controls) {
+    for (const [index, objective] of Object.values(state.objectives).entries()) {
+      objective.status = control.id === '3.1.1' ? 'shared' : control.id === '3.12.4' ? 'planned' : (['implemented', 'na', 'inherited'] as const)[index % 3];
+    }
+  }
+  expect(calculateSprs(controls)).toMatchObject({ score: 105, deductions: 5, poam_eligible: [],
+    poam_ineligible: expect.arrayContaining([{ control_id: '3.1.1', cmmc_id: 'AC.L2-3.1.1', title: expect.any(String),
+      deduction: 5, eligibility: false, open_objectives: expect.any(Array) }]),
+  });
+  expect(audit.sprs.poam_ineligible).toContainEqual(expect.objectContaining({ control_id: '3.13.11', eligibility: expect.stringContaining('3 points') }));
+  expect(audit.sprs.poam_ineligible).toContainEqual(expect.objectContaining({ control_id: '3.12.4', deduction: 0 }));
+  expect(audit.sprs.poam_eligible.length).toBeGreaterThan(0);
+});

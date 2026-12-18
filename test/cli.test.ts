@@ -15,11 +15,11 @@ test('version and help use stdout', () => {
   }
 });
 
-test.each([['unknown', 'unknown command'], ['check', 'not implemented']])('%s fails clearly', (name, reason) => {
-  const result = run(name);
+test('unknown commands fail clearly', () => {
+  const result = run('unknown');
   expect(result.status).toBe(1);
   expect(result.stdout).toBe('');
-  expect(result.stderr).toContain(reason);
+  expect(result.stderr).toContain('unknown command');
 });
 
 test('JSON is compact by default and optionally indented', () => {

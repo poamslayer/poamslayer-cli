@@ -81,15 +81,21 @@ export const objectiveStateSchema = z.strictObject({
   })),
 });
 
-export const objectiveSetSchema = z.record(objectiveId, objectiveStateSchema).refine(
+const objectiveStates = z.record(objectiveId, objectiveStateSchema).refine(
   objectives => Object.keys(objectives).length > 0, 'Expected at least one objective',
 );
+
+export const objectivePatchSchema = objectiveStateSchema.omit({ pptdf: true, odp_required: true }).partial();
+export const objectiveSetSchema = z.union([
+  objectivePatchSchema,
+  z.record(objectiveId, objectivePatchSchema),
+]);
 
 export const controlSchema = z.strictObject({
   control_id: controlId,
   cmmc_id: z.string().regex(/^[A-Z]{2}\.L2-3\.\d+\.\d+$/),
   title: text,
-  objectives: objectiveSetSchema,
+  objectives: objectiveStates,
 }).refine(control => control.cmmc_id.endsWith('-' + control.control_id) &&
   Object.keys(control.objectives).every(id => id.startsWith(control.control_id + '[')),
 'Objective and CMMC IDs must belong to the control');
