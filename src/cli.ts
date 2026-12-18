@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, Option } from 'commander';
 import { createRequire } from 'node:module';
+import { scopeGuide } from './scope.js';
 import { render } from './render.js';
 import { check } from './check.js';
 import { setObjective } from './set.js';
@@ -46,6 +47,10 @@ program.command('stack [products...]')
   .action((products: string[], { preset, role }: { preset?: string; role?: Role }) => {
     print(stack(loadDataset(), matchProducts(loadProfiles(), products, preset), role));
   });
+
+program.command('scope')
+  .description('Show the CMMC Level 2 asset categorization guide')
+  .action(() => print(scopeGuide));
 
 program.command('schema [type]')
   .description('Show data schemas')

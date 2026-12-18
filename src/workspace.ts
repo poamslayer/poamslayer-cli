@@ -28,7 +28,7 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
   for (const profile of products) {
     const primarySlots = Object.entries(slots)
       .filter(([slot, category]) => !Object.hasOwn(controlPlanes, slot) && profile.categories.includes(category));
-    const plane: Plane = { ...profile };
+    const plane: Plane = { ...profile, scope_category: profile.product === 'Microsoft 365 GCC High' ? 'cui' : 'spa' };
     if (profile.product === 'Microsoft 365 GCC High') plane.fedramp_level = 'FedRAMP High / DoD IL4+';
     if (primarySlots.length) {
       for (const [slot] of primarySlots) controlPlanes[slot] = plane;
@@ -60,6 +60,7 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
     assets: [
       {
         id: 'cui-workstations',
+        scope_category: 'cui',
         type: 'workstations',
         count: 25,
         description: 'Example Windows 11 CUI laptops',
@@ -70,6 +71,7 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
       },
       {
         id: 'erp-app',
+        scope_category: 'cui',
         type: 'cui_application',
         name: 'Example CUI ERP application',
         auth_via: auth,
@@ -78,6 +80,7 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
       },
       {
         id: 'cad-server',
+        scope_category: 'cui',
         type: 'server',
         name: 'Example on-premises CAD server',
         auth_via: 'standalone',

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { Dataset, Objective } from './data.js';
+import { sspBoundaryObjective } from './scope.js';
 import { createResolver } from './resolver.js';
 import { controlFile, evidenceFile, loadWorkspace, type WorkspaceControl } from './workspace-read.js';
 import type { ObjectiveState } from './workspace-schema.js';
@@ -73,6 +74,28 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
   const gaps: Issue[] = [];
   const agenda: Record<Stakeholder, Issue[]> = { IT: [], HR: [], Physical: [], Management: [] };
   const resolveObjective = environment && createResolver(environment);
+
+  const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
+  for (const asset of environment?.assets ?? []) {
+    const base = { file: 'environment.yaml', asset_id: asset.id };
+    const scopeIssues: Issue[] = [];
+    if (asset.scope_category === 'crma' || asset.scope_category === 'specialized') {
+      if (!asset.risk_policy?.trim()) scopeIssues.push({
+        ...base, code: 'missing_risk_policy',
+        message: `Which contractor risk-based policy or procedure governs ${asset.id}?`,
+      });
+      if (ssp && !ssp.state.objectives[sspBoundaryObjective].target_assets.includes(asset.id)) scopeIssues.push({
+        ...base, file: controlFile(ssp.control), objective_id: sspBoundaryObjective,
+        code: 'missing_ssp_asset', message: `Include ${asset.id} and its treatment in the SSP boundary.`,
+      });
+    }
+    if (asset.scope_category === 'out_of_scope' && !asset.separation?.trim()) scopeIssues.push({
+      ...base, code: 'missing_boundary_separation',
+      message: `How is ${asset.id} physically or logically separated from CUI assets?`,
+    });
+    gaps.push(...scopeIssues);
+    if (groupByStakeholder) agenda.IT.push(...scopeIssues);
+  }
 
   for (const { control, state } of controls) {
     const file = controlFile(control);

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { controlId, objectiveId, pptdf, text } from './data.js';
 
+import { scopeCategories, specializedTypes } from './scope.js';
+
 const plane = z.strictObject({
+  scope_category: z.enum(['spa', 'cui']).default('spa'),
   product: text,
   instance: text.optional(),
   fedramp_level: text.optional(),
@@ -19,6 +22,10 @@ export type Dependency = keyof typeof dependencies;
 
 const asset = z.strictObject({
   id: text,
+  scope_category: z.enum(Object.keys(scopeCategories) as (keyof typeof scopeCategories)[]).default('cui'),
+  specialized_type: z.enum(Object.keys(specializedTypes) as (keyof typeof specializedTypes)[]).optional(),
+  risk_policy: z.string().optional(),
+  separation: z.string().optional(),
   type: text,
   name: text.optional(),
   description: text.optional(),
@@ -46,6 +53,12 @@ export const environmentSchema = z.strictObject({
       context.addIssue({ code: 'custom', path: ['assets', index, 'id'], message: `Duplicate asset ID "${asset.id}"` });
     }
     ids.add(asset.id);
+    if (asset.specialized_type !== undefined && asset.scope_category !== 'specialized') {
+      context.addIssue({
+        code: 'custom', path: ['assets', index, 'specialized_type'],
+        message: 'specialized_type requires scope_category: specialized',
+      });
+    }
     for (const dependency of Object.keys(dependencies) as Dependency[]) {
       const reference = asset[dependency];
       if (reference !== undefined && reference !== dependencies[dependency] && !Object.hasOwn(control_planes, reference)) {

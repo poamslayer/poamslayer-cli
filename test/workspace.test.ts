@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { loadDataset } from '../src/data.js';
 import { createResolver, resolveDependencies } from '../src/resolver.js';
@@ -260,4 +260,55 @@ test('environment schema and resolver reject dangling dependency references', ()
   environment.assets[0].auth_via = 'missing-idp';
   expect(environmentSchema.safeParse(environment).success).toBe(false);
   expect(() => resolveDependencies(environment)).toThrow(/app-1.*missing-idp.*auth_via/);
+});
+
+test('scope explains all five Level 2 categories and specialized subtypes', () => {
+  const result = run('scope');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout.trim().split('\n')).toHaveLength(1);
+  const guide = JSON.parse(result.stdout);
+  expect(Object.keys(guide.categories)).toEqual(['cui', 'spa', 'crma', 'specialized', 'out_of_scope']);
+  expect(Object.keys(guide.specialized_types)).toEqual(['ot', 'iot', 'gfe', 'ris', 'test_equipment']);
+  expect(guide.categories.specialized.assessment).toContain('SSP');
+  expect(guide.categories.out_of_scope.in_scope).toBe(false);
+  expect(run('scope', '--pretty').stdout).toContain('\n  "title"');
+});
+
+test('scope limits SPA objectives and audits risk treatment and separation without false exceptions', () => {
+  const environment = graph();
+  const template = environment.assets.find(asset => asset.id === 'cad-server')!;
+  environment.assets.push(
+    { ...template, id: 'spa', scope_category: 'spa' },
+    { ...template, id: 'crma', scope_category: 'crma', risk_policy: 'Office access policy' },
+    { ...template, id: 'cnc', scope_category: 'specialized', specialized_type: 'ot', risk_policy: ' ' },
+    { ...template, id: 'guest-wifi', scope_category: 'out_of_scope', separation: '' },
+  );
+  expect(environmentSchema.safeParse(environment).success).toBe(true);
+  expect(environmentSchema.safeParse({
+    ...environment, assets: [{ ...template, specialized_type: 'ot' }],
+  }).success).toBe(false);
+  const resolveObjective = createResolver(environment);
+  expect(resolveObjective(objective('3.5.3[b]')).exceptions.map(row => row.asset_id)).toEqual(['cad-server', 'spa']);
+  expect(resolveObjective(objective('3.1.10[b]')).exceptions.map(row => row.asset_id)).toEqual(['cad-server']);
+  for (const row of objectives) {
+    const resolved = resolveObjective(row);
+    expect(resolved.exceptions.map(exception => exception.asset_id).filter(id => ['cnc', 'crma', 'guest-wifi'].includes(id))).toEqual([]);
+    if (row.objective_id !== '3.12.4[b]') {
+      expect(resolved.target_assets.filter(id => ['cnc', 'crma', 'guest-wifi'].includes(id))).toEqual([]);
+    }
+  }
+  expect(resolveObjective(objective('3.12.4[b]')).target_assets).toEqual(expect.arrayContaining(['crma', 'cnc']));
+
+  expect(run('init', 'Acme').status).toBe(0);
+  const workspace = join(temp, 'acme');
+  writeFileSync(join(workspace, 'environment.yaml'), stringify(environment));
+  const result = run('check', '--dir', workspace);
+  const { gaps } = JSON.parse(result.stdout);
+  expect(gaps.filter(({ code }: { code: string }) => code === 'missing_risk_policy')).toEqual([
+    expect.objectContaining({ asset_id: 'cnc' }),
+  ]);
+  expect(gaps).toContainEqual(expect.objectContaining({ code: 'missing_boundary_separation', asset_id: 'guest-wifi' }));
+  expect(gaps).toContainEqual(expect.objectContaining({ code: 'missing_ssp_asset', asset_id: 'crma', objective_id: '3.12.4[b]' }));
+  expect(gaps.filter(({ code, asset_id }: { code: string; asset_id: string }) =>
+    code.includes('exception') && ['cnc', 'crma', 'guest-wifi'].includes(asset_id))).toEqual([]);
 });

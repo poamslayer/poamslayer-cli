@@ -1,4 +1,5 @@
 import type { Objective, Role } from './data.js';
+import { sspBoundaryObjective } from './scope.js';
 import {
   dependencies, type Dependency, type Environment, type ObjectiveState,
 } from './workspace-schema.js';
@@ -9,6 +10,9 @@ const categoriesByDependency: Record<Dependency, string[]> = {
   protected_by: ['edr_av', 'vuln_mgmt', 'dns_web_filter'],
   logs_to: ['siem_logging', 'esp_msp'],
 };
+
+const spaControls = new Set(['3.1.1', '3.1.2', '3.1.5', '3.1.6', '3.1.7', '3.1.8']);
+const spaFamilies = new Set(['3.3', '3.4', '3.5', '3.7', '3.13', '3.14']);
 
 const localRbacObjectives = new Set(['3.1.2[b]', '3.1.5[b]']);
 
@@ -71,7 +75,13 @@ export function createResolver(environment: Environment) {
       addMechanism(plane.product, activeRoles(objective, plane.categories.filter(category => globalCategories.has(category))));
     }
 
+    const spaApplicable = spaControls.has(objective.control_id) || spaFamilies.has(objective.family);
     for (const { asset, links } of assets) {
+      if (asset.scope_category === 'crma' || asset.scope_category === 'specialized') {
+        if (objective.objective_id === sspBoundaryObjective) targetAssets.add(asset.id);
+        continue;
+      }
+      if (asset.scope_category !== 'cui' && !(asset.scope_category === 'spa' && spaApplicable)) continue;
       for (const [dependency, link] of links) {
         const categories = categoriesByDependency[dependency].filter(category =>
           category !== 'app_rbac' || !hasLocalRbac(asset),
