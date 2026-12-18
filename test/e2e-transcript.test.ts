@@ -63,12 +63,13 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
   try {
     const meeting1 = readFileSync(join(fixture, 'meeting-1.md'), 'utf8');
     const meeting2 = readFileSync(join(fixture, 'meeting-2.md'), 'utf8');
-    const init = ['init', customer, '--stack', 'm365-gcch'];
+    const init = ['init', customer, '--stack', 'm365-gcch', '--sample'];
     expect(run([...init, '--dry-run'])).toMatchObject({ dry_run: true, objectives: 320, evidence_folders: 14 });
     expect(existsSync(workspace)).toBe(false);
     const { evidence_directories: evidenceDirs } = run<{ evidence_directories: string[] }>(init);
     expect(evidenceDirs).toHaveLength(14);
     copyFileSync(join(fixture, 'environment.yaml'), join(workspace, 'environment.yaml'));
+    run(['sync']);
 
     expect(meeting1).toContain('Fifteen minutes of inactivity');
     const policy = { odp_value: '15 minutes', mechanism: 'Access Control Policy §4.2', owner: 'IT Manager' };

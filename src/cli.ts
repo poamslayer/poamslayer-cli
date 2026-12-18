@@ -4,8 +4,9 @@ import { createRequire } from 'node:module';
 import { scopeGuide } from './scope.js';
 import { render } from './render.js';
 import { check } from './check.js';
+import { sync } from './sync.js';
 import { setObjective } from './set.js';
-import { objectiveStateSchema } from './workspace-schema.js';
+import { objectivePatchSchema, objectiveStateSchema } from './workspace-schema.js';
 import { loadDataset, loadProfiles, roleSchema, type Role } from './data.js';
 import { get, schema, search } from './lookup.js';
 import { output, status } from './output.js';
@@ -60,12 +61,18 @@ program.command('init <client>')
   .description('Create a client workspace')
   .option('--stack <preset|products>', 'Named preset or list of products', 'm365-gcch')
   .option('--dir <path>', 'Workspace directory')
-  .action((client: string, options: { stack: string; dir?: string }) => {
+  .option('--sample', 'Include example machine-shop assets')
+  .action((client: string, options: { stack: string; dir?: string; sample?: boolean }) => {
     const selection = options.stack.trim().toLowerCase();
     const preset = isStackPreset(selection) ? selection : undefined;
     const products = matchProducts(loadProfiles(), preset ? [] : [options.stack], preset);
-    print(init(loadDataset(), products, { client, dir: options.dir, preset, dryRun: !!program.opts().dryRun }));
+    print(init(loadDataset(), products, { client, dir: options.dir, preset, sample: !!options.sample, dryRun: !!program.opts().dryRun }));
   });
+
+program.command('sync')
+  .description('Reconcile control files with the current workspace asset graph')
+  .option('--dir <path>', 'Workspace directory', '.')
+  .action(({ dir }) => print(sync(loadDataset(), dir, !!program.opts().dryRun)));
 
 function collect(value: string, previous: string[] = []) {
   return [...previous, value];
@@ -86,7 +93,7 @@ program.command('set <objective-id>')
   .option('--owner <text>', 'Control owner')
   .option('--operator <text>', 'Control operator')
   .addOption(new Option('--status <status>', 'Implementation status').choices(objectiveStateSchema.shape.status.options))
-  .addOption(new Option('--responsibility <type>', 'Implementation responsibility').choices(objectiveStateSchema.shape.responsibility.options))
+  .addOption(new Option('--responsibility <type>', 'Implementation responsibility').choices(objectivePatchSchema.shape.responsibility.unwrap().options))
   .option('--narrative <text>', 'Conformity narrative')
   .option('--target-assets <csv>', 'Comma-separated asset list')
   .option('--evidence <path::description>', 'Evidence link (repeatable)', collect)

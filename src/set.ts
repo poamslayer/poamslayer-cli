@@ -1,6 +1,6 @@
-import { closeSync, fstatSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { stringify } from 'yaml';
+import { controlYaml, writeControls } from './control-write.js';
 import type { Dataset } from './data.js';
 import { get } from './lookup.js';
 import { controlFile, readControl, validateOdp } from './workspace-read.js';
@@ -49,19 +49,11 @@ export function setObjective(
     return { dry_run: true, file, objective_id: objectiveId, before, after };
   }
 
-  // Reserve the staged file before reading so cooperating writers cannot lose updates.
-  const staged = `${file}.poamslayer-tmp`;
-  const mode = statSync(file).mode & 0o777;
-  const fd = openSync(staged, 'wx', mode);
-  let published = false;
-  try {
+  return writeControls([file], () => {
     const { updated } = update();
-    writeFileSync(fd, stringify(updated, { lineWidth: 0, aliasDuplicateObjects: false }), 'utf8');
-    renameSync(staged, file);
-    published = true;
-    return { dry_run: false, file, objective_id: objectiveId, bytes: fstatSync(fd).size };
-  } finally {
-    closeSync(fd);
-    if (!published) unlinkSync(staged);
-  }
+    return {
+      result: { dry_run: false, file, objective_id: objectiveId, bytes: Buffer.byteLength(controlYaml(updated)) },
+      updates: new Map([[file, updated]]),
+    };
+  }, false);
 }

@@ -11,7 +11,7 @@ import { controlSchema, environmentSchema, type Environment } from './workspace-
 
 type Plane = Environment['control_planes'][string];
 
-function starterEnvironment(client: string, products: MatchedProducts, preset?: string) {
+function starterEnvironment(client: string, products: MatchedProducts, sample: boolean, preset?: string) {
   const controlPlanes: Record<string, Plane> = Object.create(null);
   const slots = {
     idp: 'idp_directory',
@@ -57,7 +57,7 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
       ...(preset && { preset }),
     },
     control_planes: controlPlanes,
-    assets: [
+    assets: sample ? [
       {
         id: 'cui-workstations',
         scope_category: 'cui',
@@ -88,7 +88,16 @@ function starterEnvironment(client: string, products: MatchedProducts, preset?: 
         protected_by: protection,
         logs_to: logging,
       },
-    ],
+      {
+        id: 'cnc-machines', type: 'cnc', scope_category: 'specialized', specialized_type: 'ot',
+        description: 'Example shop-floor CNC machines',
+        risk_policy: 'OT Network Segmentation & Shop Floor Security Procedure',
+      },
+      {
+        id: 'guest-wifi', type: 'wireless_network', scope_category: 'out_of_scope',
+        separation: 'Dedicated guest VLAN with no routing to the CUI network',
+      },
+    ] : [],
   });
 }
 
@@ -196,6 +205,7 @@ type InitOptions = {
   dir?: string;
   preset?: string;
   dryRun: boolean;
+  sample: boolean;
 };
 
 export function init(data: Dataset, products: MatchedProducts, options: InitOptions) {
@@ -204,7 +214,7 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
   const directory = options.dir ?? slug(client);
   if (!directory.trim()) throw new Error('Provide --dir for this client name.');
   const workspace = resolve(directory);
-  const environment = starterEnvironment(client, products, options.preset);
+  const environment = starterEnvironment(client, products, options.sample, options.preset);
   const resolveObjective = createResolver(environment);
   const yaml = (value: unknown) => stringify(value, { lineWidth: 0, aliasDuplicateObjects: false });
   const files = new Map([['environment.yaml', yaml(environment)]]);
@@ -224,6 +234,7 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
       return [objective.objective_id, {
         pptdf: objective.pptdf,
         responsibility: resolved.responsibility,
+        auto_derived: { mechanism: resolved.mechanism, responsibility: resolved.responsibility },
         status: 'planned',
         odp_required: objective.odp_required,
         odp_value: '',

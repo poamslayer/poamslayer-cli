@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { controlId, objectiveId, pptdf, text } from './data.js';
-
 import { scopeCategories, specializedTypes } from './scope.js';
 
 const plane = z.strictObject({
@@ -74,9 +73,13 @@ export const environmentSchema = z.strictObject({
 
 const status = z.enum(['implemented', 'planned', 'inherited', 'shared', 'na']);
 
+const responsibility = z.enum(['osc', 'shared', 'inherited', 'na']);
+export const derivedFieldsSchema = z.strictObject({ mechanism: z.string(), responsibility });
+
 export const objectiveStateSchema = z.strictObject({
   pptdf,
-  responsibility: z.enum(['osc', 'shared', 'inherited', 'na']),
+  responsibility: z.union([responsibility, z.literal('')]),
+  auto_derived: derivedFieldsSchema.optional(),
   status,
   odp_required: z.boolean(),
   odp_value: z.string(),
@@ -98,7 +101,8 @@ const objectiveStates = z.record(objectiveId, objectiveStateSchema).refine(
   objectives => Object.keys(objectives).length > 0, 'Expected at least one objective',
 );
 
-export const objectivePatchSchema = objectiveStateSchema.omit({ pptdf: true, odp_required: true }).partial();
+export const objectivePatchSchema = objectiveStateSchema.omit({ pptdf: true, odp_required: true, auto_derived: true })
+  .extend({ responsibility }).partial();
 export const objectiveSetSchema = z.union([
   objectivePatchSchema,
   z.record(objectiveId, objectivePatchSchema),

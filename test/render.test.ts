@@ -24,7 +24,7 @@ function json(args: string[], input?: string) {
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'poamslayer-render-'));
   workspace = join(dir, 'orbit');
-  json(['init', customer, '--dir', workspace]);
+  json(['init', customer, '--dir', workspace, '--sample']);
   json(['set', '3.1.10[a]', '--stdin', '--dir', workspace], JSON.stringify({
     odp_value: '15 minutes',
     status: 'implemented',
@@ -61,7 +61,7 @@ test.each([
   const data = readFileSync(path);
   expect(metadata).toMatchObject({
     path, format, target, bytes: data.length, dry_run: false,
-    counts: { families: 14, controls: 110, objectives, assets: 3, planned_objectives: 318, evidence: 2, missing_evidence: 1 },
+    counts: { families: 14, controls: 110, objectives, assets: 5, planned_objectives: 318, evidence: 2, missing_evidence: 1 },
   });
   expect(data.length).toBeGreaterThan(4_000);
   const text = data.toString('utf8');

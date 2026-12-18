@@ -62,7 +62,7 @@ test('CLI init dry run returns the planned tree and writes zero files', () => {
 test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all 14 evidence directories', () => {
   const workspace = join(temp, 'client workspace');
   mkdirSync(workspace);
-  const result = run('init', 'Acme Precision Machining', '--dir', workspace, '--pretty');
+  const result = run('init', 'Acme Precision Machining', '--dir', workspace, '--pretty', '--sample');
   expect(result).toMatchObject({ status: 0, stderr: '' });
   const summary = JSON.parse(result.stdout);
   expect(summary).toMatchObject({ workspace, dry_run: false, control_files: 110, objectives: 320, evidence_folders: 14 });
@@ -139,7 +139,7 @@ test('CLI init can fill an empty environment placeholder', () => {
   expect(readdirSync(workspace)).toEqual(['environment.yaml']);
   expect(readFileSync(environment, 'utf8')).toBe('');
   expect(run('init', 'Acme')).toMatchObject({ status: 0, stderr: '' });
-  expect(environmentSchema.parse(readYaml(environment)).customer.name).toBe('Acme');
+  expect(environmentSchema.parse(readYaml(environment))).toMatchObject({ customer: { name: 'Acme' }, assets: [] });
   expect(readdirSync(workspace).sort()).toEqual(['controls', 'environment.yaml', 'evidence']);
 });
 

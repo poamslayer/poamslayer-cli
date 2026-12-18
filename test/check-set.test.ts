@@ -37,7 +37,7 @@ function edit(id: string, update: (record: ControlState) => void) {
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'poamslayer-audit-'));
   workspace = join(dir, 'client');
-  result(['init', 'Client']);
+  result(['init', 'Client', '--sample']);
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -183,4 +183,76 @@ test('SPRS deducts each open control once, handles null weights and preserves co
   expect(audit.sprs.poam_ineligible).toContainEqual(expect.objectContaining({ control_id: '3.13.11', eligibility: expect.stringContaining('3 points') }));
   expect(audit.sprs.poam_ineligible).toContainEqual(expect.objectContaining({ control_id: '3.12.4', deduction: 0 }));
   expect(audit.sprs.poam_eligible.length).toBeGreaterThan(0);
+});
+
+test('sync previews drift, reconciles stale asset references and preserves authored data', () => {
+  const file = control('3.1.10');
+  const dirArgs = ['--dir', workspace];
+  const set = (id: string, patch: object) => result(['set', id, '--stdin', ...dirArgs], JSON.stringify(patch));
+  const authored = {
+    odp_value: '15 minutes', narrative: 'IT approved a 15 minute lock.',
+    owner: 'IT', operator: 'Help Desk', status: 'implemented', responsibility: 'shared',
+    mechanism: 'Access Control Policy §4.2',
+    evidence: [{ path: 'evidence/policy.txt', description: 'Signed policy' }],
+  };
+  set('3.1.10[a]', authored);
+  set('3.1.10[b]', {
+    exceptions: [{ asset_id: 'cad-server', reason: 'Documented local management', mechanism: 'Local GPO', status: 'implemented' }],
+  });
+  const authFile = control('3.1.1');
+  const environmentFile = join(workspace, 'environment.yaml');
+  const environment = parse(readFileSync(environmentFile, 'utf8'));
+  environment.assets = environment.assets.filter(({ id }: { id: string }) => id !== 'cui-workstations');
+  environment.assets.push(
+    { id: 'new-laptops', type: 'workstations', scope_category: 'cui', auth_via: 'idp', managed_by: 'manual' },
+    { id: 'new-managed', type: 'workstations', scope_category: 'cui', managed_by: 'mdm' },
+  );
+  environment.control_planes.mdm.product = 'Replacement MDM';
+  const graph = stringify(environment);
+  writeFileSync(environmentFile, graph);
+
+  const audit = run(['check', ...dirArgs]);
+  expect(audit.status).toBe(1);
+  expect(JSON.parse(audit.stdout).errors).toContainEqual(expect.objectContaining({
+    code: 'stale_asset_reference', asset_id: 'cui-workstations', message: expect.stringContaining('poamslayer sync'),
+  }));
+
+  const before = [file, authFile].map(path => readFileSync(path, 'utf8'));
+  const preview = result(['sync', ...dirArgs, '--dry-run']);
+  expect(preview.updated_files).toBeGreaterThan(0);
+  expect(preview.added_exceptions).toBeGreaterThan(0);
+  expect(preview.updated_targets).toBeGreaterThan(0);
+  expect([file, authFile].map(path => readFileSync(path, 'utf8'))).toEqual(before);
+  expect(result(['sync', ...dirArgs])).toEqual({ ...preview, dry_run: false });
+
+  const rows = parse(readFileSync(file, 'utf8')).objectives;
+  expect(rows['3.1.10[a]']).toMatchObject(authored);
+  expect(rows['3.1.10[b]']).toMatchObject({
+    mechanism: 'Replacement MDM (E)', target_assets: ['new-managed'],
+    exceptions: [
+      { asset_id: 'cad-server', mechanism: 'Local GPO', status: 'implemented' },
+      { asset_id: 'new-laptops', mechanism: '', status: 'planned' },
+    ],
+  });
+  expect(result(['check', ...dirArgs]).errors).toEqual([]);
+  expect(result(['sync', ...dirArgs])).toMatchObject({ updated_files: 0, added_exceptions: 0, removed_stale_exceptions: 0, updated_targets: 0 });
+  expect(readFileSync(environmentFile, 'utf8')).toBe(graph);
+});
+
+test('check rejects both unknown exception asset IDs and unrecognized target labels', () => {
+  const file = control('3.1.10');
+  edit('3.1.10', ({ objectives }) => {
+    const row = objectives['3.1.10[b]'];
+    row.exceptions.push({ asset_id: 'removed-server', reason: 'Legacy', mechanism: 'Local GPO', status: 'implemented' });
+    row.target_assets.push('removed-laptops');
+  });
+  const audit = run(['check', '--dir', workspace]);
+  expect(audit.status).toBe(1);
+  expect(JSON.parse(audit.stdout).errors.map(({ asset_id }: { asset_id: string }) => asset_id))
+    .toEqual(['removed-laptops', 'removed-server']);
+  const preview = result(['sync', '--dir', workspace, '--dry-run']);
+  expect(preview.removed_stale_exceptions).toBe(1);
+  expect(readFileSync(file, 'utf8')).toContain('removed-server');
+  result(['sync', '--dir', workspace]);
+  expect(result(['check', '--dir', workspace]).errors).toEqual([]);
 });

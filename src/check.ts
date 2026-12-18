@@ -74,6 +74,10 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
   const gaps: Issue[] = [];
   const agenda: Record<Stakeholder, Issue[]> = { IT: [], HR: [], Physical: [], Management: [] };
   const resolveObjective = environment && createResolver(environment);
+  const assetIds = new Set(environment?.assets.map(asset => asset.id));
+  const canonicalAssetClasses = new Set(data.controls.flatMap(control =>
+    control.objectives.flatMap(row => row.target_assets),
+  ));
 
   const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
   for (const asset of environment?.assets ?? []) {
@@ -114,6 +118,17 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       }
       if (row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim()) {
         gap({ code: 'missing_mechanism', message: `How is this requirement met? ${objective.objective_text}` });
+      }
+
+      if (environment) {
+        const stale = new Set([
+          ...row.target_assets.filter(asset => !assetIds.has(asset) && !canonicalAssetClasses.has(asset)),
+          ...row.exceptions.map(exception => exception.asset_id).filter(asset => !assetIds.has(asset)),
+        ]);
+        for (const asset of stale) errors.push({
+          ...base, code: 'stale_asset_reference', asset_id: asset,
+          message: `Asset "${asset}" is missing from environment.yaml. Run poamslayer sync.`,
+        });
       }
 
       const requiredExceptions = resolveObjective?.(objective).exceptions ?? [];
