@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command, Option } from 'commander';
 import { createRequire } from 'node:module';
+import { render } from './render.js';
 import { check } from './check.js';
 import { setObjective } from './set.js';
 import { objectiveStateSchema } from './workspace-schema.js';
@@ -112,11 +113,17 @@ program.command('check')
     }
   });
 
-const renderCommand = program.command('render').description('Generate assessment documents');
-renderCommand.action(() => renderCommand.error('error: render is not implemented yet'));
+program.command('render <target>')
+  .description('Generate assessment documents (ssp, evidence-matrix, matrix, build-plan)')
+  .option('--format <format>', 'Output format (md, html, docx, pdf)')
+  .option('--dir <path>', 'Workspace directory', '.')
+  .option('--out <path>', 'Override the output file path')
+  .action(async (target: string, options) => {
+    print(await render(loadDataset(), target, { ...options, dryRun: !!program.opts().dryRun }));
+  });
 
 try {
-  program.parse();
+  await program.parseAsync();
 } catch (error) {
   status(`error: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;

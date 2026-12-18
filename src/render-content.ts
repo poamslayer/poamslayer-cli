@@ -1,0 +1,156 @@
+import { dirname, relative, sep } from 'node:path';
+import { calculateSprs } from './check.js';
+import { evidenceFile } from './workspace-read.js';
+import type { WorkspaceControl } from './workspace-read.js';
+import type { Environment } from './workspace-schema.js';
+
+export type Cell = string | { text: string; link?: string }[];
+export type Block =
+  | { kind: 'heading'; level: 2 | 3 | 4; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'table'; headers: string[]; rows: Cell[][]; widths?: number[] };
+
+export type DocumentContent = { title: string; customer: string; blocks: Block[] };
+
+function heading(level: 2 | 3 | 4, text: string): Block {
+  return { kind: 'heading', level, text };
+}
+
+function paragraph(text: string): Block {
+  return { kind: 'paragraph', text };
+}
+
+function table(headers: string[], rows: Cell[][], widths?: number[]): Block {
+  return { kind: 'table', headers, rows, widths };
+}
+
+export function families(controls: WorkspaceControl[]) {
+  const grouped = new Map<string, WorkspaceControl[]>();
+  for (const entry of controls) {
+    const name = entry.control.familyName;
+    if (!grouped.has(name)) grouped.set(name, []);
+    grouped.get(name)!.push(entry);
+  }
+  return grouped;
+}
+
+const display = (text?: string) => text?.trim() ? text : 'Not documented';
+
+export function planeTable(environment: Environment) {
+  return table(['Plane', 'Product', 'Instance', 'Categories', 'FedRAMP'], Object.entries(environment.control_planes)
+    .map(([id, plane]) => [id, plane.product, plane.instance ?? '—', plane.categories.join(', '), plane.fedramp_level ?? '—']),
+  [1, 1.6, 1.6, 2, 1.4]);
+}
+
+export function ssp(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
+  const sprs = calculateSprs(controls);
+  const objectives = controls.reduce((total, { control }) => total + control.objectives.length, 0);
+  function plane(reference?: string) {
+    if (!reference) return '—';
+    const match = Object.hasOwn(environment.control_planes, reference) && environment.control_planes[reference];
+    return match ? `${match.product} (${reference})` : reference;
+  }
+
+  const blocks: Block[] = [
+    heading(2, 'Executive Overview'),
+    paragraph(`This target-state System Security Plan documents the CMMC Level 2 implementation for ${environment.customer.name} across ${controls.length} controls and ${objectives} assessment objectives.`),
+    heading(2, 'System Boundary'),
+    paragraph(environment.customer.boundary),
+    heading(2, 'Control Planes'),
+    planeTable(environment),
+    heading(2, 'Asset Inventory and SSO/MDM Inheritance'),
+    table(['Asset', 'Type', 'Count', 'Authentication / SSO', 'Management / MDM', 'Protection', 'Logging', 'App RBAC'],
+      environment.assets.map(asset => [
+        [asset.id, asset.name, asset.description].filter(Boolean).join('\n'), asset.type,
+        asset.count?.toString() ?? '—', plane(asset.auth_via), plane(asset.managed_by),
+        plane(asset.protected_by), plane(asset.logs_to), asset.app_rbac ?? '—',
+      ]), [2.1, 1.1, 0.7, 1.35, 1.35, 1.2, 1.2, 0.8]),
+    heading(2, 'SPRS Summary'),
+    table(['Score', 'Deductions', 'POA&M-eligible Open Controls', 'Other Open Controls'],
+      [[String(sprs.score), String(sprs.deductions), String(sprs.poam_eligible.length), String(sprs.poam_ineligible.length)]]),
+  ];
+  for (const [family, entries] of families(controls)) {
+    blocks.push(heading(2, family));
+    for (const { control, state } of entries) {
+      blocks.push(heading(3, `${control.cmmcId} · ${state.title}`), paragraph(control.description));
+      for (const row of control.objectives) {
+        const record = state.objectives[row.objective_id];
+        blocks.push(
+          heading(4, row.objective_id),
+          paragraph(row.objective_text),
+          paragraph(`Status: ${record.status} | Responsibility: ${record.responsibility} | PPTDF: ${record.pptdf.join(', ')}`),
+          paragraph(`Owner: ${display(record.owner)} | Operator: ${display(record.operator)} | Target assets: ${record.target_assets.join(', ') || 'Not documented'}`),
+          paragraph(`Mechanism: ${display(record.mechanism)}`),
+          ...(record.odp_required ? [paragraph(`ODP — ${row.odp_parameter}: ${display(record.odp_value)}`)] : []),
+          paragraph(`Conformity: ${display(record.narrative)}`),
+        );
+        if (record.exceptions.length) {
+          blocks.push(table(['Asset Exception', 'Reason', 'Mechanism', 'Status'],
+            record.exceptions.map(item => [item.asset_id, item.reason, display(item.mechanism), item.status]), [1, 2, 2, 1]));
+        }
+      }
+    }
+  }
+
+  return { title: 'Target-State System Security Plan', customer: environment.customer.name, blocks };
+}
+
+export function evidenceMatrix(
+  environment: Environment, controls: WorkspaceControl[], workspace: string, output: string,
+): DocumentContent {
+  const blocks: Block[] = [paragraph(environment.customer.boundary)];
+  for (const [family, entries] of families(controls)) {
+    blocks.push(heading(2, family), table(
+      ['Objective', 'Status', 'Responsibility', 'Conformity Summary', 'Evidence'],
+      entries.flatMap(({ control, state }) => control.objectives.map(row => {
+        const record = state.objectives[row.objective_id];
+        const evidence = record.evidence.map(item => {
+          const file = evidenceFile(workspace, item.path);
+          const link = file && relative(dirname(output), file).split(sep).map(encodeURIComponent).join('/');
+          return { text: `${file ? 'Exists' : 'Missing'} — ${item.path} — ${item.description}`, link };
+        });
+        return [row.objective_id, record.status, record.responsibility, display(record.narrative), evidence.length ? evidence : 'No evidence linked'];
+      })), [1.25, 1.1, 1.1, 2.8, 3.2],
+    ));
+  }
+  return { title: 'Evidence Traceability Matrix', customer: environment.customer.name, blocks };
+}
+
+function priority(control: WorkspaceControl['control']) {
+  if (control.sprsPoints === 5) return 0;
+  if (control.sprsPoints === 3) return 1;
+  return control.poamEligible !== true ? 2 : 3;
+}
+
+export function buildPlan(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
+  const priorities = [
+    '5-point controls', '3-point controls', 'Other controls with no or conditional POA&M eligibility', 'Remaining planned work',
+  ];
+  const blocks: Block[] = [];
+  for (const [index, label] of priorities.entries()) {
+    const entries = controls.filter(({ control }) => priority(control) === index);
+    const sections: Block[] = [];
+    for (const [family, members] of families(entries)) {
+      const rows = members.flatMap(({ control, state }) => control.objectives.flatMap(row => {
+        const record = state.objectives[row.objective_id];
+        const eligibility = typeof control.poamEligible === 'string' ? control.poamEligible : control.poamEligible ? 'Eligible' : 'Ineligible';
+        const rating = `${control.sprsPoints ?? 0} points\n${eligibility}`;
+        const owner = record.owner.trim() ? record.owner : 'Unassigned';
+        const objectiveTask = record.status === 'planned' ? [[
+          row.objective_id, rating, owner, row.objective_text,
+          display(record.mechanism) + (record.odp_required ? `\nODP: ${row.odp_parameter} — ${display(record.odp_value)}` : ''),
+        ]] : [];
+        return [...objectiveTask, ...record.exceptions.filter(item => item.status === 'planned').map(item => [
+          `${row.objective_id} · ${item.asset_id}`, rating, owner, item.reason, display(item.mechanism),
+        ])];
+      }));
+      if (rows.length) sections.push(heading(3, family), table(
+        ['Objective / Asset Exception', 'SPRS / POA&M', 'Owner', 'Work Required', 'Target Mechanism / Parameter'], rows,
+        [1.5, 1.2, 1, 2.4, 2.2],
+      ));
+    }
+    if (sections.length) blocks.push(heading(2, label), ...sections);
+  }
+  if (!blocks.length) blocks.push(paragraph('No objectives or asset exceptions are planned.'));
+  return { title: 'Implementation Build Plan', customer: environment.customer.name, blocks };
+}

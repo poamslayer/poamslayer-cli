@@ -103,9 +103,10 @@ export function createResolver(environment: Environment) {
     const responsibility = roles.includes('I') ? (roles.includes('E') || roles.includes('S') ? 'shared' : 'inherited') : 'osc';
     return {
       responsibility,
+      products: [...mechanisms.keys()],
       mechanism: [...mechanisms].map(([product, matches]) => `${product} (${[...matches].sort().join('/')})`).join('; '),
       target_assets: targetAssets.size ? [...targetAssets] : objective.target_assets,
       exceptions,
-    } satisfies Partial<ObjectiveState>;
+    } satisfies Partial<ObjectiveState> & { products: string[] };
   };
 }
