@@ -1,24 +1,30 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
-const text = z.string().trim().min(1);
+export const text = z.string().trim().min(1);
 const list = z.array(text).min(1);
+export const controlId = z.string().regex(/^3\.\d+\.\d+$/);
+export const objectiveId = z.string().regex(/^3\.\d+\.\d+\[[a-z]\]$/);
+export const pptdf = z.array(z.enum(['People', 'Process', 'Technology', 'Data', 'Facility'])).min(1);
+export const roleSchema = z.enum(['E', 'S', 'T', 'I']);
+
 const objective = z.object({
   cmmc_id: text,
   control_id: text,
-  objective_id: z.string().regex(/^3\.\d+\.\d+\[[a-z]\]$/),
+  objective_id: objectiveId,
   family: text,
   family_name: text,
   control_title: text,
   objective_text: text,
-  pptdf: z.array(z.enum(['People', 'Process', 'Technology', 'Data', 'Facility'])).min(1),
+  pptdf,
   odp_required: z.boolean(),
   odp_parameter: z.string(),
   target_assets: list,
-  roles: z.record(text, z.enum(['E', 'S', 'T', 'I'])).refine(r => Object.keys(r).length > 0),
+  roles: z.record(text, roleSchema).refine(r => Object.keys(r).length > 0),
 }).refine(o => o.odp_required ? !!o.odp_parameter.trim() : o.odp_parameter === '', 'Invalid ODP parameter');
 
 export const metadata = z.object({
-  id: z.string().regex(/^3\.\d+\.\d+$/),
+  id: controlId,
   cmmcId: text,
   title: text,
   family: text,
@@ -54,3 +60,16 @@ export const dataset = z.object({
 
 export const profiles = z.record(text, list).refine(p => !!p['Microsoft Defender for Endpoint']);
 export const matrix = z.array(objective).length(320);
+
+export type Dataset = z.infer<typeof dataset>;
+export type Objective = z.infer<typeof objective>;
+export type Profiles = z.infer<typeof profiles>;
+export type Role = z.infer<typeof roleSchema>;
+
+export function loadDataset(): Dataset {
+  return dataset.parse(JSON.parse(readFileSync(new URL('../data/cmmc-l2.json', import.meta.url), 'utf8')));
+}
+
+export function loadProfiles(): Profiles {
+  return profiles.parse(JSON.parse(readFileSync(new URL('../data/stack-profiles.json', import.meta.url), 'utf8')));
+}

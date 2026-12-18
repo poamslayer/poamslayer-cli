@@ -1,0 +1,107 @@
+import { spawnSync } from 'node:child_process';
+import { expect, test } from 'vitest';
+import { loadDataset, loadProfiles } from '../src/data.js';
+import { get, search } from '../src/lookup.js';
+import { matchProducts, stack } from '../src/stack.js';
+
+const data = loadDataset();
+const profiles = loadProfiles();
+const objectives = data.controls.flatMap(control => control.objectives);
+
+function run(...args: string[]) {
+  return spawnSync(process.execPath, ['dist/cli.js', ...args], { encoding: 'utf8' });
+}
+
+function json(...args: string[]) {
+  const result = run(...args);
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  return JSON.parse(result.stdout);
+}
+
+test('search ranks direct matches and searches ODP, PPTDF and practitioner guidance', () => {
+  expect(search(data, 'AC.L2-3.1.10[b]', 1).results[0].objective_id).toBe('3.1.10[b]');
+  expect(search(data, 'session lock', 3).results).toHaveLength(3);
+  expect(search(data, 'session lock', 3).results[0].control_id).toBe('3.1.10');
+  const odp = objectives.find(row => row.objective_id === '3.1.10[a]')!;
+  expect(search(data, odp.odp_parameter, 320).results).toContainEqual(expect.objectContaining(odp));
+  expect(search(data, 'Facility', 320).results.some(row => row.pptdf.includes('Facility'))).toBe(true);
+  const guideOnly = structuredClone(data);
+  guideOnly.controls[0].guidance.edgeCases = ['guidanceonlytoken'];
+  expect(search(guideOnly, 'guidanceonlytoken').total).toBe(guideOnly.controls[0].objectives.length);
+  expect(search(data, 'zxqv').results).toEqual([]);
+});
+
+test('get preserves authoritative rows, weights and guidance for both kinds of ID', () => {
+  const control = data.controls.find(row => row.id === '3.1.10')!;
+  const row = control.objectives[0];
+  expect(get(data, 'ac.l2-3.1.10', true)).toEqual(control);
+  expect(get(data, '3.1.10[a]', true)).toMatchObject({ ...row, sprsPoints: control.sprsPoints,
+    poamEligible: control.poamEligible, guidance: control.guidance });
+  expect(get(data, '3.1.10', false)).not.toHaveProperty('guidance');
+});
+
+test('stack reports exact role coverage, technology gaps and strict ODPs', () => {
+  const products = matchProducts(profiles, ['Intune']);
+  const result = stack(data, products);
+  const rolesFor = (row: typeof objectives[number]) => products[0].categories.map(category => row.roles[category]);
+  expect(result.covered.E).toEqual(objectives.filter(row => rolesFor(row).includes('E')).map(row => row.objective_id));
+  expect(result.uncovered_technology).toEqual(objectives
+    .filter(row => row.pptdf.includes('Technology') && !rolesFor(row).includes('E')).map(row => row.objective_id));
+  expect(result.required_odps).toEqual(objectives.filter(row => row.odp_required && rolesFor(row).some(Boolean))
+    .map(({ objective_id, odp_parameter }) => ({ objective_id, odp_parameter })));
+  const filtered = stack(data, products, 'E');
+  expect(filtered.covered).toEqual({ E: result.covered.E });
+  expect(filtered.uncovered_technology).toEqual(result.uncovered_technology);
+  expect(filtered.required_odps).toEqual(result.required_odps);
+});
+
+test('CLI search limit and get aliases produce compact JSON with optional pretty printing', () => {
+  const result = run('search', 'session lock', '--limit', '2');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  expect(result.stdout.trim().split('\n')).toHaveLength(1);
+  expect(JSON.parse(result.stdout).results).toHaveLength(2);
+  expect(json('get', '3.1.10')).toEqual(json('get', 'AC.L2-3.1.10'));
+  expect(json('get', '3.1.10[b]', '--guidance')).toEqual(json('get', 'AC.L2-3.1.10[b]', '--guidance'));
+  expect(run('get', '3.1.10[b]', '--pretty').stdout).toMatch(/^\{\n  "/);
+});
+
+test('CLI stack accepts single products, comma and space separators, presets, and roles', () => {
+  expect(json('stack', 'Microsoft Entra ID').products).toEqual([
+    { product: 'Microsoft Entra ID', categories: profiles['Microsoft Entra ID'] },
+  ]);
+  const combined = json('stack', 'Entra ID,Intune,Defender for Endpoint');
+  expect(combined.products).toHaveLength(3);
+  expect(json('stack', 'Entra', 'ID', 'Intune', 'Defender', 'for', 'Endpoint')).toEqual(combined);
+  const preset = json('stack', '--preset', 'm365-gcch');
+  expect(preset.products.map(({ product }: { product: string }) => product)).toEqual([
+    'Microsoft Entra ID', 'Microsoft Intune', 'Microsoft 365 GCC High',
+    'Microsoft Defender for Endpoint', 'Policy & SOP Pack',
+  ]);
+  const filtered = json('stack', 'Intune,SIEM', '--preset', 'm365-gcch', '--role', 'E');
+  expect(filtered.products).toHaveLength(6);
+  expect(Object.keys(filtered.covered)).toEqual(['E']);
+  expect(filtered.objectives.flatMap((objective: { matches: { role: string }[] }) =>
+    objective.matches.map(match => match.role))).toEqual(expect.arrayContaining(['E']));
+  expect(filtered.objectives.every((objective: { matches: { role: string }[] }) =>
+    objective.matches.every(match => match.role === 'E'))).toBe(true);
+});
+
+test('CLI publishes all four object schemas', () => {
+  const names = ['environment', 'control', 'objective-set', 'dataset'];
+  expect(json('schema')).toEqual({ schemas: names });
+  for (const name of names) expect(json('schema', name)).toMatchObject({ type: 'object', $schema: expect.any(String) });
+  expect(json('schema', 'environment').properties).toHaveProperty('control_planes');
+  expect(json('schema', 'control').properties).toHaveProperty('objectives');
+  expect(json('schema', 'dataset').properties.controls).toMatchObject({ minItems: 110, maxItems: 110 });
+});
+
+test.each([
+  [['search', 'session lock', '--limit', '2.5'], 'positive integer'],
+  [['get', '3.99.99'], 'Unknown control or objective'],
+  [['stack', 'Imaginary Endpoint Tool'], 'Unknown product'],
+  [['stack', '--preset', 'unknown'], 'Unknown preset'],
+  [['stack', '--role', 'X'], 'Allowed choices'],
+  [['schema', 'missing'], 'Unknown schema'],
+])('CLI rejects %j with a human diagnostic', (args, diagnostic) => {
+  expect(run(...args)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining(diagnostic) });
+});

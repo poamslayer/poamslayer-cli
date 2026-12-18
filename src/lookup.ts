@@ -1,0 +1,74 @@
+import { z } from 'zod';
+import { dataset, type Dataset } from './data.js';
+import { controlSchema, environmentSchema, objectiveSetSchema } from './workspace-schema.js';
+
+const schemas = new Map<string, z.ZodType>([
+  ['environment', environmentSchema],
+  ['control', controlSchema],
+  ['objective-set', objectiveSetSchema],
+  ['dataset', dataset],
+]);
+
+export function schema(type?: string) {
+  if (type === undefined) return { schemas: [...schemas.keys()] };
+  const selected = schemas.get(type);
+  if (!selected) throw new Error(`Unknown schema "${type}". Available schemas: ${[...schemas.keys()].join(', ')}.`);
+  return z.toJSONSchema(selected);
+}
+
+export function get(data: Dataset, id: string, includeGuidance: boolean) {
+  const key = id.trim().toLowerCase();
+  for (const { guidance, objectives, ...control } of data.controls) {
+    const record = includeGuidance ? { ...control, guidance } : control;
+    const cmmcId = control.cmmcId.toLowerCase();
+    if (key === control.id || key === cmmcId) return { ...record, objectives };
+    const objective = objectives.find(row =>
+      key === row.objective_id || key === cmmcId + row.objective_id.slice(control.id.length),
+    );
+    if (objective) return { ...record, ...objective };
+  }
+  throw new Error(`Unknown control or objective "${id}".`);
+}
+
+function normalize(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+export function search(data: Dataset, query: string, limit = 10) {
+  const phrase = normalize(query);
+  if (!phrase) throw new Error('Enter a search query containing letters or numbers.');
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('--limit must be a positive integer.');
+  const terms = [...new Set(phrase.split(' '))];
+  const key = query.trim().toLowerCase();
+
+  const matches = data.controls.flatMap(control => {
+    const guidance = normalize(Object.values(control.guidance).flat().join(' '));
+    return control.objectives.flatMap(row => {
+      const suffix = row.objective_id.slice(control.id.length);
+      const ids = [row.objective_id, control.id, control.cmmcId, control.cmmcId + suffix];
+      const fields = [
+        [normalize(ids.join(' ')), 20],
+        [normalize(control.title), 12],
+        [normalize(row.objective_text), 10],
+        [normalize(row.odp_parameter), 8],
+        [normalize(row.pptdf.join(' ')), 5],
+        [guidance, 2],
+      ] as const;
+      let score = ids.some(id => id.toLowerCase() === key) ? 1000 : 0;
+      for (const term of terms) {
+        const best = Math.max(0, ...fields.map(([field, weight]) =>
+          ` ${field} `.includes(` ${term} `) ? weight : 0,
+        ));
+        if (!best) return [];
+        score += best;
+      }
+      for (const [field, weight] of fields) {
+        if (` ${field} `.includes(` ${phrase} `)) score += weight;
+      }
+      return [{ ...row, score }];
+    });
+  });
+
+  matches.sort((a, b) => b.score - a.score || a.objective_id.localeCompare(b.objective_id, 'en', { numeric: true }));
+  return { query, total: matches.length, results: matches.slice(0, limit) };
+}

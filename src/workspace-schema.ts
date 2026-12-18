@@ -1,0 +1,72 @@
+import { z } from 'zod';
+import { controlId, objectiveId, pptdf, text } from './data.js';
+
+const plane = z.strictObject({
+  product: text,
+  instance: text.optional(),
+  fedramp_level: text.optional(),
+  categories: z.array(text).min(1),
+});
+
+const asset = z.strictObject({
+  id: text,
+  type: text,
+  name: text.optional(),
+  description: text.optional(),
+  count: z.int().positive().optional(),
+  auth_via: text.optional(),
+  managed_by: text.optional(),
+  protected_by: text.optional(),
+  logs_to: text.optional(),
+  app_rbac: text.optional(),
+});
+
+export const environmentSchema = z.strictObject({
+  schema_version: z.literal(1),
+  customer: z.strictObject({
+    name: text,
+    boundary: text,
+    preset: text.optional(),
+  }),
+  control_planes: z.record(text, plane),
+  assets: z.array(asset),
+});
+
+const status = z.enum(['implemented', 'planned', 'inherited', 'shared', 'na']);
+
+export const objectiveStateSchema = z.strictObject({
+  pptdf,
+  responsibility: z.enum(['osc', 'shared', 'inherited', 'na']),
+  status,
+  odp_required: z.boolean(),
+  odp_value: z.string(),
+  mechanism: z.string(),
+  owner: z.string(),
+  operator: z.string(),
+  target_assets: z.array(text),
+  narrative: z.string(),
+  evidence: z.array(z.strictObject({ path: text, description: text })),
+  exceptions: z.array(z.strictObject({
+    asset_id: text,
+    reason: text,
+    mechanism: z.string(),
+    status,
+  })),
+});
+
+export const objectiveSetSchema = z.record(objectiveId, objectiveStateSchema).refine(
+  objectives => Object.keys(objectives).length > 0, 'Expected at least one objective',
+);
+
+export const controlSchema = z.strictObject({
+  control_id: controlId,
+  cmmc_id: z.string().regex(/^[A-Z]{2}\.L2-3\.\d+\.\d+$/),
+  title: text,
+  objectives: objectiveSetSchema,
+}).refine(control => control.cmmc_id.endsWith('-' + control.control_id) &&
+  Object.keys(control.objectives).every(id => id.startsWith(control.control_id + '[')),
+'Objective and CMMC IDs must belong to the control');
+
+export type Environment = z.infer<typeof environmentSchema>;
+export type ControlState = z.infer<typeof controlSchema>;
+export type ObjectiveState = z.infer<typeof objectiveStateSchema>;
