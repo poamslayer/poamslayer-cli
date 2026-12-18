@@ -77,7 +77,9 @@ Validated at build time and runtime with Zod (`src/data.ts`):
 
 ## 4. Customer Workspace Layout (`poamslayer init`)
 
-Running `poamslayer init <client> [--stack m365-gcch]` creates a clean, Git-trackable directory:
+Running `poamslayer init <client> [--stack m365-gcch]` creates a Git-trackable
+workspace with `assets: []`. Use `--sample` to include the example machine-shop
+inventory.
 
 ```text
 <client>/
@@ -110,7 +112,10 @@ Running `poamslayer init <client> [--stack m365-gcch]` creates a clean, Git-trac
 
 ### 4.1 `environment.yaml` — Control-Plane Dependency Graph
 
-Expresses operational inheritance in ~30 human- and LLM-readable lines so SSO, MDM, EDR, and SIEM force-multipliers—and standalone exceptions—are explicit:
+The graph connects named assets to identity, endpoint management, protection,
+and logging control planes. Use `poamslayer scope` for the 32 CFR § 170.19(c)(1)
+asset categorization guide and `poamslayer schema environment` for the
+dependency category keys and examples.
 
 ```yaml
 schema_version: 1
@@ -122,6 +127,7 @@ customer:
 control_planes:
   idp:
     product: Microsoft Entra ID
+    scope_category: spa
     instance: Entra ID (GCC High)
     categories: [idp_directory, mfa, pam_admin]
   mdm:
@@ -141,11 +147,13 @@ control_planes:
     categories: [firewall_ngfw, vpn_remote, dns_web_filter]
   csp:
     product: Microsoft 365 GCC High
+    scope_category: cui
     fedramp_level: FedRAMP High / DoD IL4+
     categories: [csp, app_rbac, dlp_info_prot]
 
 assets:
   - id: cui-workstations
+    scope_category: cui
     type: workstations
     count: 25
     description: Windows 11 Pro CUI laptops and desktops
@@ -155,6 +163,7 @@ assets:
     logs_to: siem          # Ships logs to Sentinel
 
   - id: erp-app
+    scope_category: cui
     type: cui_application
     name: JobBOSS2 Cloud ERP
     auth_via: idp          # SSO via Entra ID -> no standalone password/MFA controls
@@ -162,6 +171,7 @@ assets:
     logs_to: siem
 
   - id: cad-server
+    scope_category: cui
     type: server
     name: On-Prem SolidWorks PDM Server
     auth_via: standalone   # EXCEPTION: not on Entra SSO -> must document separately!
@@ -170,9 +180,21 @@ assets:
     logs_to: siem
 ```
 
+Each new asset records a `scope_category`. Legacy assets parse as `cui`
+when the field is omitted. Control planes accept `cui` or `spa` and default to
+`spa`. CUI assets use the full objective set. SPA assets use the requirements
+for their capabilities in access control, audit, configuration management,
+identification and authentication, maintenance, communications protection, and
+system integrity. `crma` and `specialized` assets are added to the SSP boundary
+objective and require a `risk_policy`. Specialized assets can record a
+`specialized_type` of `ot`, `iot`, `gfe`, `ris`, or `test_equipment`.
+`out_of_scope` assets require a `separation` description. Risk-managed,
+specialized, and out-of-scope assets are excluded from dependency exception
+generation.
+
 #### Dependency Resolution Rules
 1. **Inherited via Control Plane:** Any asset declaring `auth_via: <plane>`, `managed_by: <plane>`, `protected_by: <plane>`, or `logs_to: <plane>` automatically resolves those control categories to the named control plane (solving the legacy CAM `"Depends (D)"` ambiguity deterministically).
-2. **Automatic Exception Detection:** Any asset declaring `auth_via: standalone`, `managed_by: manual`, `protected_by: none`, or `logs_to: none` is automatically flagged as an **exception** on every applicable Technology objective (e.g., `cad-server` triggers required exception handling on `3.1.1[d]`, `3.1.8`, `3.1.10[b–c]`, `3.4.2`, `3.5.3`).
+2. **Automatic Exception Detection:** Any asset declaring `auth_via: standalone`, `managed_by: manual`, `protected_by: none`, or `logs_to: none` is automatically flagged as an **exception** on applicable Technology objectives with a primary-enforcer CAM role (e.g., `cad-server` triggers required exception handling on `3.1.1[d]`, `3.1.8`, `3.1.10[b–c]`, `3.4.2`, `3.5.3`).
 3. **App-Level RBAC Reminder:** Any `cui_application` with `app_rbac: local` alongside `auth_via: idp` signals that Entra ID covers authentication/groups while the application itself must still be documented for `3.1.2[b]` (function/transaction limits) and `3.1.5` (least privilege).
 
 ### 4.2 Per-Control YAML (`controls/01-AC/3.1.10.yaml`)
@@ -232,9 +254,12 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 | **L1 Lookup** | `poamslayer search "<query>" [--limit N]` | Local ranked search across all 320 objectives, ODPs, and practitioner guidance |
 | **L1 Lookup** | `poamslayer get <id> [--guidance]` | Pull exact 800-171A text, PPTDF, strict ODP, `E/S/T/I` roles, SPRS/POA&M info, and pitfalls for a control (`3.1.10`) or objective (`3.1.10[a]`) |
 | **L1 Lookup** | `poamslayer stack <products...> [--preset m365-gcch] [--role E\|S\|T\|I]` | Works for 1 product or a full stack; returns covered objectives by role, uncovered Technology gaps, and required ODPs |
-| **L1 Lookup** | `poamslayer schema [type]` | Emits JSON Schemas (`environment`, `control`, `objective-set`, `dataset`) so agents self-discover exact input shapes |
-| **L2 State** | `poamslayer init <client> [--stack m365-gcch] [--dir <path>]` | Scaffolds `environment.yaml`, 110 per-control YAML files, and 14 DIBCAC `evidence/` folders |
+| **L1 Lookup** | `poamslayer scope` | Returns the Level 2 asset categories and Meeting 1 scoping questions |
+| **L1 Lookup** | `poamslayer schema [type]` | Emits JSON Schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`) so agents self-discover exact input shapes |
+| **L2 State** | `poamslayer init <client> [--stack m365-gcch] [--dir <path>] [--sample]` | Scaffolds `environment.yaml`, 110 per-control YAML files, and 14 DIBCAC `evidence/` folders |
 | **L2 State** | `poamslayer set <objective-id> [flags \| --stdin] [--dry-run]` | Schema-validated patch to a single objective inside its control YAML; `--dry-run` prints exact diff/JSON without writing |
+| **L2 State** | `poamslayer sync [--dir <path>] [--dry-run]` | Reconciles resolved target assets, exceptions, and generated mechanism and responsibility fields |
+| **L2 State** | `poamslayer set --batch --stdin [--dir <path>] [--dry-run]` | Validates an array of objective patches and writes each affected control file once |
 | **L2 Audit** | `poamslayer check [--group-by stakeholder]` | Runs deterministic validation, gap analysis (Meeting 2/3 agenda), exception audit, evidence-link check, and live SPRS/POA&M calculation |
 | **L2 Output** | `poamslayer render <ssp\|evidence-matrix\|matrix\|build-plan> [--format ...]` | Compiles finished deliverables from `environment.yaml` + 110 control YAMLs |
 
@@ -242,7 +267,12 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 
 ## 6. Validation & Audit Engine (`poamslayer check`)
 
-`poamslayer check` performs five deterministic checks and outputs structured JSON:
+`sync` records generated mechanism and responsibility values in `auto_derived`.
+It updates blank fields or fields that still match those recorded values. It
+retains the mechanism and status of exceptions that continue to apply.
+A dry run reports changed files, updated targets, and added and removed exceptions.
+
+`poamslayer check` reports the following in structured JSON.
 
 1. **Completeness:** Verifies all 110 control YAML files and all 320 objectives exist and pass Zod schema validation.
 2. **Strict ODP Completeness:** Every objective with `odp_required: true` must have a concrete non-empty `odp_value` (rejects placeholder phrases like `"TBD"`, `"defined period"`, `"per policy"`).
@@ -251,7 +281,8 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
    - Verifies every `evidence[].path` resolves to an existing file on disk (warn/error modes so early discovery can run before evidence is collected, while audit-ready mode enforces strict existence).
    - Flags known C3PAO failure patterns (e.g., `3.1.1[a]` relying solely on a directory export; `3.1.10[b–c]` citing Entra ID instead of endpoint config/MDM/GPO; `status: na` without justification).
 5. **SPRS & POA&M Calculator:** Computes live SPRS score (`110` minus deductions for non-`implemented`/`inherited` controls using exact 1/3/5-point weights) and flags which open controls are POA&M-eligible under 32 CFR Part 170.
-6. **Stakeholder Discovery Agenda (`--group-by stakeholder`):** Buckets every remaining open ODP and uncovered control by `IT`, `HR`, `Physical`, or `Management` so the consultant walks into Meeting 2 with a concise, plain-English question list.
+6. **Stakeholder Discovery Agenda (`--group-by stakeholder`):** Buckets every remaining open ODP and uncovered control by `IT`, `HR`, `Physical`, or `Management` and combines the ODP and mechanism asks for the same objective. The raw `gaps` retain both entries.
+7. **Asset scope and references.** Checks risk-policy, SSP boundary, and separation documentation. Unknown exception IDs and targets outside the graph or bundled asset-class labels are hard errors. Run `sync` to reconcile stale references.
 
 ---
 
@@ -259,7 +290,7 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 
 | Target | Formats | Output |
 |---|---|---|
-| `ssp` | `docx`, `pdf`, `html`, `md` | Complete target-state System Security Plan generated from `environment.yaml` + all 110 control YAMLs (includes system boundary, control planes, asset inventory, SSO/MDM inheritance summary, and per-control conformity statements + exceptions) |
+| `ssp` | `docx`, `pdf`, `html`, `md` | Complete target-state System Security Plan generated from `environment.yaml` + all 110 control YAMLs (includes the system boundary, CMMC Level 2 asset categorization table, implementation statements, and exceptions) |
 | `evidence-matrix` | `html`, `docx`, `pdf` | Assessor-ready Evidence Traceability Matrix mapping all 320 objectives → status → conformity summary → linked file paths inside `evidence/01-AC-...` through `14-SI-...` |
 | `matrix` | `html` | Customer-scoped standalone interactive Control Applicability Matrix HTML |
 | `build-plan` | `md`, `html` | Actionable consultant/client implementation punch list listing every objective or exception with `status: planned` |
@@ -268,9 +299,8 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 
 ## 8. Agent Workflow (`poamslayer-cli/SKILL.md`)
 
-A ~40-line skill steers any coding agent through the exact 1–3 meeting loop:
-1. Read Meeting 1 transcript → run `poamslayer init <client> --stack m365-gcch` and refine `environment.yaml` with the customer's real apps, control planes, and standalone exceptions.
-2. For each fact answered in the transcript, inspect `poamslayer get <id> --guidance` and apply structured updates via `poamslayer set <id> --dry-run` → `poamslayer set <id>`.
+1. Read the Meeting 1 transcript and use `poamslayer scope` to classify assets. Run `poamslayer init <client> --stack m365-gcch`, populate `environment.yaml`, then preview and apply `sync`.
+2. Retrieve objective guidance and record confirmed facts with `poamslayer set` or `poamslayer set --batch --stdin`. Use `--dry-run` to review the changes before writing.
 3. Run `poamslayer check --group-by stakeholder` → hand the consultant a short Meeting 2 question list.
 4. Read Meeting 2/3 transcript → fill remaining blanks → run `poamslayer check` until 0 errors.
 5. Run `poamslayer render ssp`, `poamslayer render evidence-matrix`, and `poamslayer render build-plan`.

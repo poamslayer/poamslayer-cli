@@ -14,9 +14,11 @@ Examples use `poamslayer` as the command.
 ```bash
 poamslayer search "session lock" --limit 3
 poamslayer get '3.1.10[b]' --guidance
+poamslayer scope
 poamslayer stack --preset m365-gcch
 poamslayer schema environment
 poamslayer schema objective-set
+poamslayer schema objective-set-batch
 poamslayer set --help
 ```
 
@@ -28,9 +30,15 @@ when `check` exits zero. Its `gaps` and `warnings` can still require follow-up.
 
 1. Read Meeting 1. Preview the scaffold, then rerun without `--dry-run`.
    `poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run`
-2. In the workspace, review every sample asset in `environment.yaml` and edit the
-   graph to match the confirmed boundary, products, and dependencies. Record
-   standalone auth, manual management, and local app RBAC explicitly.
+2. `init` starts with `assets: []`. Use `init --sample` for a synthetic machine
+   shop. Use `scope` during Meeting 1 to classify the customer's assets before
+   mapping controls, then enter explicit `scope_category` values and dependencies
+   in `environment.yaml`. Record the `risk_policy` for contractor risk managed
+   and specialized assets and `separation` for out-of-scope assets. Record
+   standalone auth, manual management, and local app RBAC where applicable.
+   Use `schema environment` for the exact dependency category keys and examples.
+   Preview with `poamslayer sync --dry-run`, then run `poamslayer sync`.
+   Repeat sync after changing the graph to reconcile targets and exceptions.
 3. For each answered objective, retrieve its text and guidance. Preview each
    write, review the returned change, then rerun without `--dry-run`.
    Run the workspace commands from the customer directory or pass `--dir`.
@@ -44,8 +52,11 @@ when `check` exits zero. Its `gaps` and `warnings` can still require follow-up.
 4. Turn the IT, HR, Physical, and Management agenda into plain-English
    questions. After Meeting 2 and, if needed, Meeting 3, repeat the
    `get` → `set` → `check` loop. Keep pending work planned and leave unknown
-   parameters open. Use `set --stdin` for evidence and exception arrays, including
-   any existing entries you intend to keep. Use workspace-relative evidence paths.
+   parameters open. For multiple objectives, send a JSON array of records with
+   `objective_id` and the patch fields to `poamslayer set --batch --stdin --dry-run`.
+   Review the before and after values and rerun with the same input without
+   `--dry-run`. Include existing evidence and exception array entries you intend
+   to keep when patching those fields. Use workspace-relative evidence paths.
 5. Run `poamslayer check --strict-evidence` and review errors, warnings, gaps,
    and score. Preview each deliverable with `--dry-run`, then render it.
 

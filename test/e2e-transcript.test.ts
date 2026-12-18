@@ -194,6 +194,11 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
       const content = format === 'docx' ? wordXml(document, 'word/document.xml')
         : format === 'pdf' ? pdfText(document) : document.toString('utf8');
       for (const value of expected) expect(content.includes(value), `${target}.${format}: ${value}`).toBe(true);
+      if (target === 'ssp') {
+        expect(content).toContain('CMMC Level 2 Asset Categorization Table');
+        expect(content).toContain('Scope Category');
+        expect(content).not.toMatch(/\([ESI](?:\/[ESI])*\)|Conformity:/);
+      }
       if (target === 'evidence-matrix' && format === 'html') {
         const evidenceLinks = new Set(Array.from(content.matchAll(/href="(\.\.\/evidence\/[^"]+)"/g), ([, href]) => href));
         expect(evidenceLinks.size).toBe(16);

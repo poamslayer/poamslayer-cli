@@ -16,17 +16,23 @@ applicability and responsibility against the customer's actual boundary.
 Use Node.js 22.12 or later. The npm quickstart applies once the package is published.
 
 ```bash
+npx poamslayer scope --pretty
+npx poamslayer schema environment
 npx poamslayer search "session lock" --limit 3
 npx poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run
 npx poamslayer init "Acme Precision Machining" --stack m365-gcch
 cd acme-precision-machining
 ```
 
-Review the sample assets in `environment.yaml` and enter the customer's actual
-boundary and dependencies. Retrieve an objective and record the confirmed
-parameter. This example uses a 15-minute timeout from the client's own policy.
+The default `init` creates an empty asset inventory. Use `init --sample` for a
+worked machine-shop example. During Meeting 1, record the customer's actual
+boundary, asset categories, and dependencies in `environment.yaml`. Then preview
+and apply `sync` before updating objectives. This example uses a 15-minute
+timeout from the client's own policy.
 
 ```bash
+npx poamslayer sync --dry-run
+npx poamslayer sync
 npx poamslayer get '3.1.10[a]' --guidance
 npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
 npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2'
@@ -49,19 +55,35 @@ To try the source checkout, run `npm ci` and `npm test`, then replace
 | `search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
 | `get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
 | `stack [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
-| `schema [type]` | List schemas or print one, such as `environment` or `objective-set`. |
-| `init <client> [--stack <preset-or-products>] [--dir <path>]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
+| `scope` | Review Level 2 asset categories, documentation, and discovery questions. |
+| `schema [type]` | List schemas or print one, such as `environment`, `objective-set`, or `objective-set-batch`. |
+| `init <client> [--stack <preset-or-products>] [--dir <path>] [--sample]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
+| `sync [--dir <path>] [--dry-run]` | Reconcile targets, exceptions, and generated mechanisms and responsibilities with the current graph. |
 | `set <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
+| `set --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
 | `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
 | `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
 
 Use `--help` on a command to see its options. Results are compact JSON on
 stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
-exit nonzero. An audit can exit zero with open gaps. `init`, `set`, and
+exit nonzero. An audit can exit zero with open gaps. `init`, `set`, `sync`, and
 `render` support `--dry-run`.
 
 Render targets and formats are `ssp` (MD, HTML, DOCX, PDF),
 `evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), and `build-plan` (MD, HTML).
+
+For several objectives, pipe a JSON array or an object with an `updates` array
+to `set --batch --stdin`. Each update includes `objective_id` and the fields to
+patch. The dry run includes each affected objective's before and after values.
+
+```bash
+poamslayer set --batch --stdin --dry-run <<'JSON'
+[
+  {"objective_id": "3.1.10[a]", "odp_value": "15 minutes", "owner": "IT"},
+  {"objective_id": "3.1.10[b]", "mechanism": "Intune Device Lock Profile"}
+]
+JSON
+```
 
 ## Control-plane graph
 
@@ -77,19 +99,39 @@ customer:
 control_planes:
   idp:
     product: Microsoft Entra ID
+    scope_category: spa
     categories: [idp_directory, mfa, pam_admin]
 assets:
   - id: erp-app
+    scope_category: cui
     type: cui_application
     name: JobBOSS2 Cloud ERP
     auth_via: idp
     app_rbac: local
   - id: cad-server
+    scope_category: cui
     type: server
     name: On-premises SolidWorks PDM CAD server
     auth_via: standalone
     managed_by: manual
+  - id: cnc-machines
+    scope_category: specialized
+    type: cnc
+    specialized_type: ot
+    risk_policy: OT Network Segmentation & Shop Floor Security Procedure
+  - id: guest-wifi
+    scope_category: out_of_scope
+    type: wireless_network
+    separation: Dedicated guest VLAN with no routing to the CUI network
 ```
+
+Use explicit `scope_category` values for new assets. Legacy assets default to
+`cui`, control planes default to `spa`, and the GCC High preset marks Microsoft
+365 GCC High as `cui`. Record the applicable contractor risk policy for
+`crma` and `specialized` assets, and the boundary separation for `out_of_scope`
+assets. Every SSP format includes the asset categorization table. After graph
+edits, run `sync` to clear stale references while preserving authored objective
+fields and applicable exception documentation.
 
 See the [Acme discovery example](examples/acme-precision/) for the full graph
 and two synthetic meetings. A stack match helps identify possible mechanisms.

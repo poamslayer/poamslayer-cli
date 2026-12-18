@@ -2,7 +2,8 @@ import { dirname, relative, sep } from 'node:path';
 import { calculateSprs } from './check.js';
 import { evidenceFile } from './workspace-read.js';
 import type { WorkspaceControl } from './workspace-read.js';
-import type { Environment } from './workspace-schema.js';
+import { dependencies, type Dependency, type Environment, type ObjectiveState } from './workspace-schema.js';
+import { scopeCategories, specializedTypes } from './scope.js';
 
 export type Cell = string | { text: string; link?: string }[];
 export type Block =
@@ -42,29 +43,68 @@ export function planeTable(environment: Environment) {
   [1, 1.6, 1.6, 2, 1.4]);
 }
 
+const scopeTableTitle = 'CMMC Level 2 Asset Categorization Table (32 CFR § 170.19)';
+
+function assetScopeTable(environment: Environment) {
+  const labels: Record<Dependency, string> = {
+    auth_via: 'Authentication',
+    managed_by: 'Management',
+    protected_by: 'Protection',
+    logs_to: 'Logging',
+  };
+  const category = (key: keyof typeof scopeCategories) => `${scopeCategories[key].name} (${key})`;
+  const planes = Object.entries(environment.control_planes).map(([id, plane]) => [
+    [id, plane.product, plane.instance].filter(Boolean).join('\n'),
+    category(plane.scope_category),
+    'Control plane',
+    '—',
+    [plane.categories.join(', '), plane.fedramp_level].filter(Boolean).join('\n'),
+  ]);
+  const assets = environment.assets.map(asset => {
+    const links = (Object.keys(dependencies) as Dependency[]).flatMap(dependency =>
+      asset[dependency] ? [`${labels[dependency]}: ${asset[dependency]}`] : [],
+    );
+    if (asset.app_rbac) links.push(`Application RBAC: ${asset.app_rbac}`);
+    const notes = [
+      asset.risk_policy?.trim() && `Risk policy: ${asset.risk_policy.trim()}`,
+      asset.separation?.trim() && `Separation: ${asset.separation.trim()}`,
+    ].filter(Boolean);
+    return [
+      [asset.id, asset.name, asset.description].filter(Boolean).join('\n'),
+      category(asset.scope_category),
+      [asset.count?.toString(), asset.specialized_type ? specializedTypes[asset.specialized_type] : asset.type].filter(Boolean).join('\n'),
+      links.join('\n') || '—',
+      notes.join('\n') || '—',
+    ];
+  });
+  return table(['Asset or Control Plane', 'Scope Category', 'Count / Subtype', 'Control-Plane Links', 'Notes'],
+    [...planes, ...assets], [1.65, 1.5, 0.95, 1.5, 1.9]);
+}
+
+function stripRoleTags(text: string) {
+  return text.replace(/[ \t]*\([ESI](?:\s*\/\s*[ESI])*\)/g, '').trim();
+}
+
+function implementationStatement(record: ObjectiveState) {
+  const narrative = stripRoleTags(record.narrative);
+  if (!narrative) return 'Implementation Status: Open / Pending discovery';
+  if (record.status === 'na') return `Applicability Rationale: ${narrative}`;
+  const label = record.status === 'planned' || record.status === 'shared'
+    ? 'Planned Implementation Statement' : 'Implementation Statement';
+  return `${label}: ${narrative}`;
+}
+
 export function ssp(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
   const sprs = calculateSprs(controls);
   const objectives = controls.reduce((total, { control }) => total + control.objectives.length, 0);
-  function plane(reference?: string) {
-    if (!reference) return '—';
-    const match = Object.hasOwn(environment.control_planes, reference) && environment.control_planes[reference];
-    return match ? `${match.product} (${reference})` : reference;
-  }
 
   const blocks: Block[] = [
     heading(2, 'Executive Overview'),
     paragraph(`This target-state System Security Plan documents the CMMC Level 2 implementation for ${environment.customer.name} across ${controls.length} controls and ${objectives} assessment objectives.`),
     heading(2, 'System Boundary'),
     paragraph(environment.customer.boundary),
-    heading(2, 'Control Planes'),
-    planeTable(environment),
-    heading(2, 'Asset Inventory and SSO/MDM Inheritance'),
-    table(['Asset', 'Type', 'Count', 'Authentication / SSO', 'Management / MDM', 'Protection', 'Logging', 'App RBAC'],
-      environment.assets.map(asset => [
-        [asset.id, asset.name, asset.description].filter(Boolean).join('\n'), asset.type,
-        asset.count?.toString() ?? '—', plane(asset.auth_via), plane(asset.managed_by),
-        plane(asset.protected_by), plane(asset.logs_to), asset.app_rbac ?? '—',
-      ]), [2.1, 1.1, 0.7, 1.35, 1.35, 1.2, 1.2, 0.8]),
+    heading(2, scopeTableTitle),
+    assetScopeTable(environment),
     heading(2, 'SPRS Summary'),
     table(['Score', 'Deductions', 'POA&M-eligible Open Controls', 'Other Open Controls'],
       [[String(sprs.score), String(sprs.deductions), String(sprs.poam_eligible.length), String(sprs.poam_ineligible.length)]]),
@@ -80,13 +120,13 @@ export function ssp(environment: Environment, controls: WorkspaceControl[]): Doc
           paragraph(row.objective_text),
           paragraph(`Status: ${record.status} | Responsibility: ${record.responsibility} | PPTDF: ${record.pptdf.join(', ')}`),
           paragraph(`Owner: ${display(record.owner)} | Operator: ${display(record.operator)} | Target assets: ${record.target_assets.join(', ') || 'Not documented'}`),
-          paragraph(`Mechanism: ${display(record.mechanism)}`),
+          paragraph(`Mechanism: ${display(stripRoleTags(record.mechanism))}`),
           ...(record.odp_required ? [paragraph(`ODP — ${row.odp_parameter}: ${display(record.odp_value)}`)] : []),
-          paragraph(`Conformity: ${display(record.narrative)}`),
+          paragraph(implementationStatement(record)),
         );
         if (record.exceptions.length) {
           blocks.push(table(['Asset Exception', 'Reason', 'Mechanism', 'Status'],
-            record.exceptions.map(item => [item.asset_id, item.reason, display(item.mechanism), item.status]), [1, 2, 2, 1]));
+            record.exceptions.map(item => [item.asset_id, item.reason, display(stripRoleTags(item.mechanism)), item.status]), [1, 2, 2, 1]));
         }
       }
     }

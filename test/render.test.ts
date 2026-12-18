@@ -37,8 +37,8 @@ beforeAll(() => {
     ],
   }));
   json(['set', '3.1.10[b]', '--dir', workspace, '--status', 'implemented', '--owner', 'Orbit IT',
-    '--exception', 'cad-server::Separate endpoint baseline::Local Windows Group Policy::planned']);
-  json(['set', '3.14.7[b]', '--dir', workspace, '--narrative', 'Final objective marker']);
+    '--exception', 'cad-server::Separate endpoint baseline::Local Windows Group Policy (S/I)::planned']);
+  json(['set', '3.14.7[b]', '--dir', workspace, '--narrative', 'Final objective marker (E/S)']);
   writeFileSync(join(workspace, 'evidence/01-AC-Access-Control/signed policy.txt'), 'Signed by Orbit.');
 });
 
@@ -79,9 +79,14 @@ test.each([
   expect(text).toContain(customer);
   if (format === 'html') expect(text).toMatch(/^<!doctype html>/);
   if (target === 'ssp') {
-    for (const value of ['Executive Overview', 'System Boundary', 'SSO/MDM Inheritance', 'SPRS Summary',
+    for (const value of ['Executive Overview', 'System Boundary', 'CMMC Level 2 Asset Categorization Table (32 CFR § 170.19)', 'SPRS Summary',
       'Microsoft Intune', '15 minutes', 'Orbit IT', 'Final objective marker', 'Local Windows Group Policy',
       'AC.L2-3.1.1', 'SI.L2-3.14.7']) expect(text).toContain(value);
+    for (const value of ['cnc-machines', 'Operational Technology', 'OT Network Segmentation',
+      'guest-wifi', 'Dedicated guest VLAN', 'Implementation Statement: Orbit authorizes',
+      'Planned Implementation Statement: Final objective marker',
+      'Implementation Status: Open / Pending discovery']) expect(text).toContain(value);
+    expect(text).not.toMatch(/\([ESI](?:\/[ESI])*\)|Conformity:/);
     if (format === 'html') expect(text.match(/<h4>3\.\d+\.\d+\[[a-z]\]<\/h4>/g)).toHaveLength(objectives);
   }
   if (target === 'evidence-matrix') {
@@ -97,6 +102,7 @@ test.each([
     expect(text).toContain('height: 560px');
     expect(text).toContain('Orbit IT');
     expect(text).toContain('Microsoft Intune');
+    expect(text).toMatch(/\((?:E|S|I)(?:\/(?:E|S|I))*\)/);
     expect(text).not.toMatch(/<script[^>]+src=|<link[^>]+href=/);
   }
   if (target === 'build-plan') {

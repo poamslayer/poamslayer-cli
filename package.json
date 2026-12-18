@@ -1,6 +1,6 @@
 {
   "name": "poamslayer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local CLI for CMMC Level 2 discovery, evidence tracking, and SSP drafting",
   "license": "MIT",
   "type": "module",
