@@ -77,7 +77,7 @@ export function createResolver(environment: Environment) {
           category !== 'app_rbac' || !hasLocalRbac(asset),
         );
         if (link.kind === 'exception') {
-          if (technology && activeRoles(objective, categories).length) {
+          if (technology && categories.some(category => objective.roles[category] === 'E')) {
             exceptions.push({ asset_id: asset.id, reason: link.reason, mechanism: '', status: 'planned' });
           }
           continue;

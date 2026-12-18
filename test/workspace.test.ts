@@ -228,7 +228,6 @@ test('control-plane resolver flags standalone, manual, missing EDR and missing l
     ['3.5.10[b]', 'auth_via: standalone'],
     ['3.1.10[b]', 'managed_by: manual'],
     ['3.1.10[c]', 'managed_by: manual'],
-    ['3.4.2[a]', 'managed_by: manual'],
     ['3.4.2[b]', 'managed_by: manual'],
     ['3.14.2[b]', 'protected_by: none'],
     ['3.3.1[c]', 'logs_to: none'],
