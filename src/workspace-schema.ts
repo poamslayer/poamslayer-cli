@@ -108,6 +108,12 @@ export const objectiveSetSchema = z.union([
   z.record(objectiveId, objectivePatchSchema),
 ]);
 
+const batchUpdates = z.array(objectivePatchSchema.extend({
+  objective_id: text.regex(/^(?:[A-Z]{2}\.L2-)?3\.\d+\.\d+\[[a-z]\]$/i),
+}).refine(update => Object.keys(update).length > 1, 'Provide at least one objective field to update')).min(1);
+
+export const objectiveSetBatchSchema = z.union([batchUpdates, z.strictObject({ updates: batchUpdates })]);
+
 export const controlSchema = z.strictObject({
   control_id: controlId,
   cmmc_id: z.string().regex(/^[A-Z]{2}\.L2-3\.\d+\.\d+$/),

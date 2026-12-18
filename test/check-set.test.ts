@@ -256,3 +256,60 @@ test('check rejects both unknown exception asset IDs and unrecognized target lab
   result(['sync', '--dir', workspace]);
   expect(result(['check', '--dir', workspace]).errors).toEqual([]);
 });
+
+test('batch set previews affected controls and applies grouped patches from either JSON shape', () => {
+  const args = ['set', '--batch', '--stdin', '--dir', workspace];
+  const files = [control('3.1.10'), control('3.1.2')];
+  const before = files.map(file => readFileSync(file, 'utf8'));
+  const updates = [
+    { objective_id: '3.1.10[a]', odp_value: '15 minutes', owner: 'Facilities' },
+    { objective_id: 'AC.L2-3.1.10[b]', mechanism: 'Lock screen profile' },
+    { objective_id: '3.1.2[b]', narrative: 'JobBOSS roles are approved by the application owner.' },
+  ];
+  expect(result([...args, '--dry-run'], JSON.stringify({ updates }))).toMatchObject({
+    dry_run: true, updated_objectives: 3, updated_files: 2,
+    files: [
+      { file: files[0], objectives: [
+        { objective_id: '3.1.10[a]', before: { odp_value: '' }, after: { odp_value: '15 minutes', owner: 'Facilities' } },
+        { objective_id: '3.1.10[b]', after: { mechanism: 'Lock screen profile' } },
+      ] },
+      { file: files[1], objectives: [{ objective_id: '3.1.2[b]' }] },
+    ],
+  });
+  expect(files.map(file => readFileSync(file, 'utf8'))).toEqual(before);
+  expect(result(args, JSON.stringify(updates))).toEqual({ dry_run: false, updated_objectives: 3, updated_files: 2 });
+  const [lock, roles] = files.map(file => parse(readFileSync(file, 'utf8')).objectives);
+  expect(lock['3.1.10[a]']).toMatchObject({ odp_value: '15 minutes', owner: 'Facilities' });
+  expect(lock['3.1.10[b]'].mechanism).toBe('Lock screen profile');
+  expect(roles['3.1.2[b]'].narrative).toBe(updates[2].narrative);
+});
+
+test.each([
+  [{ objective_id: '3.99.99[a]', status: 'planned' }, /Unknown control or objective/],
+  [{ objective_id: '3.1.2[b]', odp_value: 'inapplicable' }, /odp_required is false/],
+  [{ objective_id: '3.1.2[b]', evidence: 'access list' }, /Invalid input/],
+])('batch set validates later entries before writing any objective', (invalid, diagnostic) => {
+  const files = [control('3.1.10'), control('3.1.2')];
+  const before = files.map(file => readFileSync(file, 'utf8'));
+  const updates = [{ objective_id: '3.1.10[a]', owner: 'IT' }, invalid];
+  expect(run(['set', '--batch', '--stdin', '--dir', workspace], JSON.stringify({ updates }))).toMatchObject({
+    status: 1, stdout: '', stderr: expect.stringMatching(diagnostic),
+  });
+  expect(files.map(file => readFileSync(file, 'utf8'))).toEqual(before);
+});
+
+test('stakeholder agenda combines an objective’s ODP and mechanism asks while preserving both raw gaps', () => {
+  edit('3.1.10', ({ objectives }) => {
+    objectives['3.1.10[a]'].mechanism = '';
+    objectives['3.1.10[a]'].odp_value = '';
+  });
+  const audit = result(['check', '--dir', workspace, '--group-by', 'stakeholder']);
+  expect(audit.gaps.filter(({ objective_id }: { objective_id: string }) => objective_id === '3.1.10[a]')
+    .map(({ code }: { code: string }) => code)).toEqual(['unresolved_odp', 'missing_mechanism']);
+  const questions = Object.values(audit.stakeholder_agenda).flat()
+    .filter(question => (question as { objective_id?: string }).objective_id === '3.1.10[a]');
+  expect(questions).toEqual([expect.objectContaining({
+    code: 'unresolved_odp_and_missing_mechanism',
+    message: expect.stringMatching(/Idle time before session lock.*how is it applied/),
+  })]);
+});

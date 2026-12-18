@@ -20,7 +20,7 @@ export function readYaml<T>(file: string, schema: ZodType<T>) {
   }
 }
 
-export function validateOdp(objective: Objective, state: ControlState['objectives'][string]) {
+export function validateOdp(objective: Objective, state: Pick<ControlState['objectives'][string], 'odp_required' | 'odp_value'>) {
   if (state.odp_required !== objective.odp_required) {
     throw new Error(`${objective.objective_id}: odp_required differs from the bundled objective.`);
   }

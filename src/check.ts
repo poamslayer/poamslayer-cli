@@ -107,18 +107,28 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       const id = objective.objective_id;
       const row = state.objectives[id];
       const base = { file, objective_id: id };
-      function gap(issue: Issue, contact = stakeholder(objective)) {
+      function gap(issue: Issue, contact = stakeholder(objective), addToAgenda = true) {
         const entry = { ...base, ...issue };
         gaps.push(entry);
-        if (groupByStakeholder) agenda[contact].push(entry);
+        if (groupByStakeholder && addToAgenda) agenda[contact].push(entry);
       }
 
-      if (row.odp_required && unresolvedOdp(row.odp_value)) {
-        gap({ code: 'unresolved_odp', message: `What has the organization defined for this parameter: ${objective.odp_parameter}?` });
+      const missingOdp = row.odp_required && unresolvedOdp(row.odp_value);
+      const missingMechanism = row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim();
+      const combine = missingOdp && missingMechanism;
+      const contact = stakeholder(objective);
+      if (missingOdp) {
+        gap({ code: 'unresolved_odp', message: `What has the organization defined for this parameter: ${objective.odp_parameter}?` },
+          contact, !combine);
       }
-      if (row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim()) {
-        gap({ code: 'missing_mechanism', message: `How is this requirement met? ${objective.objective_text}` });
+      if (missingMechanism) {
+        gap({ code: 'missing_mechanism', message: `How is this requirement met? ${objective.objective_text}` }, contact, !combine);
       }
+      if (groupByStakeholder && combine) agenda[contact].push({
+        ...base,
+        code: 'unresolved_odp_and_missing_mechanism',
+        message: `What value has the organization set for “${objective.odp_parameter},” and how is it applied? ${objective.objective_text}`,
+      });
 
       if (environment) {
         const stale = new Set([

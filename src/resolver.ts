@@ -4,7 +4,7 @@ import {
   dependencies, type Dependency, type Environment, type ObjectiveState,
 } from './workspace-schema.js';
 
-const categoriesByDependency: Record<Dependency, string[]> = {
+export const categoriesByDependency: Record<Dependency, string[]> = {
   auth_via: ['idp_directory', 'mfa', 'pam_admin', 'app_rbac'],
   managed_by: ['mdm_endpoint_cfg', 'patch_mgmt', 'disk_encryption', 'app_allowlist'],
   protected_by: ['edr_av', 'vuln_mgmt', 'dns_web_filter'],

@@ -86,8 +86,8 @@ test('CLI stack accepts single products, comma and space separators, presets, an
     objective.matches.every(match => match.role === 'E'))).toBe(true);
 });
 
-test('CLI publishes all four object schemas', () => {
-  const names = ['environment', 'control', 'objective-set', 'dataset'];
+test('CLI publishes workspace and dataset schemas', () => {
+  const names = ['environment', 'control', 'objective-set', 'objective-set-batch', 'dataset'];
   expect(json('schema')).toEqual({ schemas: names });
   for (const name of ['environment', 'control', 'dataset']) {
     expect(json('schema', name)).toMatchObject({ type: 'object', $schema: expect.any(String) });
@@ -96,7 +96,25 @@ test('CLI publishes all four object schemas', () => {
     $schema: expect.any(String),
     anyOf: [{ type: 'object', properties: { odp_value: { type: 'string' } } }, { type: 'object', propertyNames: expect.any(Object) }],
   });
-  expect(json('schema', 'environment').properties).toHaveProperty('control_planes');
+  expect(json('schema', 'environment')).toMatchObject({
+    properties: { control_planes: expect.any(Object) },
+    dependency_categories: {
+      auth_via: { categories: ['idp_directory', 'mfa', 'pam_admin', 'app_rbac'], examples: { 'Active Directory + GPO': ['idp_directory'] } },
+      managed_by: { categories: ['mdm_endpoint_cfg', 'patch_mgmt', 'disk_encryption', 'app_allowlist'], examples: { 'Active Directory + GPO': ['mdm_endpoint_cfg'] } },
+      protected_by: { categories: ['edr_av', 'vuln_mgmt', 'dns_web_filter'] },
+      logs_to: { categories: ['siem_logging', 'esp_msp'] },
+    },
+    scope_categories: {
+      cui: { in_scope: true }, spa: { in_scope: true }, crma: { in_scope: true },
+      specialized: { in_scope: true }, out_of_scope: { in_scope: false },
+    },
+  });
+  expect(json('schema', 'objective-set-batch')).toMatchObject({
+    anyOf: [
+      { type: 'array', items: { required: ['objective_id'], properties: { mechanism: { type: 'string' } } } },
+      { type: 'object', required: ['updates'] },
+    ],
+  });
   expect(json('schema', 'control').properties).toHaveProperty('objectives');
   expect(json('schema', 'dataset').properties.controls).toMatchObject({ minItems: 110, maxItems: 110 });
 });

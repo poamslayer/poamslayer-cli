@@ -5,7 +5,7 @@ import { scopeGuide } from './scope.js';
 import { render } from './render.js';
 import { check } from './check.js';
 import { sync } from './sync.js';
-import { setObjective } from './set.js';
+import { setBatch, setObjective } from './set.js';
 import { objectivePatchSchema, objectiveStateSchema } from './workspace-schema.js';
 import { loadDataset, loadProfiles, roleSchema, type Role } from './data.js';
 import { get, schema, search } from './lookup.js';
@@ -84,8 +84,9 @@ function fields(value: string, names: string[], flag: string) {
   return Object.fromEntries(names.map((name, index) => [name, parts[index].trim()]));
 }
 
-program.command('set <objective-id>')
-  .description('Update an objective in its control file')
+program.command('set [objective-id]')
+  .description('Update one objective or a batch of objectives')
+  .option('--batch', 'Read a batch of objective patches from standard input')
   .option('--dir <path>', 'Workspace directory', '.')
   .option('--stdin', 'Read an objective-set JSON patch from standard input')
   .option('--odp <value>', 'Organization-defined parameter value')
@@ -98,7 +99,7 @@ program.command('set <objective-id>')
   .option('--target-assets <csv>', 'Comma-separated asset list')
   .option('--evidence <path::description>', 'Evidence link (repeatable)', collect)
   .option('--exception <asset_id::reason::mechanism::status>', 'Asset exception (repeatable)', collect)
-  .action((id: string, { dir, stdin, odp, targetAssets, evidence, exception, ...options }) => {
+  .action((id: string | undefined, { dir, batch, stdin, odp, targetAssets, evidence, exception, ...options }) => {
     const patch = {
       ...options,
       ...(odp !== undefined && { odp_value: odp }),
@@ -108,7 +109,16 @@ program.command('set <objective-id>')
         exceptions: exception.map((value: string) => fields(value, ['asset_id', 'reason', 'mechanism', 'status'], 'exception')),
       }),
     };
-    print(setObjective(loadDataset(), id, dir, patch, !!stdin, !!program.opts().dryRun));
+    const dryRun = !!program.opts().dryRun;
+    if (batch) {
+      if (!stdin || id !== undefined || Object.keys(patch).length) {
+        throw new Error('Use set --batch --stdin without an objective ID or field flags.');
+      }
+      print(setBatch(loadDataset(), dir, dryRun));
+      return;
+    }
+    if (id === undefined) throw new Error('Provide an objective ID or use --batch --stdin.');
+    print(setObjective(loadDataset(), id, dir, patch, !!stdin, dryRun));
   });
 
 program.command('check')

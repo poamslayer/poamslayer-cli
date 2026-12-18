@@ -1,11 +1,21 @@
 import { z } from 'zod';
 import { dataset, type Dataset } from './data.js';
-import { controlSchema, environmentSchema, objectiveSetSchema } from './workspace-schema.js';
+import { controlSchema, dependencies, environmentSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
+import { categoriesByDependency } from './resolver.js';
+import { scopeCategories } from './scope.js';
+
+const dependencyExamples = {
+  auth_via: { 'Active Directory + GPO': ['idp_directory'], 'Microsoft Entra ID': ['idp_directory', 'mfa', 'pam_admin'] },
+  managed_by: { 'Active Directory + GPO': ['mdm_endpoint_cfg'], 'Microsoft Intune': ['mdm_endpoint_cfg', 'patch_mgmt', 'disk_encryption', 'app_allowlist'] },
+  protected_by: { 'Microsoft Defender for Endpoint': ['edr_av', 'vuln_mgmt', 'dns_web_filter'] },
+  logs_to: { 'Microsoft Sentinel': ['siem_logging', 'esp_msp'] },
+};
 
 const schemas = new Map<string, z.ZodType>([
   ['environment', environmentSchema],
   ['control', controlSchema],
   ['objective-set', objectiveSetSchema],
+  ['objective-set-batch', objectiveSetBatchSchema],
   ['dataset', dataset],
 ]);
 
@@ -13,6 +23,16 @@ export function schema(type?: string) {
   if (type === undefined) return { schemas: [...schemas.keys()] };
   const selected = schemas.get(type);
   if (!selected) throw new Error(`Unknown schema "${type}". Available schemas: ${[...schemas.keys()].join(', ')}.`);
+  if (type === 'environment') {
+    return {
+      ...z.toJSONSchema(environmentSchema, { io: 'input' }),
+      dependency_categories: Object.fromEntries(Object.entries(categoriesByDependency).map(([key, categories]) => {
+        const dependency = key as keyof typeof dependencies;
+        return [key, { categories, examples: dependencyExamples[dependency], exception_value: dependencies[dependency] }];
+      })),
+      scope_categories: scopeCategories,
+    };
+  }
   return z.toJSONSchema(selected);
 }
 
