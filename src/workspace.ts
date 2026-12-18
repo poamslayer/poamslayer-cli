@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
-  closeSync, lstatSync, mkdirSync, openSync, renameSync, rmdirSync, unlinkSync, writeFileSync, type Stats,
+  closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync,
+  writeFileSync, type Stats,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { stringify } from 'yaml';
@@ -122,6 +124,31 @@ function requireDirectory(path: string) {
   return entry;
 }
 
+export function workspaceDirectory(dir?: string) {
+  if (dir !== undefined) return resolve(dir);
+  const cwd = process.cwd();
+  for (let directory = cwd; ; directory = dirname(directory)) {
+    if (statSync(join(directory, 'environment.yaml'), { throwIfNoEntry: false })?.isFile() &&
+        statSync(join(directory, 'controls'), { throwIfNoEntry: false })?.isDirectory()) return directory;
+    if (directory === dirname(directory)) return cwd;
+  }
+}
+
+const workspaceIgnore = ['/exports/', '/evidence/**', '!/evidence/*/', '!/evidence/*/.gitkeep', ''].join('\n');
+
+function initializeGit(directory: string) {
+  const env = { ...process.env };
+  // A Git hook can invoke the CLI with paths that point at another repository.
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY']) delete env[key];
+  const result = spawnSync('git', ['init', '--quiet', '--template='], { cwd: directory, env, encoding: 'utf8' });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
+    throw new Error('Git is required to initialize a workspace repository. Install Git and retry.');
+  }
+  if (result.status !== 0) {
+    throw new Error(`Could not initialize the workspace repository: ${result.error?.message ?? (result.stderr.trim() || result.signal || 'Git failed')}.`);
+  }
+}
+
 function preflight(workspace: string, files: Map<string, string>) {
   requireDirectory(workspace);
   let placeholder: Stats | undefined;
@@ -141,9 +168,10 @@ function preflight(workspace: string, files: Map<string, string>) {
   return placeholder;
 }
 
-function writeWorkspace(workspace: string, files: Map<string, string>, placeholder?: Stats) {
+function writeWorkspace(workspace: string, files: Map<string, string>, createGit: boolean, placeholder?: Stats) {
   const createdDirectories: string[] = [];
   const createdFiles: string[] = [];
+  let createdGitDirectory: string | undefined;
 
   function ensureDirectory(path: string) {
     if (requireDirectory(path)) return;
@@ -173,6 +201,20 @@ function writeWorkspace(workspace: string, files: Map<string, string>, placehold
     for (const [file, contents] of files) {
       if (file !== 'environment.yaml') writeNew(join(workspace, file), contents);
     }
+    if (createGit) {
+      const staged = mkdtempSync(join(workspace, '.poamslayer-git-'));
+      try {
+        initializeGit(staged);
+        const gitDirectory = join(workspace, '.git');
+        if (lstatSync(gitDirectory, { throwIfNoEntry: false })) {
+          throw new Error(`Git metadata already exists at "${gitDirectory}".`);
+        }
+        renameSync(join(staged, '.git'), gitDirectory);
+        createdGitDirectory = gitDirectory;
+      } finally {
+        rmSync(staged, { recursive: true, force: true });
+      }
+    }
     const environment = join(workspace, 'environment.yaml');
     const contents = files.get('environment.yaml')!;
     if (!placeholder) {
@@ -189,6 +231,10 @@ function writeWorkspace(workspace: string, files: Map<string, string>, placehold
     }
   } catch (error) {
     const cleanupFailures: unknown[] = [];
+    if (createdGitDirectory) {
+      try { rmSync(createdGitDirectory, { recursive: true, force: true }); }
+      catch (failure) { cleanupFailures.push(failure); }
+    }
     for (const file of createdFiles.reverse()) {
       try { unlinkSync(file); } catch (failure) { cleanupFailures.push(failure); }
     }
@@ -203,6 +249,7 @@ function writeWorkspace(workspace: string, files: Map<string, string>, placehold
 type InitOptions = {
   client: string;
   dir?: string;
+  git?: boolean;
   preset?: string;
   dryRun: boolean;
   sample: boolean;
@@ -214,6 +261,9 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
   const directory = options.dir ?? slug(client);
   if (!directory.trim()) throw new Error('Provide --dir for this client name.');
   const workspace = resolve(directory);
+  const existing = requireDirectory(workspace);
+  const hasGit = existing && lstatSync(join(workspace, '.git'), { throwIfNoEntry: false });
+  const createGit = !hasGit && (!existing || !!options.git);
   const environment = starterEnvironment(client, products, options.sample, options.preset);
   const resolveObjective = createResolver(environment);
   const yaml = (value: unknown) => stringify(value, { lineWidth: 0, aliasDuplicateObjects: false });
@@ -257,12 +307,16 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
   }
 
   for (const directory of evidenceDirectories) files.set(join(directory, '.gitkeep'), '');
+  if ((createGit || hasGit) && !lstatSync(join(workspace, '.gitignore'), { throwIfNoEntry: false })) {
+    files.set('.gitignore', workspaceIgnore);
+  }
   const placeholder = preflight(workspace, files);
-  if (!options.dryRun) writeWorkspace(workspace, files, placeholder);
+  if (!options.dryRun) writeWorkspace(workspace, files, createGit, placeholder);
 
   return {
     workspace,
     dry_run: options.dryRun,
+    git: createGit ? (options.dryRun ? 'planned' : 'initialized') : hasGit ? 'existing' : 'none',
     environment_file: 'environment.yaml',
     control_files: data.controls.length,
     objectives: objectiveCount,

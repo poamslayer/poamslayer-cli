@@ -30,6 +30,9 @@ when `check` exits zero. Its `gaps` and `warnings` can still require follow-up.
 
 1. Read Meeting 1. Preview the scaffold, then rerun without `--dry-run`.
    `poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run`
+   Have Git on `PATH` when creating a new workspace directory. Use `--dir` to
+   choose the location and `--git` to initialize Git when scaffolding into an
+   existing directory.
 2. `init` starts with `assets: []`. Use `init --sample` for a synthetic machine
    shop. Use `scope` during Meeting 1 to classify the customer's assets before
    mapping controls, then enter explicit `scope_category` values and dependencies
@@ -41,7 +44,8 @@ when `check` exits zero. Its `gaps` and `warnings` can still require follow-up.
    Repeat sync after changing the graph to reconcile targets and exceptions.
 3. For each answered objective, retrieve its text and guidance. Preview each
    write, review the returned change, then rerun without `--dry-run`.
-   Run the workspace commands from the customer directory or pass `--dir`.
+   Run the workspace commands from anywhere inside the customer workspace or
+   pass `--dir` to select it explicitly.
 
    ```bash
    poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
