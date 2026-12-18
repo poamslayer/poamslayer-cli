@@ -44,5 +44,13 @@
     "sprs",
     "compliance",
     "cli"
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/poamslayer/poamslayer-cli.git"
+  },
+  "homepage": "https://github.com/poamslayer/poamslayer-cli",
+  "bugs": {
+    "url": "https://github.com/poamslayer/poamslayer-cli/issues"
+  }
 }
