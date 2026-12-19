@@ -1,0 +1,109 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { expect, test } from 'vitest';
+import { catalog, globals, operationSchema } from '../src/catalog.js';
+
+const cli = resolve('dist/cli.js');
+const ajv = new Ajv2020({ strict: false });
+
+test('operation paths and flags are unique and schemas compile', () => {
+  const paths = catalog.map(op => op.path);
+  expect(new Set(paths).size).toBe(paths.length);
+  for (const op of catalog) {
+    const flags = [...globals, ...op.flags].map(flag => flag.syntax.split(' ')[0]);
+    expect(new Set(flags).size).toBe(flags.length);
+    for (const flag of flags) expect(flag).toMatch(/^--[a-z]+(-[a-z]+)*$/);
+    const { input, output, stdin } = operationSchema(op);
+    for (const schema of [input, output, ...Object.values(stdin ?? {})]) {
+      expect(ajv.validateSchema(schema)).toBe(true);
+      ajv.compile(schema);
+    }
+  }
+});
+
+test('offline discovery returns compact JSON and rejects unknown operations', () => {
+  function run(...args: string[]) {
+    return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+  }
+  for (const args of [['cli', 'search', 'guidance'], ['schema', 'objectives', 'get'], ['objectives', 'get', '3.1.12[b]']]) {
+    const result = run(...args);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    const data = JSON.parse(result.stdout);
+    expect(result.stdout).toBe(JSON.stringify(data) + '\n');
+    if (args[0] === 'cli') expect(data.results.map((op: { path: string }) => op.path)).toContain('objectives get');
+    if (args[0] === 'schema') expect(data.input.required).toEqual(['id']);
+    if (args[0] === 'objectives') expect(data.objective_id).toBe('3.1.12[b]');
+  }
+  expect(run('schema', 'objectives', 'missing')).toMatchObject({
+    status: 1, stdout: '', stderr: expect.stringContaining('Unknown operation'),
+  });
+});
+
+function snapshot(root: string) {
+  return readdirSync(root, { recursive: true, encoding: 'utf8' }).sort().map(path => {
+    const stat = statSync(join(root, path), { bigint: true });
+    return [path, stat.ino, stat.size, stat.mtimeNs];
+  });
+}
+
+// Execute the documented argv directly. Never pass Markdown to a shell.
+test('canonical skill walks through discovery and previews every write without touching disk', () => {
+  const skill = readFileSync('skills/poamslayer-cli/SKILL.md', 'utf8');
+  const lines = [...skill.matchAll(/^```bash\n([\s\S]*?)^```/gm)].flatMap(match => match[1].trim().split('\n'));
+  // Keep every invocation in the walkthrough, including future examples.
+  expect(lines.filter(line => line.startsWith('poamslayer '))).toHaveLength(
+    [...skill.matchAll(/(?:^|`)poamslayer /gm)].length,
+  );
+  const knownFlags = new Set([...globals, ...catalog.flatMap(op => op.flags)].map(flag => flag.syntax.split(' ')[0]));
+  for (const [, flag] of skill.matchAll(/`(--[a-z-]+)`/g)) expect(knownFlags.has(flag), flag).toBe(true);
+  const root = mkdtempSync(join(tmpdir(), 'poamslayer-skill-'));
+  let cwd = root;
+  const previews = new Set<string>();
+  const seen = new Set<string>();
+  try {
+    for (const line of lines) {
+      if (line === 'cd acme-precision') {
+        cwd = join(root, 'acme-precision');
+        expect(statSync(join(cwd, '.git')).isDirectory()).toBe(true);
+        continue;
+      }
+      const [bin, ...args] = Array.from(line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g), m => m[1] ?? m[2] ?? m[3]);
+      expect(bin).toBe('poamslayer');
+      const op = catalog.find(entry => entry.path.split(' ').every((word, index) => args[index] === word));
+      if (line !== 'poamslayer --version') {
+        expect(op, line).toBeDefined();
+        const flags = [...globals, ...op!.flags].map(flag => flag.syntax.split(' ')[0]);
+        for (const flag of args.filter(arg => arg.startsWith('--'))) expect([...flags, '--help'], line).toContain(flag);
+      }
+      // These examples must use the disposable workspace and its default exports.
+      expect(args.some(arg => /^--(dir|out)(=|$)/.test(arg))).toBe(false);
+      if (op?.path === 'init') expect(args[1]).toBe('Acme Precision');
+      const dry = args.includes('--dry-run');
+      const before = dry && snapshot(root);
+      const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', timeout: 10000 });
+      expect(result, line).toMatchObject({ status: 0, stderr: '' });
+      if (!op || args.includes('--help')) continue;
+      const data = JSON.parse(result.stdout);
+      const validate = ajv.compile(operationSchema(op).output);
+      expect(validate(data), line + JSON.stringify(validate.errors)).toBe(true);
+      seen.add(op.path);
+      if (dry) {
+        expect(data.dry_run).toBe(true);
+        expect(snapshot(root)).toEqual(before);
+        previews.add(args.filter(arg => arg !== '--dry-run').join(' '));
+      } else if (op.writes) {
+        expect(previews.delete(args.join(' ')), line).toBe(true);
+        expect(data.dry_run).toBe(false);
+      }
+      if (op.path === 'check') expect(data.gaps.length).toBeGreaterThan(0);
+    }
+    expect(previews.size).toBe(0);
+    for (const path of ['init', 'sync', 'objectives get', 'objectives edit', 'check', 'render']) expect(seen.has(path)).toBe(true);
+    expect(readdirSync(join(cwd, 'exports')).sort()).toEqual(['build-plan.md', 'evidence-matrix.html', 'ssp.docx']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);
