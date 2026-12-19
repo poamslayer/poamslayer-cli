@@ -27,6 +27,17 @@ poamslayer scope guide
 poamslayer stack inspect --preset m365-gcch
 ```
 
+Search scenarios when the graph suggests a boundary, vendor or evidence
+question. Inspect the proof and common mistake before asking for records.
+Use the [mock assessment](mock-assessment.md) and [scope simplification](simplification.md)
+playbooks for targeted reviews.
+
+```bash
+poamslayer scenarios list
+poamslayer scenarios search "printer"
+poamslayer scenarios get printing-cui-from-virtual-enclave
+```
+
 Use the actual client and stack. Preview every write, inspect the result, then
 repeat without `--dry-run` to apply. This walkthrough uses synthetic facts.
 

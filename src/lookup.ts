@@ -31,6 +31,18 @@ export function schema(type?: string) {
         return [key, { categories, examples: dependencyExamples[dependency], exception_value: dependencies[dependency] }];
       })),
       scope_categories: scopeCategories,
+      examples: [{
+        schema_version:1, customer:{ name:'Sample', boundary:'Engineering' }, itar:true,
+        control_planes:{ cloud:{ product:'Example cloud', categories:['csp'], scope_category:'cui',
+          fedramp_status:'authorized', marketplace_id:'EXAMPLE', authorized_sku_boundary:'Engineering tenant',
+          dfars_7012_cg_flowdown:'yes', crm_path:'evidence/cloud.pdf', crm_version:'1', crm_reviewed_at:'2026-01-01' },
+          support:{ product:'Example MSP', categories:['esp_msp'], us_person_confirmed:true,
+            remote_shell_capability:false, holds_encryption_keys:false, cui_leakage_controls:'Restricted exports' } },
+        assets:[{ id:'pc', type:'workstation',scope_category:'cui', encrypts_cui:true,
+          cmvp_cert_number:'EXAMPLE', cmvp_status:'active', fips_mode_verified:true }],
+        flows:[{from:'pc',to:'cloud',data_type:'drawing',medium:'Internet',encrypted:true,
+          custody:'Engineering',storage:'Library',disposal:'Controlled deletion'}],
+      }],
     };
   }
   return z.toJSONSchema(selected);

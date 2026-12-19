@@ -1,0 +1,152 @@
+schema_version: 1
+customer:
+  name: Red Mesa Precision Manufacturing
+  boundary: Mesa shop, engineering enclave, Forge report store, print and production,
+    MSP monitoring
+  preset: m365-gcch
+control_planes:
+  idp:
+    product: Microsoft Entra ID
+    instance: Enclave tenant
+    categories:
+    - idp_directory
+    - mfa
+    scope_category: spa
+  mdm:
+    product: Microsoft Intune
+    instance: Engineering devices
+    categories:
+    - mdm_endpoint_cfg
+    - patch_mgmt
+    - disk_encryption
+    scope_category: spa
+  edr:
+    product: Microsoft Defender for Endpoint
+    instance: MSP monitoring
+    categories:
+    - edr_av
+    - vuln_mgmt
+    scope_category: spa
+  siem:
+    product: SIEM / SOC
+    instance: Mesa Watch MSP - Sentinel
+    categories:
+    - siem_logging
+    - esp_msp
+    scope_category: spa
+  edge:
+    product: Firewall / NGFW
+    instance: RM-GW01 interzone firewall
+    categories:
+    - firewall_ngfw
+    - vpn_remote
+    scope_category: spa
+  cloud:
+    product: Microsoft 365 GCC High
+    instance: Engineering tenant
+    categories:
+    - csp
+    - app_rbac
+    - dlp_info_prot
+    scope_category: cui
+  policy:
+    product: Policy & SOP Pack
+    instance: RM security manual revision 4
+    categories:
+    - policy_sop
+    scope_category: spa
+assets:
+- id: ENG
+  type: workstations
+  name: Estimator, CAM and quality desks
+  count: 5
+  scope_category: cui
+  auth_via: idp
+  managed_by: mdm
+  protected_by: edr
+  logs_to: siem
+- id: DNC01
+  type: workstation
+  name: CAM transfer station
+  count: 1
+  scope_category: cui
+  auth_via: idp
+  managed_by: mdm
+  protected_by: edr
+  logs_to: siem
+- id: CAD01
+  type: server
+  name: CAD vault
+  count: 1
+  scope_category: cui
+  auth_via: standalone
+  managed_by: manual
+  protected_by: edr
+  logs_to: siem
+- id: ERP01
+  type: cui_application
+  name: Forge ERP and report store
+  count: 1
+  scope_category: cui
+  logs_to: siem
+  app_rbac: local
+  auth_via: idp
+- id: LIB
+  type: cui_application
+  name: SharePoint engineering library
+  count: 1
+  scope_category: cui
+  logs_to: siem
+  auth_via: idp
+- id: MFP01
+  type: printer
+  name: Traveler printer
+  count: 1
+  scope_category: cui
+  has_internal_storage: true
+  auth_via: standalone
+  managed_by: manual
+  protected_by: none
+  logs_to: none
+- id: CELL
+  type: cnc
+  name: Vendor locked mills
+  count: 4
+  scope_category: specialized
+  specialized_type: ot
+  risk_policy: OT-04
+- id: LEG
+  type: cnc
+  name: Offline lathes
+  count: 2
+  scope_category: specialized
+  specialized_type: ot
+  risk_policy: OT-04
+- id: CMM01
+  type: cmm
+  name: Inspection bench
+  count: 1
+  scope_category: specialized
+  specialized_type: test_equipment
+  risk_policy: OT-04
+- id: MGMT01
+  type: workstation
+  name: Dedicated admin console
+  count: 1
+  scope_category: spa
+  auth_via: idp
+  managed_by: mdm
+  protected_by: edr
+  logs_to: siem
+- id: SALES
+  type: workstations
+  name: Sales and estimating intake
+  count: 2
+  scope_category: crma
+  risk_policy: IN-02
+- id: LOBBY
+  type: workstation
+  name: Visitor directory
+  count: 1
+  scope_category: out_of_scope
+  separation: Guest isolation, no corporate accounts, sealed ports and internet allowlist

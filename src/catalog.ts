@@ -1,3 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { contract, review } from './registers.js';
+import { advisories, pendingContracts, readEnvironment, updateRegister } from './discovery.js';
+import { impact } from './impact.js';
+import { pairing } from './assessment.js';
+import { stakeholder } from './check.js';
+import { loadWorkspace } from './workspace-read.js';
+import { findScenarios, getScenario, linkedScenarios, reference, scenario, scenarioList } from './scenarios.js';
 import { z } from 'zod';
 import type { OptionValues } from 'commander';
 import { control, metadata, objective, loadDataset, loadProfiles, roleSchema } from './data.js';
@@ -78,9 +86,88 @@ function edit([id]: string[], options: OptionValues, dryRun: boolean) {
   return setObjective(loadDataset(), id, workspaceDirectory(dir), patch, !!stdin, dryRun);
 }
 
-const linked = { guidance, definitions: z.array(context).optional() };
+const level: Flag = { syntax:'--level <level>', choices:['1','2'], description:'Select Level 1 or the complete Level 2 dataset' };
+const filters: Flag[] = [level, dir,
+  { syntax:'--family <family>', description:'Control family, e.g. 3.1 or AC' },
+  { syntax:'--asset <id>', description:'Workspace target asset' },
+  { syntax:'--stakeholder <name>', choices:['IT','HR','Physical','Management'], description:'Discovery contact' },
+];
+function selected(options: OptionValues) {
+  const data = loadDataset();
+  const targets = new Set<string>();
+  if (options.asset) {
+    const { controls, errors } = loadWorkspace(data,workspaceDirectory(options.dir));
+    if (errors.length) throw new Error(errors[0].message);
+    for (const { state } of controls) for (const [id,row] of Object.entries(state.objectives))
+      if (row.target_assets.includes(options.asset)) targets.add(id);
+  }
+  return { controls:data.controls.filter(c => (options.level !== '1' || c.level1) &&
+    (!options.family || [c.family,c.cmmcId.split('.')[0]].includes(options.family))).map(c => ({
+      ...c, objectives:c.objectives.filter(o => (!options.asset || targets.has(o.objective_id)) &&
+        (!options.stakeholder || stakeholder(o) === options.stakeholder)),
+    })).filter(c => c.objectives.length) };
+}
+const linked = { guidance, evidence_pairing: z.array(strings).optional(), scenarios: z.array(reference).optional(), definitions: z.array(context).optional() };
 
 export const catalog: Operation[] = [
+  {
+    path:'workspace diff', args:['<from>','[to]'], flags:[dir], summary:'Trace Git revisions to retests and SSP impact',
+    examples:['workspace diff HEAD~1 HEAD'], writes:false, output:z.looseObject({base:str,head:str,affected:objects}),
+    run:([from,to],o) => impact(loadDataset(),workspaceDirectory(o.dir),from,to ?? 'HEAD'),
+  },
+  {
+    path:'contracts list', args:[], flags:[dir], summary:'List contract determinations',
+    examples:['contracts list'], writes:false, output:z.object({contracts:z.array(contract)}),
+    run:(_,o) => ({contracts:readEnvironment(workspaceDirectory(o.dir)).contracts ?? []}),
+  },
+  {
+    path:'contracts validate', args:[], flags:[dir], summary:'Validate determinations and identify pending decisions',
+    examples:['contracts validate'], writes:false, output:z.object({pending:objects}),
+    run:(_,o) => ({pending:pendingContracts(readEnvironment(workspaceDirectory(o.dir)))}),
+  },
+  {
+    path:'findings list', args:[], flags:[dir], summary:'List unresolved graph advisories',
+    examples:['findings list'], writes:false, output:z.object({findings:objects}),
+    run:(_,o) => {
+      const workspace = workspaceDirectory(o.dir);
+      return { findings:advisories(readEnvironment(workspace),workspace) };
+    },
+  },
+  ...['contracts add','contracts edit','findings resolve'].map((path): Operation => ({
+    path, args:['<id>'], flags:[dir,{syntax:'--stdin',description:'Read a JSON object from stdin'}],
+    summary:path === 'findings resolve' ? 'Record a review with rationale and evidence' : 'Write a contract determination',
+    examples:[path + ' example --stdin --dry-run'], writes:true,
+    stdin:{ record:path === 'findings resolve' ? review.omit({facts:true}) :
+      path === 'contracts add' ? z.strictObject(contract.shape).omit({id:true}) :
+        z.strictObject(contract.shape).omit({id:true}).partial() },
+    output:z.looseObject({ ...preview, after:record }),
+    run:([id],o,dry) => {
+      if (!o.stdin) throw new Error('Supply a JSON record with --stdin.');
+      return updateRegister(workspaceDirectory(o.dir),path === 'findings resolve' ? 'reviews' : 'contracts',
+        id,JSON.parse(readFileSync(0,'utf8')),dry,path === 'contracts add');
+    },
+  })),
+  {
+    path:'objectives list', args:[], flags:filters, summary:'Sample objectives by level, family, asset or stakeholder',
+    examples:['objectives list --level 1'], writes:false, output:z.object({ results:objects }),
+    run:(_,o) => ({ results:selected(o).controls.flatMap(c => c.objectives.map(row => ({
+      objective_id:row.objective_id, objective_text:row.objective_text, stakeholder:stakeholder(row), level1:c.level1,
+    }))) }),
+  },
+  {
+    path: 'scenarios list', args: [], summary: 'List practitioner scenarios', examples: ['scenarios list'],
+    writes: false, flags: [], output: scenarioList, run: () => findScenarios(),
+  },
+  {
+    path: 'scenarios get', args: ['<slug>'], summary: 'Inspect questions and acceptable proof',
+    examples: ['scenarios get erp-generated-cui-boundary'], writes: false, flags: [], output: scenario,
+    run: ([slug]) => getScenario(slug),
+  },
+  {
+    path: 'scenarios search', args: ['<query>'], summary: 'Search scenarios by topic or objective',
+    examples: ['scenarios search "printer"'], writes: false, flags: [], output: scenarioList,
+    run: ([query]) => findScenarios(query),
+  },
   {
     path: 'definitions list', args: [], summary: 'List annotated terms and brief definitions',
     examples: ['definitions list'], writes: false, flags: [], output: listResult,
@@ -99,19 +186,23 @@ export const catalog: Operation[] = [
   {
     path: 'objectives search', args: ['<query>'], summary: 'Search objectives and guidance',
     examples: ['objectives search "session lock" --limit 3'], writes: false,
-    flags: [{ syntax: '--limit <n>', description: 'Maximum results', fallback: '10' }],
+    flags: [...filters, { syntax: '--limit <n>', description: 'Maximum results', fallback: '10' }],
     output: z.object({ query: str, total: count, results: z.array(objective.safeExtend({ score: count })) }),
-    run: ([query], { limit }) => search(loadDataset(), query, /^\d+$/.test(limit) ? Number(limit) : NaN),
+    run: ([query], o) => search(selected(o), query, /^\d+$/.test(o.limit) ? Number(o.limit) : NaN),
   },
   {
     path: 'objectives get', args: ['<id>'], summary: 'Look up a control or objective',
     examples: ["objectives get '3.1.12[b]' --guidance"], writes: false,
-    flags: [{ syntax: '--guidance', description: 'Include practitioner guidance' }],
+    flags: [level, { syntax: '--guidance', description: 'Include practitioner guidance' }],
     output: z.union([
       z.object({ ...control.shape, ...linked }),
       z.object({ ...metadata.shape, ...objective.shape, ...linked }),
     ]),
-    run: ([id], { guidance }) => withDefinitions(get(loadDataset(), id, !!guidance)),
+    run: ([id], o) => {
+      const { guidance } = o;
+      const row = withDefinitions(get(selected(o), id, !!guidance));
+      return guidance ? { ...row, scenarios: linkedScenarios(row), ...('objective_id' in row && { evidence_pairing: pairing(row.objective_id) }) } : row;
+    },
   },
   {
     path: 'objectives edit', args: ['[objective-id]'], summary: 'Update one objective or a batch of objectives',
@@ -184,14 +275,14 @@ export const catalog: Operation[] = [
     path: 'check', args: [], summary: 'Validate and audit a workspace',
     examples: ['check --group-by stakeholder'], writes: false,
     flags: [
-      dir,
+      dir, level,
       { syntax: '--group-by <group>', description: 'Include a grouped discovery agenda', choices: ['stakeholder'] },
       { syntax: '--strict-evidence', description: 'Treat invalid evidence links as errors' },
     ],
     output: z.object({ workspace: str, completeness: record, errors: z.array(finding), warnings: z.array(finding),
-      gaps: z.array(finding), sprs: record.nullable(), stakeholder_agenda: record.optional() }),
-    run: (_, { dir, groupBy, strictEvidence }) => {
-      const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder');
+      gaps: z.array(finding), findings:objects, sprs: record.nullable(), stakeholder_agenda: record.optional() }),
+    run: (_, { dir, groupBy, strictEvidence, level }) => {
+      const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder', level === '1');
       if (result.errors.length) {
         status(`error: Workspace audit found ${result.errors.length} error(s).`);
         process.exitCode = 1;
@@ -200,11 +291,11 @@ export const catalog: Operation[] = [
     },
   },
   {
-    path: 'render', args: ['<target>'], summary: 'Generate assessment documents (ssp, evidence-matrix, matrix, build-plan)',
+    path: 'render', args: ['<target>'], summary: 'Generate assessment documents (ssp, evidence-matrix, matrix, build-plan, poam, flows, scorecard, readiness)',
     examples: ['render ssp --format md --dry-run'], writes: true,
     flags: [
       dir,
-      { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf)' },
+      { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf, mmd)' },
       { syntax: '--out <path>', description: 'Override the output file path' },
     ],
     output: z.object({ ...preview, target: str, format: str, path: str, counts: record, bytes: count.optional() }),

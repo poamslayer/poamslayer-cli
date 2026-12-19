@@ -9,6 +9,7 @@ export const pptdf = z.array(z.enum(['People', 'Process', 'Technology', 'Data', 
 export const roleSchema = z.enum(['E', 'S', 'T', 'I']);
 
 export const objective = z.object({
+  level1: text.nullish(),
   cmmc_id: text,
   control_id: text,
   objective_id: objectiveId,

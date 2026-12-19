@@ -1,9 +1,12 @@
+import { validationFields, evidence, registers } from './registers.js';
 import { z } from 'zod';
 import { controlId, objectiveId, pptdf, text } from './data.js';
 import { scopeCategories, specializedTypes } from './scope.js';
 
 const plane = z.strictObject({
   scope_category: z.enum(['spa', 'cui']).default('spa'),
+  ...validationFields,
+  crm_path: text.optional(), crm_version: text.optional(), crm_reviewed_at: z.iso.date().optional(),
   product: text,
   instance: text.optional(),
   fedramp_level: text.optional(),
@@ -20,6 +23,7 @@ export const dependencies = {
 export type Dependency = keyof typeof dependencies;
 
 const asset = z.strictObject({
+  ...validationFields,
   id: text,
   scope_category: z.enum(Object.keys(scopeCategories) as (keyof typeof scopeCategories)[]).default('cui'),
   specialized_type: z.enum(Object.keys(specializedTypes) as (keyof typeof specializedTypes)[]).optional(),
@@ -38,6 +42,7 @@ const asset = z.strictObject({
 });
 
 export const environmentSchema = z.strictObject({
+  ...registers,
   schema_version: z.literal(1),
   customer: z.strictObject({
     name: text,
@@ -89,7 +94,8 @@ export const objectiveStateSchema = z.strictObject({
   operator: z.string(),
   target_assets: z.array(text),
   narrative: z.string(),
-  evidence: z.array(z.strictObject({ path: text, description: text })),
+  provider_ref: text.optional(), provider_responsibility: text.optional(), customer_responsibility: text.optional(),
+  evidence: z.array(evidence),
   exceptions: z.array(z.strictObject({
     asset_id: text,
     reason: text,

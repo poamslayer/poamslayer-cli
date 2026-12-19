@@ -1,3 +1,4 @@
+import { buildScenarios } from './scenarios.js';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -32,15 +33,16 @@ function loadGuide(name: string) {
       edgeCases: sections.get('Edge cases') ?? [],
       overEngineering: sections.get('Over-engineering'),
     },
-    objectives: rows.filter(row => row.control_id === fields.id),
+    objectives: rows.filter(row => row.control_id === fields.id).map(row => fields.level1 ? { ...row, level1: fields.level1 } : row),
   };
 }
 
 const controls = readdirSync(guides).filter(f => /^3-\d+-\d+\.md$/.test(f))
   .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(loadGuide);
 const bundle = dataset.parse({ controls });
+const scenarios = buildScenarios(process.argv[4] ?? join(guides, '..', 'scenarios'), bundle);
 mkdirSync('data', { recursive: true });
-for (const [file, data] of Object.entries({ 'cmmc-l2': bundle, 'stack-profiles': stacks })) {
+for (const [file, data] of Object.entries({ 'cmmc-l2': bundle, 'stack-profiles': stacks, scenarios })) {
   writeFileSync(`data/${file}.json`, JSON.stringify(data, null, 2) + '\n');
 }
 console.error(`Validated ${controls.length} controls, ${rows.length} objectives, 14 domains and ${Object.keys(stacks).length} profiles.`);

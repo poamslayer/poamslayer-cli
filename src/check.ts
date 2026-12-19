@@ -1,3 +1,6 @@
+import { advisories, pendingContracts } from './discovery.js';
+import { validationIssues, crmIssues, evidenceIssues, flowIssues, poamIssues } from './assessment.js';
+import type { Environment } from './workspace-schema.js';
 import { resolve } from 'node:path';
 import type { Dataset, Objective } from './data.js';
 import { sspBoundaryObjective } from './scope.js';
@@ -7,22 +10,29 @@ import type { ObjectiveState } from './workspace-schema.js';
 
 const closedStatuses = new Set(['implemented', 'inherited', 'na']);
 
-export function calculateSprs(controls: WorkspaceControl[]) {
+export function calculateSprs(controls: WorkspaceControl[], encryption?: Environment['cui_encryption']) {
   const open = controls.flatMap(({ control, state }) => {
+    const exception = control.id === '3.13.11' && encryption === 'non_fips';
+    const encryptionMiss = control.id === '3.13.11' && (exception || encryption === 'none');
     const objectives = Object.entries(state.objectives)
-      .filter(([, objective]) => !closedStatuses.has(objective.status)).map(([id]) => id);
+      .filter(([, objective]) => encryptionMiss || !closedStatuses.has(objective.status)).map(([id]) => id);
     return objectives.length ? [{
       control_id: control.id,
       cmmc_id: control.cmmcId,
       title: control.title,
-      deduction: control.sprsPoints ?? 0,
-      eligibility: control.poamEligible,
+      deduction: exception ? 3 : control.sprsPoints ?? 0,
+      eligibility: exception || control.poamEligible,
       open_objectives: objectives,
     }] : [];
   });
   const deductions = open.reduce((total, control) => total + control.deduction, 0);
+  const score = 110 - deductions;
+  const prohibited = new Set(['3.1.20','3.1.22','3.12.4','3.10.3','3.10.4','3.10.5']);
+  const blocking_controls = open.filter(c => prohibited.has(c.control_id) ||
+    (c.deduction > 1 && !(c.control_id === '3.13.11' && c.deduction === 3))).map(c => c.control_id);
   return {
-    score: 110 - deductions,
+    score, blocking_controls, conditional_eligible: score >= 88 && !blocking_controls.length,
+    below_threshold: score < 88,
     deductions,
     poam_eligible: open.filter(control => control.eligibility === true),
     poam_ineligible: open.filter(control => control.eligibility !== true),
@@ -35,10 +45,10 @@ function unresolvedOdp(value: string) {
     || /^[-–—?]+$/.test(normalized);
 }
 
-type Issue = { code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
+type Issue = { provider_ref?: string; objective_ids?: string[]; severity?: string; code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
 type Stakeholder = 'IT' | 'HR' | 'Physical' | 'Management';
 
-function stakeholder(objective: Objective): Stakeholder {
+export function stakeholder(objective: Objective): Stakeholder {
   if (objective.family === '3.10' || objective.pptdf.includes('Facility')) return 'Physical';
   if (objective.family === '3.9' || objective.family === '3.2') return 'HR';
   if (objective.pptdf.includes('Technology')) return 'IT';
@@ -66,9 +76,11 @@ function pitfalls(id: string, state: ObjectiveState) {
   return results;
 }
 
-export function check(data: Dataset, dir: string, strictEvidence: boolean, groupByStakeholder: boolean) {
+export function check(data: Dataset, dir: string, strictEvidence: boolean, groupByStakeholder: boolean, level1 = false) {
   const workspace = resolve(dir);
-  const { environment, controls, errors: integrityErrors } = loadWorkspace(data, workspace);
+  const { environment, controls: all, errors: integrityErrors } = loadWorkspace(data, workspace);
+  const controls = level1 ? all.filter(c => c.control.level1) : all;
+  const expected = level1 ? data.controls.filter(c => c.level1) : data.controls;
   const errors: Issue[] = [...integrityErrors];
   const warnings: Issue[] = [];
   const gaps: Issue[] = [];
@@ -79,8 +91,24 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
     control.objectives.flatMap(row => row.target_assets),
   ));
 
+  const findings = environment && !level1 ? advisories(environment,workspace) : [];
+  for (const f of findings) {
+    if (groupByStakeholder) agenda[f.stakeholder].push({ code:f.id, asset_id:f.asset, message:f.question });
+  }
+  if (environment && !level1) {
+    const management = [...pendingContracts(environment), ...validationIssues(environment), ...flowIssues(environment)];
+    gaps.push(...management);
+    if (groupByStakeholder) agenda.Management.push(...management);
+    for (const issue of poamIssues(environment)) (issue.error ? errors : warnings).push(issue);
+    for (const p of environment.poams ?? []) {
+      if (!data.controls.some(c => c.id === p.control_id)) errors.push({code:'poam_control', message:'Unknown control ' + p.control_id});
+      for (const path of p.closure_evidence) if (!evidenceFile(workspace,path))
+        errors.push({code:'closure_evidence',path,message:'Missing POA&M closure evidence for ' + p.control_id});
+    }
+  }
+  const providerGaps = new Map<string, Issue & { objective_ids: string[] }>();
   const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
-  for (const asset of environment?.assets ?? []) {
+  for (const asset of level1 ? [] : environment?.assets ?? []) {
     const base = { file: 'environment.yaml', asset_id: asset.id };
     const scopeIssues: Issue[] = [];
     if (asset.scope_category === 'crma' || asset.scope_category === 'specialized') {
@@ -155,6 +183,18 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         }, 'IT');
       }
 
+      if (environment && !level1) for (const message of crmIssues(environment, row, workspace)) {
+        const key = JSON.stringify([row.provider_ref, message]);
+        const issue = providerGaps.get(key) ?? {
+          code: 'crm', provider_ref: row.provider_ref, message, objective_ids: [] as string[],
+        };
+        issue.objective_ids.push(id);
+        providerGaps.set(key, issue);
+      }
+      for (const issue of evidenceIssues(id,row,workspace)) {
+        gap(issue,stakeholder(objective));
+        if (strictEvidence && ['contradictory','missing','future_date'].includes(issue.code)) errors.push({ ...base, ...issue });
+      }
       for (const evidence of row.evidence) {
         if (evidenceFile(workspace, evidence.path)) continue;
         (strictEvidence ? errors : warnings).push({
@@ -166,16 +206,18 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
     }
   }
 
+  gaps.push(...providerGaps.values());
+  if (groupByStakeholder) agenda.Management.push(...providerGaps.values());
   return {
     workspace,
     completeness: {
       control_files: controls.length,
       objectives: controls.reduce((total, { state }) => total + Object.keys(state.objectives).length, 0),
-      expected_control_files: data.controls.length,
-      expected_objectives: data.controls.reduce((total, control) => total + control.objectives.length, 0),
+      expected_control_files: expected.length,
+      expected_objectives: expected.reduce((total, control) => total + control.objectives.length, 0),
     },
-    errors, warnings, gaps,
-    sprs: integrityErrors.length ? null : calculateSprs(controls),
+    errors, warnings, gaps, findings,
+    sprs: integrityErrors.length || level1 ? null : calculateSprs(controls, environment?.cui_encryption),
     ...(groupByStakeholder && { stakeholder_agenda: agenda }),
   };
 }
