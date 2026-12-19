@@ -75,6 +75,9 @@ Use `schema init` for a single-word operation.
 | --- | --- |
 | `cli search "<query>"` | Find operations and examples in the local command catalog. |
 | `schema <resource> <action>` | Inspect an operation’s inputs, output and write behavior. |
+| `definitions list` | List the bundled terms with their slugs and brief meanings. |
+| `definitions search "<query>"` | Search names, aliases, quoted text and guidance offline. |
+| `definitions get <slug>` | Read the source, review date, interpretation, common mistake, questions and linked objective IDs. |
 | `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
 | `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
 | `stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
@@ -86,6 +89,13 @@ Use `schema init` for a single-word operation.
 | `objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
 | `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
 | `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
+
+For example, run `poamslayer objectives get '3.1.12[a]'` to see why office
+attendance alone cannot settle remote access applicability. Run
+`poamslayer definitions get remote-access` for the cited source. The
+`official_definition.kind` field distinguishes glossary definitions, excerpts,
+requirements and discussion text. The brief, questions, practical guidance and
+common traps are editorial aids. They never set a workspace status.
 
 Use `--help` on a command to see its options. Results are compact JSON on
 stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
