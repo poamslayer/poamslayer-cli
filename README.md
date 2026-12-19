@@ -16,9 +16,11 @@ applicability and responsibility against the customer's actual boundary.
 Use Node.js 22.12 or later. The npm quickstart applies once the package is published.
 
 ```bash
-npx poamslayer scope --pretty
+npx poamslayer cli search "guidance"
+npx poamslayer schema objectives get
+npx poamslayer scope guide --pretty
 npx poamslayer schema environment
-npx poamslayer search "session lock" --limit 3
+npx poamslayer objectives search "session lock" --limit 3
 npx poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run
 npx poamslayer init "Acme Precision Machining" --stack m365-gcch
 cd acme-precision-machining
@@ -32,7 +34,7 @@ directory and initialize Git there. If the directory is already a Git repo,
 track. An existing `.gitignore` is preserved. Stage and commit the workspace
 with Git when you're ready.
 
-Run `sync`, `set`, `check`, or `render` from anywhere inside a workspace. The
+Run `sync`, `objectives edit`, `check`, or `render` from anywhere inside a workspace. The
 CLI looks for the nearest parent directory containing both `environment.yaml`
 and `controls/`. Pass `--dir <path>` to select a workspace explicitly.
 
@@ -45,9 +47,9 @@ timeout from the client's own policy.
 ```bash
 npx poamslayer sync --dry-run
 npx poamslayer sync
-npx poamslayer get '3.1.10[a]' --guidance
-npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
-npx poamslayer set '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2'
+npx poamslayer objectives get '3.1.10[a]' --guidance
+npx poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
+npx poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2'
 npx poamslayer check --group-by stakeholder
 ```
 
@@ -62,34 +64,43 @@ To try the source checkout, run `npm ci` and `npm test`, then replace
 
 ## Commands
 
+This release replaces the flat lookup and edit commands with resource paths.
+Use `cli search` offline to find a command by name, flag, or example.
+`schema objectives edit` describes positional arguments and flags as a JSON
+object with kebab-case keys (omit the leading dashes). It also provides
+separate schemas for single and batch stdin payloads and the JSON result.
+Use `schema init` for a single-word operation.
+
 | Command | Use it to |
 | --- | --- |
-| `search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
-| `get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
-| `stack [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
-| `scope` | Review Level 2 asset categories, documentation, and discovery questions. |
+| `cli search "<query>"` | Find operations and examples in the local command catalog. |
+| `schema <resource> <action>` | Inspect an operation’s inputs, output and write behavior. |
+| `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
+| `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
+| `stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
+| `scope guide` | Review Level 2 asset categories, documentation, and discovery questions. |
 | `schema [type]` | List schemas or print one, such as `environment`, `objective-set`, or `objective-set-batch`. |
 | `init <client> [--stack <preset-or-products>] [--dir <path>] [--git] [--sample]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
 | `sync [--dir <path>] [--dry-run]` | Reconcile targets, exceptions, and generated mechanisms and responsibilities with the current graph. |
-| `set <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
-| `set --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
+| `objectives edit <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
+| `objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
 | `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
 | `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
 
 Use `--help` on a command to see its options. Results are compact JSON on
 stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
-exit nonzero. An audit can exit zero with open gaps. `init`, `set`, `sync`, and
+exit nonzero. An audit can exit zero with open gaps. `init`, `objectives edit`, `sync`, and
 `render` support `--dry-run`.
 
 Render targets and formats are `ssp` (MD, HTML, DOCX, PDF),
 `evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), and `build-plan` (MD, HTML).
 
 For several objectives, pipe a JSON array or an object with an `updates` array
-to `set --batch --stdin`. Each update includes `objective_id` and the fields to
+to `objectives edit --batch --stdin`. Each update includes `objective_id` and the fields to
 patch. The dry run includes each affected objective's before and after values.
 
 ```bash
-poamslayer set --batch --stdin --dry-run <<'JSON'
+poamslayer objectives edit --batch --stdin --dry-run <<'JSON'
 [
   {"objective_id": "3.1.10[a]", "odp_value": "15 minutes", "owner": "IT"},
   {"objective_id": "3.1.10[b]", "mechanism": "Intune Device Lock Profile"}
@@ -151,9 +162,14 @@ Use the actual configuration and evidence to substantiate implementation.
 
 ## Use with an agent
 
-Copy [`skills/poamslayer-cli/SKILL.md`](skills/poamslayer-cli/SKILL.md) into your
-agent's skills directory, or point the agent at that file. Provide the discovery
-transcript and the customer workspace path through your approved workflow.
+The canonical guide is [`skills/poamslayer-cli/SKILL.md`](skills/poamslayer-cli/SKILL.md).
+After `npm ci` and `npm run build`, run `npm link` from the checkout and verify
+`poamslayer --version`. Point your agent at the guide or copy its directory into
+the agent's skills directory. On upgrade, rebuild and refresh any copied guide
+from the same revision. CI executes the examples against the built CLI.
+
+Provide the discovery transcript and the customer workspace path through your
+approved workflow.
 The skill walks the agent through retrieving objective text, previewing
 updates, building a stakeholder agenda, and rendering deliverables after
 follow-up.

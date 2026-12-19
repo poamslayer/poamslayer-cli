@@ -27,14 +27,14 @@ and leave the objective rows intact.
 
    ```bash
    npm test
-   node dist/cli.js stack "Okta Workforce Identity" --role E
+   node dist/cli.js stack inspect "Okta Workforce Identity" --role E
    node dist/cli.js init "Profile review" --stack "Okta Workforce Identity" --dry-run
    npm pack --dry-run
    ```
 
 4. In the PR, list the product and categories, link vendor documentation for
    each capability, and describe any configuration, licensing, or service
-   conditions. Include a small excerpt from `stack` showing a representative
+   conditions. Include a small excerpt from `stack inspect` showing a representative
    objective match. Keep assessment responsibility and inheritance tied to the
    customer's evidence and agreements.
 

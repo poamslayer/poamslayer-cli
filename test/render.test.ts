@@ -25,7 +25,7 @@ beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'poamslayer-render-'));
   workspace = join(dir, 'orbit');
   json(['init', customer, '--dir', workspace, '--sample']);
-  json(['set', '3.1.10[a]', '--stdin', '--dir', workspace], JSON.stringify({
+  json(['objectives', 'edit', '3.1.10[a]', '--stdin', '--dir', workspace], JSON.stringify({
     odp_value: '15 minutes',
     status: 'implemented',
     mechanism: 'Access Control Policy §4.2',
@@ -36,9 +36,9 @@ beforeAll(() => {
       { path: 'evidence/01-AC-Access-Control/missing.pdf', description: 'Missing approval exhibit' },
     ],
   }));
-  json(['set', '3.1.10[b]', '--dir', workspace, '--status', 'implemented', '--owner', 'Orbit IT',
+  json(['objectives', 'edit', '3.1.10[b]', '--dir', workspace, '--status', 'implemented', '--owner', 'Orbit IT',
     '--exception', 'cad-server::Separate endpoint baseline::Local Windows Group Policy (S/I)::planned']);
-  json(['set', '3.14.7[b]', '--dir', workspace, '--narrative', 'Final objective marker (E/S)']);
+  json(['objectives', 'edit', '3.14.7[b]', '--dir', workspace, '--narrative', 'Final objective marker (E/S)']);
   writeFileSync(join(workspace, 'evidence/01-AC-Access-Control/signed policy.txt'), 'Signed by Orbit.');
 });
 

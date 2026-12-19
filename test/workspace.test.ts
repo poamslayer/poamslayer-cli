@@ -212,7 +212,7 @@ test('workspace commands discover the nearest workspace from a subdirectory and 
   expect(run('init', 'Inner', '--dir', inner).status).toBe(0);
   const cwd = join(inner, 'controls', '01-AC');
   for (const args of [
-    ['sync', '--dry-run'], ['set', '3.1.1[a]', '--owner', 'IT', '--dry-run'],
+    ['sync', '--dry-run'], ['objectives', 'edit', '3.1.1[a]', '--owner', 'IT', '--dry-run'],
     ['check'], ['render', 'ssp', '--dry-run'],
   ]) {
     const discovered = runIn(cwd, ...args);
@@ -345,7 +345,7 @@ test('environment schema and resolver reject dangling dependency references', ()
 });
 
 test('scope explains all five Level 2 categories and specialized subtypes', () => {
-  const result = run('scope');
+  const result = run('scope', 'guide');
   expect(result).toMatchObject({ status: 0, stderr: '' });
   expect(result.stdout.trim().split('\n')).toHaveLength(1);
   const guide = JSON.parse(result.stdout);
@@ -353,7 +353,7 @@ test('scope explains all five Level 2 categories and specialized subtypes', () =
   expect(Object.keys(guide.specialized_types)).toEqual(['ot', 'iot', 'gfe', 'ris', 'test_equipment']);
   expect(guide.categories.specialized.assessment).toContain('SSP');
   expect(guide.categories.out_of_scope.in_scope).toBe(false);
-  expect(run('scope', '--pretty').stdout).toContain('\n  "title"');
+  expect(run('scope', 'guide', '--pretty').stdout).toContain('\n  "title"');
 });
 
 test('scope limits SPA objectives and audits risk treatment and separation without false exceptions', () => {
