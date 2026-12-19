@@ -10,10 +10,10 @@ facilities, and management.
 
 For example, searching for session lock brings back the objectives you can use
 to separate the policy timeout from the endpoint setting. The command below
-shows the first match from v0.1.0.
+shows the first match.
 
 ```console
-$ npx poamslayer search "session lock" --limit 1 | jq -c '{query,total,first:.results[0].objective_id}'
+$ npx poamslayer objectives search "session lock" --limit 1 | jq -c '{query,total,first:.results[0].objective_id}'
 {"query":"session lock","total":5,"first":"3.1.10[a]"}
 ```
 
@@ -41,7 +41,7 @@ The GCC High preset reports open technology gaps and parameters that the
 customer needs to define.
 
 ```console
-$ npx poamslayer stack --preset m365-gcch | jq -c '.summary | {uncovered_technology,required_odps}'
+$ npx poamslayer stack inspect --preset m365-gcch | jq -c '.summary | {uncovered_technology,required_odps}'
 {"uncovered_technology":36,"required_odps":57}
 ```
 

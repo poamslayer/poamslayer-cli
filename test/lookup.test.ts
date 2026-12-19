@@ -56,28 +56,28 @@ test('stack reports exact role coverage, technology gaps and strict ODPs', () =>
 });
 
 test('CLI search limit and get aliases produce compact JSON with optional pretty printing', () => {
-  const result = run('search', 'session lock', '--limit', '2');
+  const result = run('objectives', 'search', 'session lock', '--limit', '2');
   expect(result).toMatchObject({ status: 0, stderr: '' });
   expect(result.stdout.trim().split('\n')).toHaveLength(1);
   expect(JSON.parse(result.stdout).results).toHaveLength(2);
-  expect(json('get', '3.1.10')).toEqual(json('get', 'AC.L2-3.1.10'));
-  expect(json('get', '3.1.10[b]', '--guidance')).toEqual(json('get', 'AC.L2-3.1.10[b]', '--guidance'));
-  expect(run('get', '3.1.10[b]', '--pretty').stdout).toMatch(/^\{\n  "/);
+  expect(json('objectives', 'get', '3.1.10')).toEqual(json('objectives', 'get', 'AC.L2-3.1.10'));
+  expect(json('objectives', 'get', '3.1.10[b]', '--guidance')).toEqual(json('objectives', 'get', 'AC.L2-3.1.10[b]', '--guidance'));
+  expect(run('objectives', 'get', '3.1.10[b]', '--pretty').stdout).toMatch(/^\{\n  "/);
 });
 
 test('CLI stack accepts single products, comma and space separators, presets, and roles', () => {
-  expect(json('stack', 'Microsoft Entra ID').products).toEqual([
+  expect(json('stack', 'inspect', 'Microsoft Entra ID').products).toEqual([
     { product: 'Microsoft Entra ID', categories: profiles['Microsoft Entra ID'] },
   ]);
-  const combined = json('stack', 'Entra ID,Intune,Defender for Endpoint');
+  const combined = json('stack', 'inspect', 'Entra ID,Intune,Defender for Endpoint');
   expect(combined.products).toHaveLength(3);
-  expect(json('stack', 'Entra', 'ID', 'Intune', 'Defender', 'for', 'Endpoint')).toEqual(combined);
-  const preset = json('stack', '--preset', 'm365-gcch');
+  expect(json('stack', 'inspect', 'Entra', 'ID', 'Intune', 'Defender', 'for', 'Endpoint')).toEqual(combined);
+  const preset = json('stack', 'inspect', '--preset', 'm365-gcch');
   expect(preset.products.map(({ product }: { product: string }) => product)).toEqual([
     'Microsoft Entra ID', 'Microsoft Intune', 'Microsoft 365 GCC High',
     'Microsoft Defender for Endpoint', 'Policy & SOP Pack',
   ]);
-  const filtered = json('stack', 'Intune,SIEM', '--preset', 'm365-gcch', '--role', 'E');
+  const filtered = json('stack', 'inspect', 'Intune,SIEM', '--preset', 'm365-gcch', '--role', 'E');
   expect(filtered.products).toHaveLength(6);
   expect(Object.keys(filtered.covered)).toEqual(['E']);
   expect(filtered.objectives.flatMap((objective: { matches: { role: string }[] }) =>
@@ -120,11 +120,11 @@ test('CLI publishes workspace and dataset schemas', () => {
 });
 
 test.each([
-  [['search', 'session lock', '--limit', '2.5'], 'positive integer'],
-  [['get', '3.99.99'], 'Unknown control or objective'],
-  [['stack', 'Imaginary Endpoint Tool'], 'Unknown product'],
-  [['stack', '--preset', 'unknown'], 'Unknown preset'],
-  [['stack', '--role', 'X'], 'Allowed choices'],
+  [['objectives', 'search', 'session lock', '--limit', '2.5'], 'positive integer'],
+  [['objectives', 'get', '3.99.99'], 'Unknown control or objective'],
+  [['stack', 'inspect', 'Imaginary Endpoint Tool'], 'Unknown product'],
+  [['stack', 'inspect', '--preset', 'unknown'], 'Unknown preset'],
+  [['stack', 'inspect', '--role', 'X'], 'Allowed choices'],
   [['schema', 'missing'], 'Unknown schema'],
 ])('CLI rejects %j with a human diagnostic', (args, diagnostic) => {
   expect(run(...args)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining(diagnostic) });

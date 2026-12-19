@@ -47,7 +47,7 @@ test('set previews the patch without writing, supports both ID forms and updates
   const args = ['--dir', workspace, '--odp', '15 minutes', '--owner', 'IT', '--operator', 'MSP',
     '--mechanism', 'Access Control Policy', '--status', 'implemented', '--responsibility', 'shared',
     '--target-assets', 'enterprise, workstations', '--narrative', 'Lock after inactivity.'];
-  const preview = result(['--dry-run', 'set', 'AC.L2-3.1.10[a]', ...args]);
+  const preview = result(['--dry-run', 'objectives', 'edit', 'AC.L2-3.1.10[a]', ...args]);
   expect(preview).toMatchObject({
     dry_run: true, file, objective_id: '3.1.10[a]', before: { odp_value: '', status: 'planned' },
     after: { odp_value: '15 minutes', owner: 'IT', operator: 'MSP', status: 'implemented',
@@ -55,14 +55,14 @@ test('set previews the patch without writing, supports both ID forms and updates
       mechanism: 'Access Control Policy', narrative: 'Lock after inactivity.' },
   });
   expect(readFileSync(file, 'utf8')).toBe(original);
-  expect(result(['set', '3.1.10[a]', ...args])).toMatchObject({ dry_run: false, file, bytes: expect.any(Number) });
+  expect(result(['objectives', 'edit', '3.1.10[a]', ...args])).toMatchObject({ dry_run: false, file, bytes: expect.any(Number) });
   const state = parse(readFileSync(file, 'utf8')).objectives;
   expect(state['3.1.10[a]']).toEqual(preview.after);
   expect(state['3.1.10[b]']).toEqual(parse(original).objectives['3.1.10[b]']);
 });
 
 test('set accepts keyed and flat stdin patches and uses supplied flags for overlapping fields', () => {
-  const args = ['set', '3.1.10[b]', '--stdin', '--dir', workspace];
+  const args = ['objectives', 'edit', '3.1.10[b]', '--stdin', '--dir', workspace];
   const patch = { '3.1.10[b]': { narrative: 'Quotes "and"\nnewlines.', owner: 'Service Desk', exceptions: [] } };
   result([...args, '--owner', 'IT', '--evidence', 'evidence/a.json::Profile', '--evidence', 'evidence/b.txt::Baseline',
     '--exception', 'cad-server::Manual::GPO::implemented', '--exception', 'spare::Standalone::::planned'], JSON.stringify(patch));
@@ -87,7 +87,7 @@ test.each([
   ['3.1.10[b]', ['--stdin'], '{"3.1.10[a]":{"owner":"IT"}}', /must patch only/],
 ])('set rejects invalid input for %s without writing', (id, flags, input, diagnostic) => {
   const before = readFileSync(control('3.1.10'), 'utf8');
-  expect(run(['set', id, '--dir', workspace, ...flags], input)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(diagnostic) });
+  expect(run(['objectives', 'edit', id, '--dir', workspace, ...flags], input)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringMatching(diagnostic) });
   expect(readFileSync(control('3.1.10'), 'utf8')).toBe(before);
 });
 
@@ -188,7 +188,7 @@ test('SPRS deducts each open control once, handles null weights and preserves co
 test('sync previews drift, reconciles stale asset references and preserves authored data', () => {
   const file = control('3.1.10');
   const dirArgs = ['--dir', workspace];
-  const set = (id: string, patch: object) => result(['set', id, '--stdin', ...dirArgs], JSON.stringify(patch));
+  const set = (id: string, patch: object) => result(['objectives', 'edit', id, '--stdin', ...dirArgs], JSON.stringify(patch));
   const authored = {
     odp_value: '15 minutes', narrative: 'IT approved a 15 minute lock.',
     owner: 'IT', operator: 'Help Desk', status: 'implemented', responsibility: 'shared',
@@ -258,7 +258,7 @@ test('check rejects both unknown exception asset IDs and unrecognized target lab
 });
 
 test('batch set previews affected controls and applies grouped patches from either JSON shape', () => {
-  const args = ['set', '--batch', '--stdin', '--dir', workspace];
+  const args = ['objectives', 'edit', '--batch', '--stdin', '--dir', workspace];
   const files = [control('3.1.10'), control('3.1.2')];
   const before = files.map(file => readFileSync(file, 'utf8'));
   const updates = [
@@ -292,7 +292,7 @@ test.each([
   const files = [control('3.1.10'), control('3.1.2')];
   const before = files.map(file => readFileSync(file, 'utf8'));
   const updates = [{ objective_id: '3.1.10[a]', owner: 'IT' }, invalid];
-  expect(run(['set', '--batch', '--stdin', '--dir', workspace], JSON.stringify({ updates }))).toMatchObject({
+  expect(run(['objectives', 'edit', '--batch', '--stdin', '--dir', workspace], JSON.stringify({ updates }))).toMatchObject({
     status: 1, stdout: '', stderr: expect.stringMatching(diagnostic),
   });
   expect(files.map(file => readFileSync(file, 'utf8'))).toEqual(before);

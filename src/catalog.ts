@@ -1,0 +1,252 @@
+import { z } from 'zod';
+import type { OptionValues } from 'commander';
+import { control, metadata, objective, loadDataset, loadProfiles, roleSchema } from './data.js';
+import { objectivePatchSchema, objectiveStateSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
+import { get, schema, search } from './lookup.js';
+import { isStackPreset, matchProducts, stack } from './stack.js';
+import { scopeGuide } from './scope.js';
+import { init, workspaceDirectory } from './workspace.js';
+import { sync } from './sync.js';
+import { setBatch, setObjective } from './set.js';
+import { check } from './check.js';
+import { render } from './render.js';
+import { status } from './output.js';
+
+type Flag = {
+  syntax: `--${string}`;
+  description: string;
+  choices?: readonly string[];
+  repeat?: boolean;
+  fallback?: string;
+};
+
+export const globals: Flag[] = [
+  { syntax: '--pretty', description: 'Indent JSON output' },
+  { syntax: '--dry-run', description: 'Preview changes without writing files' },
+];
+
+type Operation = {
+  path: string;
+  args: (`<${string}>` | `[${string}]`)[];
+  summary: string;
+  examples: string[];
+  writes: boolean;
+  flags: Flag[];
+  output: z.ZodType;
+  stdin?: Record<string, z.ZodType>;
+  run: (args: string[], options: OptionValues, dryRun: boolean) => unknown;
+};
+
+const dir: Flag = { syntax: '--dir <path>', description: 'Workspace directory (auto-detected by default)' };
+const str = z.string();
+const count = z.number().int().nonnegative();
+const strings = z.array(str);
+const record = z.looseObject({});
+const objects = z.array(record);
+const preview = { dry_run: z.boolean() };
+const guidance = control.shape.guidance.optional();
+const finding = z.looseObject({ message: str });
+const operationInfo = z.object({
+  path: str, action: str, identifier: str.nullable(), summary: str, writes: z.boolean(), flags: strings, examples: strings,
+});
+
+function fields(value: string, names: string[], flag: string) {
+  const parts = value.split('::');
+  if (parts.length !== names.length) throw new Error(`--${flag} expects ${names.join('::')}.`);
+  return Object.fromEntries(names.map((name, index) => [name, parts[index].trim()]));
+}
+
+function edit([id]: string[], options: OptionValues, dryRun: boolean) {
+  const { dir, batch, stdin, odp, targetAssets, evidence, exception, ...rest } = options;
+  const patch = {
+    ...rest,
+    ...(odp !== undefined && { odp_value: odp }),
+    ...(targetAssets !== undefined && { target_assets: targetAssets === '' ? [] : targetAssets.split(',') }),
+    ...(evidence && { evidence: evidence.map((value: string) => fields(value, ['path', 'description'], 'evidence')) }),
+    ...(exception && {
+      exceptions: exception.map((value: string) => fields(value, ['asset_id', 'reason', 'mechanism', 'status'], 'exception')),
+    }),
+  };
+  if (batch) {
+    if (!stdin || id !== undefined || Object.keys(patch).length) {
+      throw new Error('Use objectives edit --batch --stdin without an objective ID or field flags.');
+    }
+    return setBatch(loadDataset(), workspaceDirectory(dir), dryRun);
+  }
+  if (id === undefined) throw new Error('Provide an objective ID or use --batch --stdin.');
+  return setObjective(loadDataset(), id, workspaceDirectory(dir), patch, !!stdin, dryRun);
+}
+
+export const catalog: Operation[] = [
+  {
+    path: 'objectives search', args: ['<query>'], summary: 'Search objectives and guidance',
+    examples: ['objectives search "session lock" --limit 3'], writes: false,
+    flags: [{ syntax: '--limit <n>', description: 'Maximum results', fallback: '10' }],
+    output: z.object({ query: str, total: count, results: z.array(objective.safeExtend({ score: count })) }),
+    run: ([query], { limit }) => search(loadDataset(), query, /^\d+$/.test(limit) ? Number(limit) : NaN),
+  },
+  {
+    path: 'objectives get', args: ['<id>'], summary: 'Look up a control or objective',
+    examples: ["objectives get '3.1.12[b]' --guidance"], writes: false,
+    flags: [{ syntax: '--guidance', description: 'Include practitioner guidance' }],
+    output: z.union([
+      z.object({ ...control.shape, guidance }),
+      z.object({ ...metadata.shape, ...objective.shape, guidance }),
+    ]),
+    run: ([id], { guidance }) => get(loadDataset(), id, !!guidance),
+  },
+  {
+    path: 'objectives edit', args: ['[objective-id]'], summary: 'Update one objective or a batch of objectives',
+    examples: ["objectives edit '3.1.10[a]' --odp '15 minutes' --dry-run", 'objectives edit --batch --stdin --dry-run'],
+    writes: true, stdin: { single: objectiveSetSchema, batch: objectiveSetBatchSchema },
+    flags: [
+      dir,
+      { syntax: '--batch', description: 'Apply a batch of patches with --stdin' },
+      { syntax: '--stdin', description: 'Read JSON patches from standard input' },
+      { syntax: '--odp <value>', description: 'Organization-defined parameter value' },
+      { syntax: '--mechanism <text>', description: 'Implementation mechanism' },
+      { syntax: '--owner <text>', description: 'Control owner' },
+      { syntax: '--operator <text>', description: 'Control operator' },
+      { syntax: '--status <status>', description: 'Implementation status', choices: objectiveStateSchema.shape.status.options },
+      { syntax: '--responsibility <type>', description: 'Implementation responsibility', choices: objectivePatchSchema.shape.responsibility.unwrap().options },
+      { syntax: '--narrative <text>', description: 'Conformity narrative' },
+      { syntax: '--target-assets <csv>', description: 'Comma-separated asset list' },
+      { syntax: '--evidence <path::description>', description: 'Evidence link (repeatable)', repeat: true },
+      { syntax: '--exception <asset_id::reason::mechanism::status>', description: 'Asset exception (repeatable)', repeat: true },
+    ],
+    output: z.union([
+      z.object({ ...preview, file: str, objective_id: str, before: objectiveStateSchema, after: objectiveStateSchema }),
+      z.object({ ...preview, file: str, objective_id: str, bytes: count }),
+      z.object({ ...preview, updated_objectives: count, updated_files: count, files: objects.optional() }),
+    ]),
+    run: edit,
+  },
+  {
+    path: 'stack inspect', args: ['[products...]'], summary: 'Inspect product coverage',
+    examples: ['stack inspect --preset m365-gcch'], writes: false,
+    flags: [
+      { syntax: '--preset <name>', description: 'Use a named stack preset' },
+      { syntax: '--role <role>', description: 'Show matches with this role', choices: roleSchema.options },
+    ],
+    output: z.object({ products: objects, covered: record, objectives: objects, uncovered_technology: strings,
+      required_odps: objects, summary: record }),
+    run: (products, { preset, role }) => stack(loadDataset(), matchProducts(loadProfiles(), products, preset), role),
+  },
+  {
+    path: 'scope guide', args: [], summary: 'Show the CMMC Level 2 asset categorization guide',
+    examples: ['scope guide'], writes: false, flags: [],
+    output: z.object({ title: str, authority: str, source: str, categories: record, specialized_types: record, discovery_questions: strings }),
+    run: () => scopeGuide,
+  },
+  {
+    path: 'init', args: ['<client>'], summary: 'Create a client workspace',
+    examples: ['init "Acme Precision" --dry-run'], writes: true,
+    flags: [
+      { syntax: '--stack <preset|products>', description: 'Named preset or list of products', fallback: 'm365-gcch' },
+      { syntax: '--dir <path>', description: 'Workspace directory' },
+      { syntax: '--git', description: 'Initialize Git when scaffolding into an existing directory' },
+      { syntax: '--sample', description: 'Include example machine-shop assets' },
+    ],
+    output: z.object({ ...preview, workspace: str, git: str, environment_file: str, control_files: count,
+      objectives: count, evidence_folders: count, exceptions: count, control_directories: strings, evidence_directories: strings }),
+    run: ([client], { stack, dir, git, sample }, dryRun) => {
+      const selection = stack.trim().toLowerCase();
+      const preset = isStackPreset(selection) ? selection : undefined;
+      const products = matchProducts(loadProfiles(), preset ? [] : [stack], preset);
+      return init(loadDataset(), products, { client, dir, git, preset, sample: !!sample, dryRun });
+    },
+  },
+  {
+    path: 'sync', args: [], summary: 'Reconcile control files with the current workspace asset graph',
+    examples: ['sync --dry-run'], writes: true, flags: [dir],
+    output: z.object({ ...preview, updated_files: count, added_exceptions: count, removed_stale_exceptions: count, updated_targets: count }),
+    run: (_, { dir }, dryRun) => sync(loadDataset(), workspaceDirectory(dir), dryRun),
+  },
+  {
+    path: 'check', args: [], summary: 'Validate and audit a workspace',
+    examples: ['check --group-by stakeholder'], writes: false,
+    flags: [
+      dir,
+      { syntax: '--group-by <group>', description: 'Include a grouped discovery agenda', choices: ['stakeholder'] },
+      { syntax: '--strict-evidence', description: 'Treat invalid evidence links as errors' },
+    ],
+    output: z.object({ workspace: str, completeness: record, errors: z.array(finding), warnings: z.array(finding),
+      gaps: z.array(finding), sprs: record.nullable(), stakeholder_agenda: record.optional() }),
+    run: (_, { dir, groupBy, strictEvidence }) => {
+      const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder');
+      if (result.errors.length) {
+        status(`error: Workspace audit found ${result.errors.length} error(s).`);
+        process.exitCode = 1;
+      }
+      return result;
+    },
+  },
+  {
+    path: 'render', args: ['<target>'], summary: 'Generate assessment documents (ssp, evidence-matrix, matrix, build-plan)',
+    examples: ['render ssp --format md --dry-run'], writes: true,
+    flags: [
+      dir,
+      { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf)' },
+      { syntax: '--out <path>', description: 'Override the output file path' },
+    ],
+    output: z.object({ ...preview, target: str, format: str, path: str, counts: record, bytes: count.optional() }),
+    run: ([target], options, dryRun) => render(loadDataset(), target, { ...options, dir: workspaceDirectory(options.dir), dryRun }),
+  },
+  {
+    path: 'cli search', args: ['<query>'], summary: 'Find commands by path, description, flag, or example',
+    examples: ['cli search "evidence"'], writes: false, flags: [],
+    output: z.object({ query: str, results: z.array(operationInfo) }),
+    run: ([query]) => {
+      const terms = query.trim().toLowerCase().split(/\s+/);
+      const results = catalog.map(describe).filter(op => {
+        const content = [op.path, op.summary, ...op.flags, ...op.examples].join(' ').toLowerCase();
+        return terms.every(term => content.includes(term));
+      });
+      return { query, results };
+    },
+  },
+  {
+    path: 'schema', args: ['[resource]', '[action]'], summary: 'Show a data schema or command input and output schemas',
+    examples: ['schema objectives get', 'schema environment'], writes: false, flags: [],
+    output: z.union([
+      operationInfo.extend({ input: record, output: record, stdin: record.optional() }),
+      z.object({ schemas: strings }),
+      z.looseObject({ $schema: str }),
+    ]),
+    run: ([resource, action]) => {
+      const path = [resource, action].filter(Boolean).join(' ');
+      const op = catalog.find(entry => entry.path === path);
+      if (op) return operationSchema(op);
+      if (action) throw new Error(`Unknown operation "${path}".`);
+      return schema(resource);
+    },
+  },
+];
+
+function describe(op: Operation) {
+  const parts = op.path.split(' ');
+  return {
+    path: op.path, action: parts.at(-1)!, identifier: op.args[0]?.slice(1, -1).replace('...', '') ?? null,
+    summary: op.summary, writes: op.writes, flags: op.flags.map(flag => flag.syntax), examples: op.examples,
+  };
+}
+
+export function operationSchema(op: Operation) {
+  const fields: Record<string, z.ZodType> = {};
+  for (const arg of op.args) {
+    const value = arg.includes('...') ? strings : str;
+    fields[arg.slice(1, -1).replace('...', '')] = arg.startsWith('<') ? value : value.optional();
+  }
+  for (const flag of [...globals, ...op.flags]) {
+    const [key, parameter] = flag.syntax.slice(2).split(' ');
+    const value: z.ZodType = flag.choices ? z.enum(flag.choices) : flag.repeat ? strings : parameter ? str : z.boolean();
+    fields[key] = (flag.fallback ? value.default(flag.fallback) : value).describe(flag.description).optional();
+  }
+  return {
+    ...describe(op),
+    input: z.toJSONSchema(z.strictObject(fields), { io: 'input' }),
+    output: z.toJSONSchema(op.output),
+    ...(op.stdin && { stdin: Object.fromEntries(Object.entries(op.stdin).map(([mode, value]) =>
+      [mode, z.toJSONSchema(value, { io: 'input' })])) }),
+  };
+}

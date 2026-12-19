@@ -15,7 +15,7 @@ It splits the work strictly by what deterministic code vs. LLMs are good at:
 | **Language, Extraction & Prose** | **Any AI Agent** (Claude, Codex, Gemini, Antigravity) | Reading 1–3 customer discovery transcripts, asking plain-English Meeting 2/3 follow-up questions, calling `poamslayer` commands to record answers, and drafting specific target-state conformity narratives |
 
 ### Design Influences
-- **From Cloudflare `cf` CLI (`cloudflare/cf`):** Retrieval over pre-trained memory (`search`, `get`, `stack`, `schema`), compact JSON on `stdout` / human diagnostics on `stderr`, non-zero exit codes, `--dry-run` before mutations, and a thin `SKILL.md` so any coding agent can drive it locally with zero credentials.
+- **From Cloudflare `cf` CLI (`cloudflare/cf`):** Retrieval over pre-trained memory (`objectives search`, `objectives get`, `stack inspect`, `schema`), compact JSON on `stdout` / human diagnostics on `stderr`, non-zero exit codes, `--dry-run` before mutations, and a thin `SKILL.md` so any coding agent can drive it locally with zero credentials.
 - **From Defense Unicorns `lula` (v2):** GitOps "controls as code" — one small, human-readable YAML file per control inside Git, explicit file-backed evidence mappings, and zero-install `npx` distribution — without Lula's framework-agnostic bloat or local web UI.
 
 ---
@@ -35,12 +35,12 @@ Authoritative Local Inputs (build-time)
         ┌────────────────┴────────────────┐
         ▼                                 ▼
 Layer 1: Stateless Lookups       Layer 2: Customer Workspace (Git repo)
-  poamslayer search                ├── environment.yaml  (Control-Plane Graph)
-  poamslayer get                   ├── controls/01-AC/3.1.1.yaml .. 14-SI/3.14.7.yaml
-  poamslayer stack                 └── evidence/01-AC-Access-Control/ .. 14-SI-.../
+  poamslayer objectives search     ├── environment.yaml  (Control-Plane Graph)
+  poamslayer objectives get        ├── controls/01-AC/3.1.1.yaml .. 14-SI/3.14.7.yaml
+  poamslayer stack inspect         └── evidence/01-AC-Access-Control/ .. 14-SI-.../
   poamslayer schema                       │
                                           ├── poamslayer init
-                                          ├── poamslayer set [--dry-run]
+                                          ├── poamslayer objectives edit [--dry-run]
                                           ├── poamslayer check (gaps, linter, SPRS)
                                           └── poamslayer render
                                                 ├── Target-State SSP (DOCX/PDF/HTML/MD)
@@ -113,7 +113,7 @@ inventory.
 ### 4.1 `environment.yaml` — Control-Plane Dependency Graph
 
 The graph connects named assets to identity, endpoint management, protection,
-and logging control planes. Use `poamslayer scope` for the 32 CFR § 170.19(c)(1)
+and logging control planes. Use `poamslayer scope guide` for the 32 CFR § 170.19(c)(1)
 asset categorization guide and `poamslayer schema environment` for the
 dependency category keys and examples.
 
@@ -251,15 +251,17 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 
 | Layer | Command | Purpose |
 |---|---|---|
-| **L1 Lookup** | `poamslayer search "<query>" [--limit N]` | Local ranked search across all 320 objectives, ODPs, and practitioner guidance |
-| **L1 Lookup** | `poamslayer get <id> [--guidance]` | Pull exact 800-171A text, PPTDF, strict ODP, `E/S/T/I` roles, SPRS/POA&M info, and pitfalls for a control (`3.1.10`) or objective (`3.1.10[a]`) |
-| **L1 Lookup** | `poamslayer stack <products...> [--preset m365-gcch] [--role E\|S\|T\|I]` | Works for 1 product or a full stack; returns covered objectives by role, uncovered Technology gaps, and required ODPs |
-| **L1 Lookup** | `poamslayer scope` | Returns the Level 2 asset categories and Meeting 1 scoping questions |
+| **L1 Lookup** | `poamslayer cli search "<query>"` | Find paths, flags and examples from the typed catalog in `src/catalog.ts` |
+| **L1 Lookup** | `poamslayer schema <resource> <action>` | Inspect the command contract generated from the same catalog as Commander registration and help |
+| **L1 Lookup** | `poamslayer objectives search "<query>" [--limit N]` | Local ranked search across all 320 objectives, ODPs, and practitioner guidance |
+| **L1 Lookup** | `poamslayer objectives get <id> [--guidance]` | Pull exact 800-171A text, PPTDF, strict ODP, `E/S/T/I` roles, SPRS/POA&M info, and pitfalls for a control (`3.1.10`) or objective (`3.1.10[a]`) |
+| **L1 Lookup** | `poamslayer stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Works for 1 product or a full stack; returns covered objectives by role, uncovered Technology gaps, and required ODPs |
+| **L1 Lookup** | `poamslayer scope guide` | Returns the Level 2 asset categories and Meeting 1 scoping questions |
 | **L1 Lookup** | `poamslayer schema [type]` | Emits JSON Schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`) so agents self-discover exact input shapes |
 | **L2 State** | `poamslayer init <client> [--stack m365-gcch] [--dir <path>] [--sample]` | Scaffolds `environment.yaml`, 110 per-control YAML files, and 14 DIBCAC `evidence/` folders |
-| **L2 State** | `poamslayer set <objective-id> [flags \| --stdin] [--dry-run]` | Schema-validated patch to a single objective inside its control YAML; `--dry-run` prints exact diff/JSON without writing |
+| **L2 State** | `poamslayer objectives edit <objective-id> [flags \| --stdin] [--dry-run]` | Schema-validated patch to a single objective inside its control YAML; `--dry-run` prints exact diff/JSON without writing |
 | **L2 State** | `poamslayer sync [--dir <path>] [--dry-run]` | Reconciles resolved target assets, exceptions, and generated mechanism and responsibility fields |
-| **L2 State** | `poamslayer set --batch --stdin [--dir <path>] [--dry-run]` | Validates an array of objective patches and writes each affected control file once |
+| **L2 State** | `poamslayer objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validates an array of objective patches and writes each affected control file once |
 | **L2 Audit** | `poamslayer check [--group-by stakeholder]` | Runs deterministic validation, gap analysis (Meeting 2/3 agenda), exception audit, evidence-link check, and live SPRS/POA&M calculation |
 | **L2 Output** | `poamslayer render <ssp\|evidence-matrix\|matrix\|build-plan> [--format ...]` | Compiles finished deliverables from `environment.yaml` + 110 control YAMLs |
 
@@ -299,8 +301,8 @@ A dry run reports changed files, updated targets, and added and removed exceptio
 
 ## 8. Agent Workflow (`poamslayer-cli/SKILL.md`)
 
-1. Read the Meeting 1 transcript and use `poamslayer scope` to classify assets. Run `poamslayer init <client> --stack m365-gcch`, populate `environment.yaml`, then preview and apply `sync`.
-2. Retrieve objective guidance and record confirmed facts with `poamslayer set` or `poamslayer set --batch --stdin`. Use `--dry-run` to review the changes before writing.
+1. Read the Meeting 1 transcript and use `poamslayer scope guide` to classify assets. Run `poamslayer init <client> --stack m365-gcch`, populate `environment.yaml`, then preview and apply `sync`.
+2. Retrieve objective guidance and record confirmed facts with `poamslayer objectives edit` or `poamslayer objectives edit --batch --stdin`. Use `--dry-run` to review the changes before writing.
 3. Run `poamslayer check --group-by stakeholder` → hand the consultant a short Meeting 2 question list.
 4. Read Meeting 2/3 transcript → fill remaining blanks → run `poamslayer check` until 0 errors.
 5. Run `poamslayer render ssp`, `poamslayer render evidence-matrix`, and `poamslayer render build-plan`.

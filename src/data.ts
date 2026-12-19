@@ -8,7 +8,7 @@ export const objectiveId = z.string().regex(/^3\.\d+\.\d+\[[a-z]\]$/);
 export const pptdf = z.array(z.enum(['People', 'Process', 'Technology', 'Data', 'Facility'])).min(1);
 export const roleSchema = z.enum(['E', 'S', 'T', 'I']);
 
-const objective = z.object({
+export const objective = z.object({
   cmmc_id: text,
   control_id: text,
   objective_id: objectiveId,
@@ -35,7 +35,7 @@ export const metadata = z.object({
   description: text,
 });
 
-const control = metadata.extend({
+export const control = metadata.extend({
   guidance: z.object({
     howToMeetIt: list,
     whatFallsShort: z.array(text),

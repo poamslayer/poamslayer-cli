@@ -55,7 +55,7 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
   }
   function set(id: string, patch: Partial<ObjectiveState>, dryRun = false) {
     return run<{ after: ObjectiveState; dry_run: boolean }>(
-      ['set', id, '--stdin', ...(dryRun ? ['--dry-run'] : [])], patch,
+      ['objectives', 'edit', id, '--stdin', ...(dryRun ? ['--dry-run'] : [])], patch,
     );
   }
   const audit = (...flags: string[]) => run<ReturnType<typeof check>>(['check', ...flags]);
