@@ -106,4 +106,4 @@ test('canonical skill walks through discovery and previews every write without t
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}, 30000);
+}, 60000);

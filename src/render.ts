@@ -1,3 +1,4 @@
+import { diagram, register, readiness } from './reports.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -7,6 +8,10 @@ import { html, markdown, matrix } from './render-text.js';
 import { evidenceFile, loadWorkspace } from './workspace-read.js';
 
 const formats = {
+  flows: ['mmd'],
+  poam: ['md','html','docx','pdf'],
+  scorecard: ['md','html','docx','pdf'],
+  readiness: ['md','html','docx','pdf'],
   ssp: ['md', 'html', 'docx', 'pdf'],
   'evidence-matrix': ['html', 'docx', 'pdf'],
   matrix: ['html'],
@@ -71,6 +76,16 @@ export async function render(data: Dataset, target: string, options: {
 
   let bytes: Buffer;
   switch (target) {
+    case 'flows':
+      bytes = Buffer.from(diagram(environment));
+      break;
+    case 'poam':
+      bytes = await encode(register(environment),format);
+      break;
+    case 'scorecard':
+    case 'readiness':
+      bytes = await encode(readiness(environment,controls,workspace,target === 'scorecard'),format);
+      break;
     case 'matrix':
       bytes = Buffer.from(matrix(environment, controls));
       break;

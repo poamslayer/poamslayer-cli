@@ -245,6 +245,21 @@ objectives:
 
 ---
 
+## Assessment extensions
+
+The [workflow reference](docs/assessment-workflows.md) covers the optional
+registers, commands and synthetic evaluation. The environment owns contract
+determinations, reviews, provider validation, directed flows, closeout dates
+and assessment metadata. Objective files own evidence metadata and provider
+responsibility splits. Register edits validate the entire environment before
+an atomic replacement. Read-only checks derive evidence freshness on demand.
+
+Scenario source articles stay outside the package. The data build validates
+links against the bundled objective matrix. The CLI loads the compiled
+snapshot for discovery. Only guided lookups include scenario references.
+Advisories derive from structured graph facts. A review records those facts
+alongside rationale and supporting paths so changes can reopen the question.
+
 ## 5. CLI Command Contract
 
 All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pretty` for indented JSON), **human messages/errors on `stderr`**, **non-zero exit code on failure**, and **`--dry-run`** on mutating writes.

@@ -62,6 +62,14 @@ returned gaps, warnings, and score. Preview and generate the SSP with
 To try the source checkout, run `npm ci` and `npm test`, then replace
 `npx poamslayer` with `node /path/to/poamslayer/dist/cli.js` in the examples.
 
+## Assessment workflows
+
+See the [workflow guide](docs/assessment-workflows.md) for contract intake,
+graph findings, evidence pairing, provider checks, POA&Ms and example records.
+Use `objectives list --level 1` and `check --level 1` to review the 17 requirements
+and 59 objectives without generating a Level 2 score. Filter objective lists
+and searches by family, stakeholder or workspace asset.
+
 ## Commands
 
 This release replaces the flat lookup and edit commands with resource paths.
@@ -78,6 +86,11 @@ Use `schema init` for a single-word operation.
 | `definitions list` | List the bundled terms with their slugs and brief meanings. |
 | `definitions search "<query>"` | Search names, aliases, quoted text and guidance offline. |
 | `definitions get <slug>` | Read the source, review date, interpretation, common mistake, questions and linked objective IDs. |
+| `scenarios list`, `scenarios search "<query>"`, `scenarios get <slug>` | Explore 58 offline scenarios, supporting proof and traps. |
+| `contracts list`, `contracts validate`, `contracts add <id> --stdin`, `contracts edit <id> --stdin` | Manage intake decisions. |
+| `findings list`, `findings resolve <id> --stdin` | Review advisory questions with evidence. |
+| `workspace diff <from> [to]` | Compare committed workspace revisions. |
+| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT]` | Select a sample. |
 | `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
 | `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
 | `stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
@@ -103,7 +116,7 @@ exit nonzero. An audit can exit zero with open gaps. `init`, `objectives edit`, 
 `render` support `--dry-run`.
 
 Render targets and formats are `ssp` (MD, HTML, DOCX, PDF),
-`evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), and `build-plan` (MD, HTML).
+`evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), `build-plan` (MD, HTML), `flows` (Mermaid), and `poam`, `scorecard`, `readiness` (MD, HTML, DOCX, PDF).
 
 For several objectives, pipe a JSON array or an object with an `updates` array
 to `objectives edit --batch --stdin`. Each update includes `objective_id` and the fields to

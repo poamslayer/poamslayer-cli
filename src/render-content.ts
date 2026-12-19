@@ -1,3 +1,5 @@
+import { supplements } from './reports.js';
+import { evidenceIssues, evidenceStatus } from './assessment.js';
 import { dirname, relative, sep } from 'node:path';
 import { calculateSprs } from './check.js';
 import { evidenceFile } from './workspace-read.js';
@@ -95,7 +97,7 @@ function implementationStatement(record: ObjectiveState) {
 }
 
 export function ssp(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
-  const sprs = calculateSprs(controls);
+  const sprs = calculateSprs(controls,environment.cui_encryption);
   const objectives = controls.reduce((total, { control }) => total + control.objectives.length, 0);
 
   const blocks: Block[] = [
@@ -105,6 +107,7 @@ export function ssp(environment: Environment, controls: WorkspaceControl[]): Doc
     paragraph(environment.customer.boundary),
     heading(2, scopeTableTitle),
     assetScopeTable(environment),
+    ...supplements(environment,controls),
     heading(2, 'SPRS Summary'),
     table(['Score', 'Deductions', 'POA&M-eligible Open Controls', 'Other Open Controls'],
       [[String(sprs.score), String(sprs.deductions), String(sprs.poam_eligible.length), String(sprs.poam_ineligible.length)]]),
@@ -147,8 +150,9 @@ export function evidenceMatrix(
         const evidence = record.evidence.map(item => {
           const file = evidenceFile(workspace, item.path);
           const link = file && relative(dirname(output), file).split(sep).map(encodeURIComponent).join('/');
-          return { text: `${file ? 'Exists' : 'Missing'} — ${item.path} — ${item.description}`, link };
+          return { text: `${file ? 'Exists' : 'Missing'} — ${item.path} — ${item.description} — ${[evidenceStatus(row.objective_id,item),item.evidence_type,item.scope,item.collected_at,item.reviewer,item.test_outcome].filter(Boolean).join(" · ")}`, link };
         });
+        for (const issue of evidenceIssues(row.objective_id,record,workspace)) evidence.push({text:issue.message,link:undefined});
         return [row.objective_id, record.status, record.responsibility, display(record.narrative), evidence.length ? evidence : 'No evidence linked'];
       })), [1.25, 1.1, 1.1, 2.8, 3.2],
     ));
