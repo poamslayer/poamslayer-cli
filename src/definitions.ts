@@ -22,7 +22,8 @@ export const definitions = z.strictObject({
   version: z.literal(1),
   entries: z.array(definition).min(1),
 });
-export const context = definition.pick({ slug: true, brief: true, common_trap: true, questions: true });
+export const context = definition.pick({ slug: true, brief: true, common_trap: true })
+  .extend({ questions: definition.shape.questions.optional() });
 const listing = definition.pick({ slug: true, term: true, brief: true });
 export const listResult = z.object({ version: definitions.shape.version, results: z.array(listing) });
 
@@ -68,6 +69,8 @@ export function listDefinitions(query?: string) {
 export function withDefinitions(row: { objective_id: string } | { objectives: { objective_id: string }[] }) {
   const ids = new Set(('objectives' in row ? row.objectives : [row]).map(item => item.objective_id));
   const matches = loadDefinitions().entries.filter(entry => entry.objective_ids.some(id => ids.has(id)))
-    .map(({ slug, brief, common_trap, questions }) => ({ slug, brief, common_trap, questions }));
+    .map(({ slug, brief, common_trap, questions }) => ({
+      slug, brief, common_trap, ...(slug === 'remote-access' && { questions }),
+    }));
   return matches.length ? { ...row, definitions: matches } : row;
 }

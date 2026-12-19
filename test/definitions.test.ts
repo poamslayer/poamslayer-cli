@@ -50,3 +50,29 @@ test('all slugs and links are unique and resolve to the shipped assessment data'
     expect(listDefinitions(entry.term).results[0].slug).toBe(entry.slug);
   }
 });
+
+test.each([
+  ['console access', 'local-access', '3.5.3[b]'],
+  ['LAN', 'network-access', '3.5.3[c]'],
+  ['privileged accounts', 'privileged-account', '3.1.5[a]'],
+  ['privileged commands', 'privileged-function', '3.1.15[a]'],
+  ['external systems', 'external-system', '3.1.20[b]'],
+  ['external networks', 'external-network', '3.1.14[b]'],
+  ['identity verification', 'authentication', '3.5.2[a]'],
+  ['RBAC', 'authorization', '3.1.2[b]'],
+  ['idle lock', 'session-lock', '3.1.10[a]'],
+  ['logoff', 'session-termination', '3.1.11[a]'],
+  ['spd', 'security-protection-data', '3.3.8[a]'],
+  ['CUI', 'cui', '3.8.2[a]'],
+  ['CMVP', 'fips-validated-cryptography', '3.13.11[a]'],
+  ['audit log', 'log-collection', '3.3.1[c]'],
+  ['log monitoring', 'monitoring', '3.14.6[a]'],
+  ['CRMA', 'contractor-risk-managed-assets', '3.12.4[b]'],
+  ['OT', 'specialized-assets', '3.12.4[b]'],
+  ['CUI assets', 'cui-assets', '3.12.4[b]'],
+])('search ranks %s and links it to the intended assessment objective', (query, slug, id) => {
+  expect(listDefinitions(query).results[0].slug).toBe(slug);
+  expect(withDefinitions(get(data, id, false))).toMatchObject({
+    definitions: expect.arrayContaining([expect.objectContaining({ slug })]),
+  });
+});
