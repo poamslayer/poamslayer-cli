@@ -251,6 +251,9 @@ All commands follow the `cf` CLI contract: **compact JSON on `stdout`** (`--pret
 
 | Layer | Command | Purpose |
 |---|---|---|
+| **L1 Lookup** | `poamslayer definitions list` | List terms from the versioned offline bundle in `data/definitions.json` |
+| **L1 Lookup** | `poamslayer definitions search "<query>"` | Rank exact names and aliases before word matches in the annotations |
+| **L1 Lookup** | `poamslayer definitions get <slug>` | Read the cited source text, review date, practical interpretation, common mistake, questions and objective links |
 | **L1 Lookup** | `poamslayer cli search "<query>"` | Find paths, flags and examples from the typed catalog in `src/catalog.ts` |
 | **L1 Lookup** | `poamslayer schema <resource> <action>` | Inspect the command contract generated from the same catalog as Commander registration and help |
 | **L1 Lookup** | `poamslayer objectives search "<query>" [--limit N]` | Local ranked search across all 320 objectives, ODPs, and practitioner guidance |

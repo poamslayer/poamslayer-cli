@@ -8,12 +8,18 @@ description: Turn CMMC Level 2 discovery notes into a customer workspace, follow
 Use Node.js 22.12+ and Git. From a trusted checkout run `npm ci`, `npm run build`,
 then `npm link`. On upgrade rebuild and refresh this file from the same checkout's
 `skills/poamslayer-cli/SKILL.md`. Check the installed version and discover commands
-before recording facts. Search for definitions first and ask for clarification if
-the installed version lacks a relevant definition.
+before recording facts. Use linked terms to ask follow-up questions before
+deciding applicability. For example, verify cloud routes, home VPNs and vendor
+access even if everyone works in the office. Separate quoted source language
+from practitioner guidance and confirm unknown facts with the customer.
 
 ```bash
 poamslayer --version
 poamslayer cli search definitions
+poamslayer definitions list
+poamslayer definitions search "remote access"
+poamslayer definitions get remote-access
+poamslayer objectives get '3.1.12[a]'
 poamslayer objectives edit --help
 poamslayer schema objectives edit
 poamslayer schema environment

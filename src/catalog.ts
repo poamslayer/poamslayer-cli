@@ -4,6 +4,7 @@ import { control, metadata, objective, loadDataset, loadProfiles, roleSchema } f
 import { objectivePatchSchema, objectiveStateSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
 import { get, schema, search } from './lookup.js';
 import { isStackPreset, matchProducts, stack } from './stack.js';
+import { context, definition, getDefinition, listDefinitions, listResult, withDefinitions } from './definitions.js';
 import { scopeGuide } from './scope.js';
 import { init, workspaceDirectory } from './workspace.js';
 import { sync } from './sync.js';
@@ -77,7 +78,24 @@ function edit([id]: string[], options: OptionValues, dryRun: boolean) {
   return setObjective(loadDataset(), id, workspaceDirectory(dir), patch, !!stdin, dryRun);
 }
 
+const linked = { guidance, definitions: z.array(context).optional() };
+
 export const catalog: Operation[] = [
+  {
+    path: 'definitions list', args: [], summary: 'List annotated terms and brief definitions',
+    examples: ['definitions list'], writes: false, flags: [], output: listResult,
+    run: () => listDefinitions(),
+  },
+  {
+    path: 'definitions get', args: ['<slug>'], summary: 'Read source text, citations, examples and discovery questions',
+    examples: ['definitions get remote-access'], writes: false, flags: [], output: definition,
+    run: ([slug]) => getDefinition(slug),
+  },
+  {
+    path: 'definitions search', args: ['<query>'], summary: 'Search terms, aliases and practitioner guidance',
+    examples: ['definitions search "remote access"'], writes: false, flags: [], output: listResult,
+    run: ([query]) => listDefinitions(query),
+  },
   {
     path: 'objectives search', args: ['<query>'], summary: 'Search objectives and guidance',
     examples: ['objectives search "session lock" --limit 3'], writes: false,
@@ -90,10 +108,10 @@ export const catalog: Operation[] = [
     examples: ["objectives get '3.1.12[b]' --guidance"], writes: false,
     flags: [{ syntax: '--guidance', description: 'Include practitioner guidance' }],
     output: z.union([
-      z.object({ ...control.shape, guidance }),
-      z.object({ ...metadata.shape, ...objective.shape, guidance }),
+      z.object({ ...control.shape, ...linked }),
+      z.object({ ...metadata.shape, ...objective.shape, ...linked }),
     ]),
-    run: ([id], { guidance }) => get(loadDataset(), id, !!guidance),
+    run: ([id], { guidance }) => withDefinitions(get(loadDataset(), id, !!guidance)),
   },
   {
     path: 'objectives edit', args: ['[objective-id]'], summary: 'Update one objective or a batch of objectives',

@@ -43,3 +43,23 @@ the objective bundle with
 `npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements`
 when updating the underlying assessment data. See
 [ARCHITECTURE.md](ARCHITECTURE.md) for the input model and role definitions.
+
+## Review a definition
+
+Edit `data/definitions.json` directly. Use one stable slug per concept and add
+aliases for common search terms. Keep the version at 1 for additions that use
+the current format.
+
+1. Compare `official_definition.text` with the cited edition and section. Keep
+   the wording verbatim. Label a partial quotation as an excerpt and distinguish
+   requirements and discussion from glossary definitions. Record the review
+   date on each source. Use `references` for related authorities.
+2. Write the brief, practical example, misconception and discovery questions
+   in your own words. Keep the default objective context short. A definition
+   can prompt investigation but cannot decide a customer's applicability.
+3. Verify each linked objective against its assessment text. Use
+   `node dist/cli.js definitions get remote-access` and
+   `node dist/cli.js objectives get '3.1.12[a]'` as examples after building.
+4. Run `npm test` to check source metadata, objective IDs, search ranking
+   and the agent walkthrough. Tests run offline, so reviewers still need to
+   compare quotations and the meaning of each link with the source.
