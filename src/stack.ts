@@ -14,6 +14,7 @@ const aliases: Record<string, string[]> = {
   'Microsoft Entra ID': ['Azure AD', 'Azure Active Directory', 'Entra'],
   'Microsoft 365 GCC High': ['M365 GCC High', 'GCC High', 'Office 365 GCC High'],
   'Google Workspace Enterprise Plus (Assured Controls Plus)': ['Google Workspace', 'Google Workspace Enterprise Plus', 'GWS'],
+  'Okta Workforce Identity': ['Okta', 'Okta for Government High'],
   'Microsoft Defender for Endpoint': ['Defender', 'MDE'],
   'Active Directory (On-Prem + GPO)': ['Active Directory', 'AD', 'GPO'],
   'Firewall / NGFW': ['Firewall', 'NGFW'],

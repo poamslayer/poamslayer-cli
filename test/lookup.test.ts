@@ -98,6 +98,17 @@ test('CLI stack resolves Google Workspace aliases to the Assured Controls Plus p
   expect(json('stack', 'inspect', 'Google Workspace, Intune, SIEM').products).toHaveLength(3);
 });
 
+test('CLI stack resolves Okta aliases to identity and MFA coverage', () => {
+  const result = json('stack', 'inspect', 'Okta');
+  expect(result.products).toEqual([{ product: 'Okta Workforce Identity', categories: ['idp_directory', 'mfa'] }]);
+  for (const alias of ['Okta Workforce Identity', 'Okta for Government High']) {
+    expect(json('stack', 'inspect', alias)).toEqual(result);
+  }
+  expect(result.covered.E).toEqual(expect.arrayContaining(['3.5.1[a]', '3.5.3[c]', '3.5.8[b]']));
+  expect(result.covered.E).not.toContain('3.1.7[c]');
+  expect(result.covered.I).toEqual([]);
+});
+
 test('CLI publishes workspace and dataset schemas', () => {
   const names = ['environment', 'control', 'objective-set', 'objective-set-batch', 'dataset'];
   expect(json('schema')).toEqual({ schemas: names });
