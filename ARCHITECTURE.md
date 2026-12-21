@@ -69,9 +69,9 @@ Validated at build time and runtime with Zod (`src/data.ts`):
       - `T` — **Target Asset** (system itself must be hardened, scoped, or logged)
       - `I` — **Commonly Inherited / CSP-Shared** (FedRAMP Moderate+ CSP or ESP CRM)
 - **Stack Profiles (`data/stack-profiles.json`):**
-  - Maps concrete products (`Microsoft Entra ID`, `Microsoft Intune`, `Microsoft 365 GCC High`, `Microsoft Defender for Endpoint`, `Active Directory (On-Prem + GPO)`, `Firewall / NGFW`, `EDR`, `SIEM / SOC`, `Policy & SOP Pack`) to the 28 vendor-neutral categories.
+  - Maps concrete products (`Microsoft Entra ID`, `Microsoft Intune`, `Microsoft 365 GCC High`, `Google Workspace Enterprise Plus (Assured Controls Plus)`, `Microsoft Defender for Endpoint`, `Active Directory (On-Prem + GPO)`, `Firewall / NGFW`, `EDR`, `SIEM / SOC`, `Policy & SOP Pack`) to the 28 vendor-neutral categories.
   - Turnkey v1 preset: **`m365-gcch`** (`Microsoft Entra ID`, `Microsoft Intune`, `Microsoft 365 GCC High`, `Microsoft Defender for Endpoint`, `Policy & SOP Pack`, plus optional `Firewall / NGFW` and `SIEM / SOC`).
-  - Extensible: adding Google Workspace, Okta, Jamf, or AWS GovCloud only adds profile entries — never alters the 320 objective rows.
+  - Extensible: adding Okta, Jamf, or AWS GovCloud only adds profile entries — never alters the 320 objective rows.
 
 ---
 

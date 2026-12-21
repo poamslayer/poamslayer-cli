@@ -172,8 +172,10 @@ assets:
 ```
 
 Use explicit `scope_category` values for new assets. Legacy assets default to
-`cui`, control planes default to `spa`, and the GCC High preset marks Microsoft
-365 GCC High as `cui`. Record the applicable contractor risk policy for
+`cui`, control planes default to `spa`, and `init` marks Microsoft 365 GCC High
+and Google Workspace as `cui`. The Google Workspace profile assumes Enterprise
+Plus with Assured Controls Plus. Endpoint management, EDR, and SIEM are separate
+products. Record the applicable contractor risk policy for
 `crma` and `specialized` assets, and the boundary separation for `out_of_scope`
 assets. Every SSP format includes the asset categorization table. After graph
 edits, run `sync` to clear stale references while preserving authored objective

@@ -120,6 +120,20 @@ test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all
     .reduce((count, objective) => count + objective.exceptions.length, 0));
 });
 
+test('CLI init scaffolds Google Workspace as the identity and CUI cloud plane', () => {
+  const result = run('init', 'Google Client', '--stack', 'Google Workspace,Intune,EDR,SIEM');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const environment = environmentSchema.parse(readYaml(join(temp, 'google-client', 'environment.yaml')));
+  const google = {
+    product: 'Google Workspace Enterprise Plus (Assured Controls Plus)',
+    scope_category: 'cui', fedramp_level: 'FedRAMP High',
+  };
+  expect(environment.control_planes).toMatchObject({
+    idp: google, csp: google,
+    mdm: { product: 'Microsoft Intune', scope_category: 'spa' },
+  });
+});
+
 test('CLI init supports an explicit product list and refuses to overwrite an existing workspace', () => {
   const result = run('init', 'Custom Client', '--stack', 'Active Directory,EDR,SIEM');
   expect(result).toMatchObject({ status: 0, stderr: '' });

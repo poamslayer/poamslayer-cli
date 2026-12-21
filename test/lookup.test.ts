@@ -86,6 +86,18 @@ test('CLI stack accepts single products, comma and space separators, presets, an
     objective.matches.every(match => match.role === 'E'))).toBe(true);
 });
 
+test('CLI stack resolves Google Workspace aliases to the Assured Controls Plus profile', () => {
+  const product = 'Google Workspace Enterprise Plus (Assured Controls Plus)';
+  const result = json('stack', 'inspect', 'Google Workspace');
+  expect(result.products).toEqual([{ product, categories: ['idp_directory', 'mfa', 'csp', 'app_rbac', 'dlp_info_prot'] }]);
+  for (const alias of ['GWS', 'Google Workspace Enterprise Plus', product]) {
+    expect(json('stack', 'inspect', alias)).toEqual(result);
+  }
+  expect(result.covered.E).toContain('3.5.3[c]');
+  expect(result.uncovered_technology).toEqual(expect.arrayContaining(['3.1.10[b]', '3.14.2[b]', '3.14.6[a]']));
+  expect(json('stack', 'inspect', 'Google Workspace, Intune, SIEM').products).toHaveLength(3);
+});
+
 test('CLI publishes workspace and dataset schemas', () => {
   const names = ['environment', 'control', 'objective-set', 'objective-set-batch', 'dataset'];
   expect(json('schema')).toEqual({ schemas: names });

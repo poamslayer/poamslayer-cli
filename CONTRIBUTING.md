@@ -12,7 +12,7 @@ categories to enforcer, supporting, target, and inherited roles. For a new
 vendor profile, add an entry to [`data/stack-profiles.json`](data/stack-profiles.json)
 and leave the objective rows intact.
 
-1. Pick a specific product or service. For Google Workspace, Okta, Jamf, or AWS
+1. Pick a specific product or service. For Okta, Jamf, or AWS
    GovCloud, name the edition or service when its capabilities depend on that
    choice. AWS GovCloud generally needs service-level entries because the region
    itself covers many distinct services.
