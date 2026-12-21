@@ -22,6 +22,10 @@
     "app_rbac",
     "dlp_info_prot"
   ],
+  "Okta Workforce Identity": [
+    "idp_directory",
+    "mfa"
+  ],
   "Microsoft Defender for Endpoint": [
     "edr_av",
     "vuln_mgmt",

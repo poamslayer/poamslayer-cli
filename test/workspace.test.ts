@@ -134,6 +134,17 @@ test('CLI init scaffolds Google Workspace as the identity and CUI cloud plane', 
   });
 });
 
+test('CLI init scaffolds Okta as a security protection identity plane alongside a CUI cloud', () => {
+  const result = run('init', 'Okta Client', '--stack', 'Okta,Google Workspace');
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const environment = environmentSchema.parse(readYaml(join(temp, 'okta-client', 'environment.yaml')));
+  expect(environment.control_planes).toMatchObject({
+    idp: { product: 'Okta Workforce Identity', scope_category: 'spa' },
+    csp: { product: 'Google Workspace Enterprise Plus (Assured Controls Plus)', scope_category: 'cui' },
+  });
+  expect(environment.control_planes.idp.fedramp_level).toBeUndefined();
+});
+
 test('CLI init supports an explicit product list and refuses to overwrite an existing workspace', () => {
   const result = run('init', 'Custom Client', '--stack', 'Active Directory,EDR,SIEM');
   expect(result).toMatchObject({ status: 0, stderr: '' });

@@ -37,6 +37,6 @@ test('only parameter definitions are flagged', () => {
 
 test('stack profiles include Defender for Endpoint', () => {
   const stacks = profiles.parse(read('stack-profiles'));
-  expect(Object.keys(stacks)).toHaveLength(10);
+  expect(Object.keys(stacks)).toHaveLength(11);
   expect(stacks['Microsoft Defender for Endpoint']).toEqual(['edr_av', 'vuln_mgmt', 'dns_web_filter']);
 });
