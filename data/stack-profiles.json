@@ -15,6 +15,13 @@
     "app_rbac",
     "dlp_info_prot"
   ],
+  "Google Workspace Enterprise Plus (Assured Controls Plus)": [
+    "idp_directory",
+    "mfa",
+    "csp",
+    "app_rbac",
+    "dlp_info_prot"
+  ],
   "Microsoft Defender for Endpoint": [
     "edr_av",
     "vuln_mgmt",
