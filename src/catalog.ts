@@ -357,7 +357,7 @@ export const catalog: Operation[] = [
       { syntax: '--git', description: 'Initialize Git when scaffolding into an existing directory' },
       { syntax: '--sample', description: 'Include example machine-shop assets' },
     ],
-    output: z.object({ ...preview, workspace: str, git: str, environment_file: str, control_files: count,
+    output: z.object({ ...preview, workspace: str, git: str, environment_file: str, agent_files: strings, control_files: count,
       objectives: count, evidence_folders: count, exceptions: count, control_directories: strings, evidence_directories: strings }),
     run: ([client], { stack, dir, git, sample }, dryRun) => {
       const selection = stack.trim().toLowerCase();

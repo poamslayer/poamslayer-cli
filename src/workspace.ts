@@ -141,6 +141,19 @@ export function workspaceDirectory(dir?: string) {
 
 const workspaceIgnore = ['/exports/', '/evidence/**', '!/evidence/*/', '!/evidence/*/.gitkeep', ''].join('\n');
 
+const workspaceAgents = [
+  '## POAMSlayer',
+  '',
+  'For CMMC, NIST SP 800-171, DFARS, CUI, or export-control work in this workspace, load the `poamslayer` skill first and use the `poamslayer` CLI as the system of record for scope rules, controls, objectives, definitions, and scenarios.',
+  '',
+  '- Establish scope, data classification, and asset categorization before assessing controls or recommending remediation, and ask clarifying questions whenever missing facts would change the answer.',
+  '- Preview workspace mutations with `--dry-run`, run `poamslayer sync` after editing `environment.yaml`, and never fabricate ODPs, statuses, or determinations.',
+  '- Keep real evidence files inside this authorized workspace (excluded from Git via `.gitignore`) and reference them with workspace-relative paths.',
+  '',
+].join('\n');
+
+const workspaceClaude = '@AGENTS.md\n';
+
 function initializeGit(directory: string) {
   const env = { ...process.env };
   // A Git hook can invoke the CLI with paths that point at another repository.
@@ -311,6 +324,13 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
     files.set(join(paths.controls, `${control.id}.yaml`), yaml(record));
   }
 
+  const agentFiles: string[] = [];
+  for (const [file, contents] of [['AGENTS.md', workspaceAgents], ['CLAUDE.md', workspaceClaude]] as const) {
+    if (!lstatSync(join(workspace, file), { throwIfNoEntry: false })) {
+      files.set(file, contents);
+      agentFiles.push(file);
+    }
+  }
   for (const directory of evidenceDirectories) files.set(join(directory, '.gitkeep'), '');
   if ((createGit || hasGit) && !lstatSync(join(workspace, '.gitignore'), { throwIfNoEntry: false })) {
     files.set('.gitignore', workspaceIgnore);
@@ -323,6 +343,7 @@ export function init(data: Dataset, products: MatchedProducts, options: InitOpti
     dry_run: options.dryRun,
     git: createGit ? (options.dryRun ? 'planned' : 'initialized') : hasGit ? 'existing' : 'none',
     environment_file: 'environment.yaml',
+    agent_files: agentFiles,
     control_files: data.controls.length,
     objectives: objectiveCount,
     evidence_folders: evidenceDirectories.size,

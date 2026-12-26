@@ -59,6 +59,7 @@ test('CLI init dry run returns the planned tree and writes zero files', () => {
     dry_run: true,
     git: 'planned',
     environment_file: 'environment.yaml',
+    agent_files: ['AGENTS.md', 'CLAUDE.md'],
     control_files: 110,
     objectives: 320,
     evidence_folders: 14,
@@ -66,6 +67,8 @@ test('CLI init dry run returns the planned tree and writes zero files', () => {
     evidence_directories: evidenceFolders.map(folder => join('evidence', folder)),
   });
   expect(readdirSync(temp)).toEqual([]);
+  expect(existsSync(join(workspace, 'AGENTS.md'))).toBe(false);
+  expect(existsSync(join(workspace, 'CLAUDE.md'))).toBe(false);
 });
 
 test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all 14 evidence directories', () => {
@@ -74,7 +77,21 @@ test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all
   const result = run('init', 'Acme Precision Machining', '--dir', workspace, '--pretty', '--sample');
   expect(result).toMatchObject({ status: 0, stderr: '' });
   const summary = JSON.parse(result.stdout);
-  expect(summary).toMatchObject({ workspace, dry_run: false, control_files: 110, objectives: 320, evidence_folders: 14 });
+  expect(summary).toMatchObject({
+    workspace,
+    dry_run: false,
+    agent_files: ['AGENTS.md', 'CLAUDE.md'],
+    control_files: 110,
+    objectives: 320,
+    evidence_folders: 14,
+  });
+
+  const agents = readFileSync(join(workspace, 'AGENTS.md'), 'utf8');
+  expect(agents).toContain('## POAMSlayer');
+  expect(agents).toContain('`poamslayer` skill');
+  expect(agents).toContain('`poamslayer` CLI');
+  expect(agents).not.toContain('Acme Precision Machining');
+  expect(readFileSync(join(workspace, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
 
   const environment = environmentSchema.parse(readYaml(join(workspace, 'environment.yaml')));
   expect(environment.customer).toMatchObject({ name: 'Acme Precision Machining', preset: 'm365-gcch' });
@@ -174,7 +191,7 @@ test('CLI init can fill an empty environment placeholder', () => {
   expect(readFileSync(environment, 'utf8')).toBe('');
   expect(run('init', 'Acme')).toMatchObject({ status: 0, stderr: '' });
   expect(environmentSchema.parse(readYaml(environment))).toMatchObject({ customer: { name: 'Acme' }, assets: [] });
-  expect(readdirSync(workspace).sort()).toEqual(['controls', 'environment.yaml', 'evidence']);
+  expect(readdirSync(workspace).sort()).toEqual(['AGENTS.md', 'CLAUDE.md', 'controls', 'environment.yaml', 'evidence']);
 });
 
 test('CLI init creates a repository in a new workspace with an empty index and safe ignore defaults', () => {
@@ -191,9 +208,42 @@ test('CLI init creates a repository in a new workspace with an empty index and s
   for (const path of ['evidence/raw.txt', 'evidence/01-AC-Access-Control/raw.txt', 'evidence/custom/nested/raw.txt', 'exports/ssp.md']) {
     expect(git(workspace, 'check-ignore', '--', path)).toMatchObject({ status: 0, stdout: `${path}\n` });
   }
-  for (const path of ['environment.yaml', 'controls/01-AC/3.1.1.yaml', 'evidence/01-AC-Access-Control/.gitkeep']) {
+  for (const path of ['AGENTS.md', 'CLAUDE.md', 'environment.yaml', 'controls/01-AC/3.1.1.yaml', 'evidence/01-AC-Access-Control/.gitkeep']) {
     expect(git(workspace, 'check-ignore', '--', path).status).toBe(1);
   }
+});
+
+test('CLI init preserves existing AGENTS.md and CLAUDE.md files in an existing directory', () => {
+  const bothExist = join(temp, 'both-exist');
+  mkdirSync(bothExist);
+  writeFileSync(join(bothExist, 'AGENTS.md'), '# Custom Agents\nKeep me.\n');
+  writeFileSync(join(bothExist, 'CLAUDE.md'), '# Custom Claude\nKeep me too.\n');
+
+  const previewBoth = run('init', 'Acme', '--dir', bothExist, '--dry-run');
+  expect(previewBoth).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(previewBoth.stdout)).toMatchObject({ dry_run: true, agent_files: [] });
+  expect(readdirSync(bothExist).sort()).toEqual(['AGENTS.md', 'CLAUDE.md']);
+
+  const appliedBoth = run('init', 'Acme', '--dir', bothExist);
+  expect(appliedBoth).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(appliedBoth.stdout)).toMatchObject({ dry_run: false, agent_files: [] });
+  expect(readFileSync(join(bothExist, 'AGENTS.md'), 'utf8')).toBe('# Custom Agents\nKeep me.\n');
+  expect(readFileSync(join(bothExist, 'CLAUDE.md'), 'utf8')).toBe('# Custom Claude\nKeep me too.\n');
+
+  const onlyAgents = join(temp, 'only-agents');
+  mkdirSync(onlyAgents);
+  writeFileSync(join(onlyAgents, 'AGENTS.md'), '# Existing Agents\n');
+
+  const previewOne = run('init', 'Acme', '--dir', onlyAgents, '--dry-run');
+  expect(previewOne).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(previewOne.stdout)).toMatchObject({ dry_run: true, agent_files: ['CLAUDE.md'] });
+  expect(existsSync(join(onlyAgents, 'CLAUDE.md'))).toBe(false);
+
+  const appliedOne = run('init', 'Acme', '--dir', onlyAgents);
+  expect(appliedOne).toMatchObject({ status: 0, stderr: '' });
+  expect(JSON.parse(appliedOne.stdout)).toMatchObject({ dry_run: false, agent_files: ['CLAUDE.md'] });
+  expect(readFileSync(join(onlyAgents, 'AGENTS.md'), 'utf8')).toBe('# Existing Agents\n');
+  expect(readFileSync(join(onlyAgents, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
 });
 
 test('CLI init opts into Git in an existing directory and preserves existing Git files', () => {
