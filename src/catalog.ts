@@ -8,7 +8,7 @@ import { loadWorkspace } from './workspace-read.js';
 import { findScenarios, getScenario, linkedScenarios, reference, scenario, scenarioList } from './scenarios.js';
 import { z } from 'zod';
 import type { OptionValues } from 'commander';
-import { control, metadata, objective, loadDataset, loadProfiles, roleSchema } from './data.js';
+import { control, metadata, objective, objectiveId, pptdf, pptdfType, loadDataset, loadProfiles, roleSchema } from './data.js';
 import { objectivePatchSchema, objectiveStateSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
 import { get, schema, search } from './lookup.js';
 import { isStackPreset, matchProducts, stack } from './stack.js';
@@ -25,6 +25,7 @@ type Flag = {
   syntax: `--${string}`;
   description: string;
   choices?: readonly string[];
+  caseInsensitive?: boolean;
   repeat?: boolean;
   fallback?: string;
 };
@@ -87,13 +88,33 @@ function edit([id]: string[], options: OptionValues, dryRun: boolean) {
 }
 
 const level: Flag = { syntax:'--level <level>', choices:['1','2'], description:'Select Level 1 or the complete Level 2 dataset' };
+const stakeholders = ['IT','HR','Physical','Management'] as const;
 const filters: Flag[] = [level, dir,
   { syntax:'--family <family>', description:'Control family, e.g. 3.1 or AC' },
   { syntax:'--asset <id>', description:'Workspace target asset' },
-  { syntax:'--stakeholder <name>', choices:['IT','HR','Physical','Management'], description:'Discovery contact' },
+  { syntax:'--stakeholder <name>', choices:stakeholders, description:'Discovery contact' },
+  { syntax:'--pptdf <type>', choices:pptdfType.options, caseInsensitive:true, description:'Assessment object type (People, Process, Technology, Data, Facility)' },
+  { syntax:'--odp', description:'Only include objectives requiring an organization-defined parameter (ODP)' },
 ];
+const objectiveListRow = z.object({
+  objective_id: objectiveId,
+  objective_text: str,
+  stakeholder: z.enum(stakeholders),
+  level1: str.nullable(),
+  pptdf,
+  odp_required: z.boolean(),
+  odp_parameter: str.optional(),
+});
+function normalizePptdf(value: unknown) {
+  if (value === undefined) return undefined;
+  const raw = String(value);
+  const matched = pptdfType.options.find(choice => choice.toLowerCase() === raw.toLowerCase());
+  if (!matched) throw new Error(`Invalid --pptdf "${raw}". Allowed choices are ${pptdfType.options.join(', ')}.`);
+  return matched;
+}
 function selected(options: OptionValues) {
   const data = loadDataset();
+  const pptdfFilter = normalizePptdf(options.pptdf);
   const targets = new Set<string>();
   if (options.asset) {
     const { controls, errors } = loadWorkspace(data,workspaceDirectory(options.dir));
@@ -104,7 +125,9 @@ function selected(options: OptionValues) {
   return { controls:data.controls.filter(c => (options.level !== '1' || c.level1) &&
     (!options.family || [c.family,c.cmmcId.split('.')[0]].includes(options.family))).map(c => ({
       ...c, objectives:c.objectives.filter(o => (!options.asset || targets.has(o.objective_id)) &&
-        (!options.stakeholder || stakeholder(o) === options.stakeholder)),
+        (!options.stakeholder || stakeholder(o) === options.stakeholder) &&
+        (!pptdfFilter || o.pptdf.includes(pptdfFilter)) &&
+        (!options.odp || o.odp_required)),
     })).filter(c => c.objectives.length) };
 }
 const linked = { guidance, evidence_pairing: z.array(strings).optional(), scenarios: z.array(reference).optional(), definitions: z.array(context).optional() };
@@ -148,10 +171,22 @@ export const catalog: Operation[] = [
     },
   })),
   {
-    path:'objectives list', args:[], flags:filters, summary:'Sample objectives by level, family, asset or stakeholder',
-    examples:['objectives list --level 1'], writes:false, output:z.object({ results:objects }),
+    path:'objectives list', args:[], flags:filters,
+    summary:'Sample objectives by level, family, asset, stakeholder, PPTDF type, or ODP requirement',
+    examples:[
+      'objectives list --level 1',
+      'objectives list --pptdf Process --stakeholder HR',
+      'objectives list --pptdf Process --odp',
+    ],
+    writes:false, output:z.object({ results:z.array(objectiveListRow) }),
     run:(_,o) => ({ results:selected(o).controls.flatMap(c => c.objectives.map(row => ({
-      objective_id:row.objective_id, objective_text:row.objective_text, stakeholder:stakeholder(row), level1:c.level1,
+      objective_id:row.objective_id,
+      objective_text:row.objective_text,
+      stakeholder:stakeholder(row),
+      level1:c.level1,
+      pptdf:row.pptdf,
+      odp_required:row.odp_required,
+      ...(row.odp_required && { odp_parameter:row.odp_parameter }),
     }))) }),
   },
   {

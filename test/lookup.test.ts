@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { expect, test } from 'vitest';
 import { loadDataset, loadProfiles } from '../src/data.js';
+import { stakeholder } from '../src/check.js';
 import { get, search } from '../src/lookup.js';
 import { matchProducts, stack } from '../src/stack.js';
 
@@ -142,7 +143,66 @@ test('CLI publishes workspace and dataset schemas', () => {
   expect(json('schema', 'dataset').properties.controls).toMatchObject({ minItems: 110, maxItems: 110 });
 });
 
+test('CLI objectives list filters by --pptdf, --odp, and combined filters and returns PPTDF/ODP metadata', () => {
+  type ListedObjective = {
+    objective_id: string;
+    objective_text: string;
+    stakeholder: string;
+    level1: string | null;
+    pptdf: string[];
+    odp_required: boolean;
+    odp_parameter?: string;
+  };
+
+  const processExpected = objectives.filter(row => row.pptdf.includes('Process'));
+  const processOnly: { results: ListedObjective[] } = json('objectives', 'list', '--pptdf', 'Process');
+  expect(processOnly.results).toHaveLength(processExpected.length);
+  expect(processOnly.results.map(row => row.objective_id)).toEqual(processExpected.map(row => row.objective_id));
+  expect(processOnly.results.every(row => row.pptdf.includes('Process'))).toBe(true);
+  for (const row of processOnly.results) {
+    if (row.odp_required) expect(row.odp_parameter?.trim().length).toBeGreaterThan(0);
+    else expect(row).not.toHaveProperty('odp_parameter');
+  }
+
+  expect(json('objectives', 'list', '--pptdf', 'process')).toEqual(processOnly);
+
+  const hrExpected = processExpected.filter(row => stakeholder(row) === 'HR');
+  const processHr: { results: ListedObjective[] } = json('objectives', 'list', '--pptdf', 'Process', '--stakeholder', 'HR');
+  expect(processHr.results).toHaveLength(hrExpected.length);
+  expect(processHr.results.length).toBeGreaterThan(0);
+  expect(processHr.results.every(row => row.pptdf.includes('Process') && row.stakeholder === 'HR')).toBe(true);
+
+  const odpExpected = objectives.filter(row => row.odp_required);
+  const odpOnly: { results: ListedObjective[] } = json('objectives', 'list', '--odp');
+  expect(odpOnly.results).toHaveLength(odpExpected.length);
+  expect(odpOnly.results.every(row => row.odp_required && typeof row.odp_parameter === 'string' && row.odp_parameter.length > 0)).toBe(true);
+
+  const combinedExpected = objectives.filter(row => row.pptdf.includes('Process') && row.odp_required);
+  const processOdp: { results: ListedObjective[] } = json('objectives', 'list', '--pptdf', 'Process', '--odp');
+  expect(processOdp.results).toHaveLength(combinedExpected.length);
+  expect(processOdp.results.every(row => row.pptdf.includes('Process') && row.odp_required && !!row.odp_parameter)).toBe(true);
+
+  const acProcessOdpExpected = combinedExpected.filter(row => row.family === '3.1');
+  const acProcessOdp: { results: ListedObjective[] } = json('objectives', 'list', '--family', 'AC', '--pptdf', 'Process', '--odp');
+  expect(acProcessOdp.results.map(row => row.objective_id)).toEqual(acProcessOdpExpected.map(row => row.objective_id));
+
+  const schemaDoc = json('schema', 'objectives', 'list');
+  expect(schemaDoc.input.properties.pptdf).toMatchObject({
+    enum: ['People', 'Process', 'Technology', 'Data', 'Facility'],
+  });
+  expect(schemaDoc.input.properties.odp).toMatchObject({ type: 'boolean' });
+  expect(schemaDoc.output.properties.results.items.properties).toMatchObject({
+    pptdf: expect.any(Object),
+    odp_required: { type: 'boolean' },
+    odp_parameter: { type: 'string' },
+  });
+  expect(json('cli', 'search', 'pptdf').results.map((op: { path: string }) => op.path)).toContain('objectives list');
+  expect(json('cli', 'search', 'odp').results.map((op: { path: string }) => op.path)).toContain('objectives list');
+});
+
 test.each([
+  [['objectives', 'list', '--pptdf', 'InvalidType'], 'Allowed choices'],
+  [['objectives', 'search', 'session lock', '--pptdf', 'Unknown'], 'Allowed choices'],
   [['objectives', 'search', 'session lock', '--limit', '2.5'], 'positive integer'],
   [['objectives', 'get', '3.99.99'], 'Unknown control or objective'],
   [['stack', 'inspect', 'Imaginary Endpoint Tool'], 'Unknown product'],

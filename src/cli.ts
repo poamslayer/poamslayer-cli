@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { Command, Option } from 'commander';
+import { Command, InvalidArgumentError, Option } from 'commander';
 import { createRequire } from 'node:module';
 import { catalog, globals } from './catalog.js';
 import { output, status } from './output.js';
@@ -26,7 +26,17 @@ for (const op of catalog) {
   for (const arg of op.args) command.argument(arg);
   for (const flag of op.flags) {
     const option = new Option(flag.syntax, flag.description);
-    if (flag.choices) option.choices(flag.choices);
+    if (flag.choices) {
+      option.choices(flag.choices);
+      if (flag.caseInsensitive) {
+        const choices = flag.choices;
+        option.argParser(value => {
+          const matched = choices.find(choice => choice.toLowerCase() === value.toLowerCase());
+          if (!matched) throw new InvalidArgumentError(`Allowed choices are ${choices.join(', ')}.`);
+          return matched;
+        });
+      }
+    }
     if (flag.fallback !== undefined) option.default(flag.fallback);
     if (flag.repeat) option.argParser((value, previous: string[] = []) => [...previous, value]);
     command.addOption(option);

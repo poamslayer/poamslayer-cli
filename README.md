@@ -68,7 +68,7 @@ See the [workflow guide](docs/assessment-workflows.md) for contract intake,
 graph findings, evidence pairing, provider checks, POA&Ms and example records.
 Use `objectives list --level 1` and `check --level 1` to review the 17 requirements
 and 59 objectives without generating a Level 2 score. Filter objective lists
-and searches by family, stakeholder or workspace asset.
+and searches by family, stakeholder, workspace asset, PPTDF type, or ODP requirement.
 
 ## Commands
 
@@ -90,7 +90,7 @@ Use `schema init` for a single-word operation.
 | `contracts list`, `contracts validate`, `contracts add <id> --stdin`, `contracts edit <id> --stdin` | Manage intake decisions. |
 | `findings list`, `findings resolve <id> --stdin` | Review advisory questions with evidence. |
 | `workspace diff <from> [to]` | Compare committed workspace revisions. |
-| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT]` | Select a sample. |
+| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT] [--pptdf Process] [--odp]` | Select a sample. |
 | `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
 | `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
 | `stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |

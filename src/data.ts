@@ -5,7 +5,8 @@ export const text = z.string().trim().min(1);
 const list = z.array(text).min(1);
 export const controlId = z.string().regex(/^3\.\d+\.\d+$/);
 export const objectiveId = z.string().regex(/^3\.\d+\.\d+\[[a-z]\]$/);
-export const pptdf = z.array(z.enum(['People', 'Process', 'Technology', 'Data', 'Facility'])).min(1);
+export const pptdfType = z.enum(['People', 'Process', 'Technology', 'Data', 'Facility']);
+export const pptdf = z.array(pptdfType).min(1);
 export const roleSchema = z.enum(['E', 'S', 'T', 'I']);
 
 export const objective = z.object({
