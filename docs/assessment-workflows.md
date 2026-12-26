@@ -50,6 +50,22 @@ flows:
     disposal: Controlled purge after retention
 ```
 
+### Permitted remote access
+
+List permitted paths from external networks under `remote_access_methods`.
+Inventory individual SaaS workloads and admin portals alongside VPN or ZTNA,
+RMM or EDR, vendor support, and VDI or mobile access as applicable. Give each
+entry a unique ID, name, category, and audience. Record its managed access point
+for 3.1.14, encryption for 3.1.13, and whether it supports nonlocal maintenance
+under 3.7.5. Run `schema environment` for accepted values and a SharePoint Online
+example.
+
+The Level 2 check flags a missing inventory when the environment has cloud or
+external service provider control planes or external flows. It also flags N/A
+designations for 3.1.12[a], 3.1.15[a], and 3.7.5[a] when the recorded paths or
+environment indicate the objective applies. The check warns about bundled
+suite names, and the SSP includes a table when the register has entries.
+
 ## Scenario review
 
 Run `scenarios search "printer"`, `scenarios get printing-cui-from-virtual-enclave`

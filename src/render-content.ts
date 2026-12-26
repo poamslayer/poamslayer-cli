@@ -108,6 +108,14 @@ export function ssp(environment: Environment, controls: WorkspaceControl[]): Doc
     heading(2, scopeTableTitle),
     assetScopeTable(environment),
     ...supplements(environment,controls),
+    ...(environment.remote_access_methods?.length ? [
+      heading(2, 'Permitted Remote Access Methods'),
+      table(['ID', 'Name', 'Category', 'Audience', 'Access Point (3.1.14)', 'Encryption (3.1.13)', 'Nonlocal Maintenance (3.7.5)'],
+        environment.remote_access_methods.map(method => [
+          method.id, method.name, method.category, method.audience, method.access_point, method.encryption,
+          method.maintenance ? 'Yes' : 'No',
+        ]), [1.1, 1.4, 1, 1.1, 1.4, 1.1, 1.1]),
+    ] : []),
     heading(2, 'SPRS Summary'),
     table(['Score', 'Deductions', 'POA&M-eligible Open Controls', 'Other Open Controls'],
       [[String(sprs.score), String(sprs.deductions), String(sprs.poam_eligible.length), String(sprs.poam_ineligible.length)]]),
