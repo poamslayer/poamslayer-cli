@@ -86,14 +86,14 @@ Use `schema init` for a single-word operation.
 | `definitions list` | List the bundled terms with their slugs and brief meanings. |
 | `definitions search "<query>"` | Search names, aliases, quoted text and guidance offline. |
 | `definitions get <slug>` | Read the source, review date, interpretation, common mistake, questions and linked objective IDs. |
-| `scenarios list`, `scenarios search "<query>"`, `scenarios get <slug>` | Explore 58 offline scenarios, supporting proof and traps. |
+| `scenarios list [--family MP] [--objective <id>]`, `scenarios search "<query>"`, `scenarios get <slug>` | Explore 58 offline scenarios, supporting proof and traps. |
 | `contracts list`, `contracts validate`, `contracts add <id> --stdin`, `contracts edit <id> --stdin` | Manage intake decisions. |
 | `findings list`, `findings resolve <id> --stdin` | Review advisory questions with evidence. |
 | `workspace diff <from> [to]` | Compare committed workspace revisions. |
-| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT] [--pptdf Process] [--odp]` | Select a sample. |
+| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT] [--pptdf Process] [--odp] [--guidance]` | Select a sample. |
 | `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
 | `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
-| `stack inspect [products...] [--preset m365-gcch] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
+| `stack inspect [products...] [--preset m365-gcch] [--gaps] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
 | `scope guide` | Review Level 2 asset categories, documentation, and discovery questions. |
 | `schema [type]` | List schemas or print one, such as `environment`, `objective-set`, or `objective-set-batch`. |
 | `init <client> [--stack <preset-or-products>] [--dir <path>] [--git] [--sample]` | Scaffold a graph, 110 control YAML files, and 14 evidence folders. |
@@ -102,6 +102,22 @@ Use `schema init` for a single-word operation.
 | `objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
 | `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
 | `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
+
+### Plan discovery before creating a workspace
+
+```bash
+poamslayer stack inspect --preset m365-gcch --gaps
+poamslayer objectives list --poam-eligible false --sprs-points 5
+poamslayer objectives list --cadence quarterly --paired-evidence --guidance
+poamslayer objectives search "access" --category app_rbac
+poamslayer scenarios list --family MP
+poamslayer scenarios list --objective '3.5.3[a]'
+```
+
+- `--gaps` shows technology objectives without an E match in `uncovered_technology_details`, along with IDs, counts, and `required_odps` for objectives matched by any selected product (independently of technology gaps and `--role`).
+- Objective list and search filters combine. `--category` matches any role in that category. `--poam-eligible` matches explicit booleans only. The unfiltered list preserves conditional eligibility text and null SPRS weights.
+- `--cadence` uses the control default. For paired evidence, collect a distinct record from each group for the same scope. List with `--guidance` to read `overEngineering` and other advice once per control ID.
+- Scenario filters accept family codes or numbers and control or objective IDs. Combined filters must match the same linked objective.
 
 For example, run `poamslayer objectives get '3.1.12[a]'` to see why office
 attendance alone cannot settle remote access applicability. Run

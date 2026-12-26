@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { contract, review } from './registers.js';
+import { contract, evidence, review } from './registers.js';
 import { advisories, pendingContracts, readEnvironment, updateRegister } from './discovery.js';
 import { impact } from './impact.js';
-import { pairing } from './assessment.js';
+import { controlCadence, pairing } from './assessment.js';
 import { stakeholder } from './check.js';
 import { loadWorkspace } from './workspace-read.js';
 import { findScenarios, getScenario, linkedScenarios, reference, scenario, scenarioList } from './scenarios.js';
 import { z } from 'zod';
 import type { OptionValues } from 'commander';
-import { control, metadata, objective, objectiveId, pptdf, pptdfType, loadDataset, loadProfiles, roleSchema } from './data.js';
+import { control, controlId, metadata, objective, objectiveId, pptdf, pptdfType, loadDataset, loadProfiles, roleSchema } from './data.js';
 import { objectivePatchSchema, objectiveStateSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
 import { get, schema, search } from './lookup.js';
 import { isStackPreset, matchProducts, stack } from './stack.js';
@@ -89,14 +89,44 @@ function edit([id]: string[], options: OptionValues, dryRun: boolean) {
 
 const level: Flag = { syntax:'--level <level>', choices:['1','2'], description:'Select Level 1 or the complete Level 2 dataset' };
 const stakeholders = ['IT','HR','Physical','Management'] as const;
-const filters: Flag[] = [level, dir,
-  { syntax:'--family <family>', description:'Control family, e.g. 3.1 or AC' },
+const dataset = loadDataset();
+const categories = [...new Set(dataset.controls.flatMap(c => c.objectives.flatMap(o => Object.keys(o.roles))))].sort();
+const families = [...new Set(dataset.controls.flatMap(c => [c.family, c.cmmcId.split('.')[0]]))];
+const family: Flag = { syntax:'--family <family>', choices:families, caseInsensitive:true, description:'Control family, e.g. 3.1 or AC' };
+const cadence = evidence.shape.cadence;
+const filters: Flag[] = [level, dir, family,
+  { syntax:'--poam-eligible <true|false>', choices:['true','false'], caseInsensitive:true, description:'Match explicit POA&M eligibility' },
+  { syntax:'--sprs-points <1|3|5>', choices:['1','3','5'], description:'Control SPRS weight' },
+  { syntax:'--cadence <weekly|monthly|quarterly|annual>', choices:cadence.unwrap().options, caseInsensitive:true, description:'Default control evidence cadence' },
+  { syntax:'--paired-evidence', description:'Only objectives requiring paired evidence' },
+  { syntax:'--category <category>', choices:categories, caseInsensitive:true, description:'Operational role category' },
   { syntax:'--asset <id>', description:'Workspace target asset' },
   { syntax:'--stakeholder <name>', choices:stakeholders, description:'Discovery contact' },
   { syntax:'--pptdf <type>', choices:pptdfType.options, caseInsensitive:true, description:'Assessment object type (People, Process, Technology, Data, Facility)' },
   { syntax:'--odp', description:'Only include objectives requiring an organization-defined parameter (ODP)' },
 ];
+const scoring = { sprs_points: metadata.shape.sprsPoints, poam_eligible: metadata.shape.poamEligible };
+const stackRow = z.object({
+  objective_id: objectiveId, control_title: str, objective_text: str, stakeholder: z.enum(stakeholders), pptdf,
+});
+const stackGaps = z.object({
+  uncovered_technology: z.array(objectiveId),
+  uncovered_technology_details: z.array(stackRow.extend(scoring)),
+  required_odps: z.array(z.object({ objective_id: objectiveId, odp_parameter: str })),
+  summary: z.object({
+    products: count, covered_objectives: count, by_role: z.partialRecord(roleSchema, count),
+    uncovered_technology: count, required_odps: count,
+  }),
+});
+const stackCoverage = stackGaps.extend({
+  products: z.array(z.object({ product: str, categories: strings })),
+  covered: z.partialRecord(roleSchema, z.array(objectiveId)),
+  objectives: z.array(stackRow.extend({ matches: z.array(z.object({ product: str, category: str, role: roleSchema })) })),
+});
 const objectiveListRow = z.object({
+  ...scoring,
+  cadence,
+  evidence_pairing: z.array(strings).optional(),
   objective_id: objectiveId,
   objective_text: str,
   stakeholder: z.enum(stakeholders),
@@ -113,7 +143,7 @@ function normalizePptdf(value: unknown) {
   return matched;
 }
 function selected(options: OptionValues) {
-  const data = loadDataset();
+  const data = dataset;
   const pptdfFilter = normalizePptdf(options.pptdf);
   const targets = new Set<string>();
   if (options.asset) {
@@ -123,8 +153,13 @@ function selected(options: OptionValues) {
       if (row.target_assets.includes(options.asset)) targets.add(id);
   }
   return { controls:data.controls.filter(c => (options.level !== '1' || c.level1) &&
+    (!options.poamEligible || c.poamEligible === (options.poamEligible === 'true')) &&
+    (!options.sprsPoints || c.sprsPoints === Number(options.sprsPoints)) &&
+    (!options.cadence || controlCadence(c.id) === options.cadence) &&
     (!options.family || [c.family,c.cmmcId.split('.')[0]].includes(options.family))).map(c => ({
       ...c, objectives:c.objectives.filter(o => (!options.asset || targets.has(o.objective_id)) &&
+        (!options.category || Object.hasOwn(o.roles, options.category)) &&
+        (!options.pairedEvidence || pairing(o.objective_id).length > 0) &&
         (!options.stakeholder || stakeholder(o) === options.stakeholder) &&
         (!pptdfFilter || o.pptdf.includes(pptdfFilter)) &&
         (!options.odp || o.odp_required)),
@@ -171,27 +206,55 @@ export const catalog: Operation[] = [
     },
   })),
   {
-    path:'objectives list', args:[], flags:filters,
-    summary:'Sample objectives by level, family, asset, stakeholder, PPTDF type, or ODP requirement',
+    path:'objectives list', args:[], flags:[...filters, { syntax:'--guidance', description:'Include guidance once per matched control' }],
+    summary:'Filter objectives by scope, stakeholder, PPTDF, category, scoring, cadence, evidence pairing, or ODP requirements, with optional control guidance',
     examples:[
       'objectives list --level 1',
+      'objectives list --poam-eligible false --sprs-points 5',
+      'objectives list --cadence quarterly --paired-evidence --guidance',
       'objectives list --pptdf Process --stakeholder HR',
       'objectives list --pptdf Process --odp',
     ],
-    writes:false, output:z.object({ results:z.array(objectiveListRow) }),
-    run:(_,o) => ({ results:selected(o).controls.flatMap(c => c.objectives.map(row => ({
-      objective_id:row.objective_id,
-      objective_text:row.objective_text,
-      stakeholder:stakeholder(row),
-      level1:c.level1,
-      pptdf:row.pptdf,
-      odp_required:row.odp_required,
-      ...(row.odp_required && { odp_parameter:row.odp_parameter }),
-    }))) }),
+    writes:false, output:z.object({
+      results:z.array(objectiveListRow),
+      guidance:z.record(controlId, control.shape.guidance.extend({ title:str })).optional(),
+    }),
+    run:(_,o) => {
+      const { controls } = selected(o);
+      const results = controls.flatMap(c => {
+        const cadence = controlCadence(c.id);
+        return c.objectives.map(row => {
+          const groups = pairing(row.objective_id);
+          return {
+            objective_id:row.objective_id,
+            objective_text:row.objective_text,
+            stakeholder:stakeholder(row),
+            level1:c.level1,
+            sprs_points:c.sprsPoints,
+            poam_eligible:c.poamEligible,
+            ...(cadence && { cadence }),
+            ...(groups.length && { evidence_pairing:groups }),
+            pptdf:row.pptdf,
+            odp_required:row.odp_required,
+            ...(row.odp_required && { odp_parameter:row.odp_parameter }),
+          };
+        });
+      });
+      if (!o.guidance) return { results };
+      return { results, guidance:Object.fromEntries(controls.map(c => [c.id, { title:c.title, ...c.guidance }])) };
+    },
   },
   {
-    path: 'scenarios list', args: [], summary: 'List practitioner scenarios', examples: ['scenarios list'],
-    writes: false, flags: [], output: scenarioList, run: () => findScenarios(),
+    path: 'scenarios list', args: [], summary: 'List practitioner scenarios by family, control or objective',
+    examples: ['scenarios list --family MP', "scenarios list --objective '3.5.3[a]'"],
+    writes: false, flags: [family, { syntax:'--objective <id>', description:'Control or objective ID' }], output: scenarioList,
+    run: (_, { family, objective }) => {
+      if (objective === undefined && !family) return findScenarios();
+      const row = objective === undefined ? undefined : get(dataset, objective, false);
+      const rows = row ? ('objectives' in row ? row.objectives : [row]) : dataset.controls.flatMap(c => c.objectives);
+      const ids = rows.filter(o => !family || family === o.family || family === o.cmmc_id.split('.')[0]);
+      return findScenarios(undefined, new Set(ids.map(o => o.objective_id)));
+    },
   },
   {
     path: 'scenarios get', args: ['<slug>'], summary: 'Inspect questions and acceptable proof',
@@ -267,14 +330,17 @@ export const catalog: Operation[] = [
   },
   {
     path: 'stack inspect', args: ['[products...]'], summary: 'Inspect product coverage',
-    examples: ['stack inspect --preset m365-gcch'], writes: false,
+    examples: ['stack inspect --preset m365-gcch --gaps'], writes: false,
     flags: [
       { syntax: '--preset <name>', description: 'Use a named stack preset' },
+      { syntax: '--gaps', description: 'Show only technology gaps, required ODPs and summary' },
       { syntax: '--role <role>', description: 'Show matches with this role', choices: roleSchema.options },
     ],
-    output: z.object({ products: objects, covered: record, objectives: objects, uncovered_technology: strings,
-      required_odps: objects, summary: record }),
-    run: (products, { preset, role }) => stack(loadDataset(), matchProducts(loadProfiles(), products, preset), role),
+    output: z.union([stackCoverage, stackGaps]),
+    run: (products, { preset, role, gaps }) => {
+      const result = stack(dataset, matchProducts(loadProfiles(), products, preset), role);
+      return gaps ? stackGaps.parse(result) : result;
+    },
   },
   {
     path: 'scope guide', args: [], summary: 'Show the CMMC Level 2 asset categorization guide',

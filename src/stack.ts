@@ -1,4 +1,5 @@
-import { roleSchema, type Dataset, type Profiles, type Role } from './data.js';
+import { stakeholder } from './check.js';
+import { roleSchema, type Dataset, type Objective, type Profiles, type Role } from './data.js';
 
 const presets = new Map([
   ['m365-gcch', [
@@ -68,27 +69,34 @@ export type MatchedProducts = ReturnType<typeof matchProducts>;
 
 export function stack(data: Dataset, products: MatchedProducts, filter?: Role) {
   const covered = { E: [], S: [], T: [], I: [] } as Record<Role, string[]>;
-  const gaps: string[] = [];
+  const gaps: {
+    objective_id: string; control_title: string; objective_text: string; stakeholder: ReturnType<typeof stakeholder>;
+    pptdf: Objective['pptdf']; sprs_points: number | null; poam_eligible: boolean | string;
+  }[] = [];
   const requiredOdps: { objective_id: string; odp_parameter: string }[] = [];
   const objectives = data.controls.flatMap(control => control.objectives.flatMap(objective => {
     const { objective_id, control_title, pptdf, roles, odp_required, odp_parameter } = objective;
     const matches = products.flatMap(({ product, categories }) => categories.flatMap(category =>
       Object.hasOwn(roles, category) ? [{ product, category, role: roles[category] }] : [],
     ));
-    if (pptdf.includes('Technology') && !matches.some(match => match.role === 'E')) gaps.push(objective_id);
+    const row = { objective_id, control_title, objective_text: objective.objective_text, stakeholder: stakeholder(objective), pptdf };
+    if (pptdf.includes('Technology') && !matches.some(match => match.role === 'E')) {
+      gaps.push({ ...row, sprs_points: control.sprsPoints, poam_eligible: control.poamEligible });
+    }
     if (matches.length && odp_required) requiredOdps.push({ objective_id, odp_parameter });
 
     const visible = filter ? matches.filter(match => match.role === filter) : matches;
     if (!visible.length) return [];
     for (const role of new Set(visible.map(match => match.role))) covered[role].push(objective_id);
-    return [{ objective_id, control_title, pptdf, matches: visible }];
+    return [{ ...row, matches: visible }];
   }));
 
   return {
     products,
     covered: filter ? { [filter]: covered[filter] } : covered,
     objectives,
-    uncovered_technology: gaps,
+    uncovered_technology: gaps.map(row => row.objective_id),
+    uncovered_technology_details: gaps,
     required_odps: requiredOdps,
     summary: {
       products: products.length,

@@ -26,12 +26,13 @@ export function getScenario(slug: string) {
   return result;
 }
 const words = (s: string) => s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-export function findScenarios(query?: string) {
+export function findScenarios(query?: string, ids?: Set<string>) {
   const terms = query === undefined ? [] : words(query);
   if (query !== undefined && !terms.length) throw new Error('Enter a scenario query.');
   const results = entries()
     .flatMap((item) => {
       const { slug, title, objective_ids } = item;
+      if (ids && !objective_ids.some(id => ids.has(id))) return [];
       const primary = new Set(words(slug + ' ' + title));
       const body = new Set(words([item.applicability, item.common_trap, ...item.acceptable_proof].join(' ')));
       const direct = query && objective_ids.some((id) => id === query || id.startsWith(query + '['));

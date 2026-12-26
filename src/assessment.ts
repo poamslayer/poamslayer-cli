@@ -6,13 +6,16 @@ type Evidence = ObjectiveState['evidence'][number];
 const windows = { weekly: 7, monthly: 30, quarterly: 90, annual: 365 };
 export function cadence(id: string, e: Evidence) {
   if (e.cadence) return e.cadence;
-  const control = id.split('[')[0];
   const type = e.evidence_type ?? '';
   if (['siem', 'audit_log', 'patch', 'edr'].includes(type)) return 'weekly';
   if (['vuln_scan', 'onboarding', 'offboarding', 'backup_log', 'retention'].includes(type)) return 'monthly';
   if (['access_review', 'config_drift', 'physical_log', 'fedramp', 'cmvp'].includes(type)) return 'quarterly';
   if (['training', 'exercise_report', 'risk_assessment', 'ssp', 'policy', 'sprs_affirmation'].includes(type))
     return 'annual';
+  return controlCadence(id);
+}
+export function controlCadence(id: string) {
+  const control = id.split('[')[0];
   if (['3.3.1', '3.3.5', '3.14.1', '3.14.2', '3.14.4', '3.14.6'].includes(control)) return 'weekly';
   if (['3.11.2', '3.9.2', '3.8.9'].includes(control)) return 'monthly';
   if (['3.1.1', '3.1.5', '3.4.1', '3.4.2', '3.10.4', '3.13.11'].includes(control)) return 'quarterly';

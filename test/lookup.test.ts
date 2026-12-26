@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { expect, test } from 'vitest';
 import { loadDataset, loadProfiles } from '../src/data.js';
@@ -201,6 +202,12 @@ test('CLI objectives list filters by --pptdf, --odp, and combined filters and re
 });
 
 test.each([
+  [['objectives', 'list', '--poam-eligible', 'yes'], 'Allowed choices'],
+  [['objectives', 'search', 'lock', '--sprs-points', '2'], 'Allowed choices'],
+  [['objectives', 'list', '--category', 'constructor'], 'Allowed choices'],
+  [['objectives', 'search', 'lock', '--cadence', 'daily'], 'Allowed choices'],
+  [['scenarios', 'list', '--family', 'ZZ'], 'Allowed choices'],
+  [['scenarios', 'list', '--objective', '3.5.3[z]'], 'Unknown control or objective'],
   [['objectives', 'list', '--pptdf', 'InvalidType'], 'Allowed choices'],
   [['objectives', 'search', 'session lock', '--pptdf', 'Unknown'], 'Allowed choices'],
   [['objectives', 'search', 'session lock', '--limit', '2.5'], 'positive integer'],
@@ -211,4 +218,75 @@ test.each([
   [['schema', 'missing'], 'Unknown schema'],
 ])('CLI rejects %j with a human diagnostic', (args, diagnostic) => {
   expect(run(...args)).toMatchObject({ status: 1, stdout: '', stderr: expect.stringContaining(diagnostic) });
+});
+
+test('stack gaps retain exact IDs, source metadata and role-independent ODPs', () => {
+  const full = json('stack', 'inspect', 'Intune', '--role', 'S');
+  const gaps = json('stack', 'inspect', 'Intune', '--role', 'S', '--gaps');
+  const { objectives: covered, covered: roles, products, ...expected } = full;
+  expect(gaps).toEqual(expected);
+  expect(gaps).not.toHaveProperty('objectives');
+  expect(gaps.uncovered_technology_details).toEqual(gaps.uncovered_technology.map((id: string) => {
+    const row = objectives.find(o => o.objective_id === id)!;
+    const control = data.controls.find(c => c.id === row.control_id)!;
+    return { objective_id:id, control_title:row.control_title, objective_text:row.objective_text,
+      stakeholder:stakeholder(row), pptdf:row.pptdf, sprs_points:control.sprsPoints, poam_eligible:control.poamEligible };
+  }));
+  expect(covered.length).toBeGreaterThan(0);
+  for (const item of covered) {
+    const row = objectives.find(o => o.objective_id === item.objective_id)!;
+    expect(item).toMatchObject({ objective_text:row.objective_text, stakeholder:stakeholder(row) });
+  }
+});
+
+test('list preserves scores and conditional eligibility and filters explicit booleans', () => {
+  const all = json('objectives', 'list');
+  expect(all).not.toHaveProperty('guidance');
+  expect(all.results).toEqual(data.controls.flatMap(c => c.objectives.map(o => expect.objectContaining({
+    objective_id:o.objective_id, sprs_points:c.sprsPoints, poam_eligible:c.poamEligible,
+  }))));
+  for (const eligible of [true, false]) {
+    const result = json('objectives', 'list', '--poam-eligible', String(eligible).toUpperCase());
+    expect(result.results).toEqual(all.results.filter((r: { poam_eligible: unknown }) => r.poam_eligible === eligible));
+  }
+  for (const points of [1, 3, 5]) {
+    const result = json('objectives', 'list', '--sprs-points', String(points));
+    expect(result.results).toEqual(all.results.filter((r: { sprs_points: number }) => r.sprs_points === points));
+  }
+});
+
+test('combined filters narrow both list and ranked search before limiting', () => {
+  const flags = ['--family','ac','--poam-eligible','False','--sprs-points','5','--category','HR_PERSONNEL',
+    '--cadence','Quarterly','--paired-evidence','--pptdf','process'];
+  const list = json('objectives','list',...flags,'--guidance');
+  expect(list.results).toEqual([expect.objectContaining({ objective_id:'3.1.1[a]', cadence:'quarterly',
+    evidence_pairing:[['directory_export'],['approval_record']] })]);
+  expect(json('objectives','search','authorized',...flags,'--limit','1')).toMatchObject({
+    total:1, results:[{ objective_id:'3.1.1[a]' }],
+  });
+  expect(json('objectives','search','authorized',...flags,'--odp').total).toBe(0);
+});
+
+test('guidance is keyed once per matched control and absent evidence defaults are omitted', () => {
+  const result = json('objectives','list','--family','AC','--guidance');
+  expect(result.guidance).toEqual(Object.fromEntries(data.controls.filter(c => c.family === '3.1')
+    .map(c => [c.id, { title:c.title, ...c.guidance }])));
+  const row = result.results.find((o: {objective_id:string}) => o.objective_id === '3.1.10[a]');
+  for (const key of ['cadence','guidance','evidence_pairing']) expect(row).not.toHaveProperty(key);
+  expect(json('objectives','list','--family','MP','--cadence','weekly','--guidance')).toEqual({results:[], guidance:{}});
+});
+
+test('scenario filters use exact linked objective IDs, family boundaries and intersections', () => {
+  const entries = JSON.parse(readFileSync('data/scenarios.json','utf8')).entries as {
+    slug:string; objective_ids:string[];
+  }[];
+  for (const [flag, value, prefix] of [
+    ['--family','mp','3.8.'], ['--family','3.1','3.1.'], ['--objective','3.5.3','3.5.3['], ['--objective','3.5.3[A]','3.5.3[a]'],
+  ]) {
+    const expected = entries.filter(e => e.objective_ids.some(id => id.startsWith(prefix))).map(e => e.slug).sort();
+    expect(expected.length).toBeGreaterThan(0);
+    expect(json('scenarios','list',flag,value).results.map((r:{slug:string}) => r.slug).sort()).toEqual(expected);
+  }
+  expect(json('scenarios','list','--family','MP','--objective','3.5.3').results).toEqual([]);
+  expect(json('scenarios','list','--family','ia','--objective','3.5.3')).toEqual(json('scenarios','list','--objective','3.5.3'));
 });

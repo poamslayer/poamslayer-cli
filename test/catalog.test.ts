@@ -107,3 +107,24 @@ test('canonical skill walks through discovery and previews every write without t
     rmSync(root, { recursive: true, force: true });
   }
 }, 60000);
+
+test('discovery flags are searchable and both stack shapes and all objectives validate', () => {
+  const search = catalog.find(op => op.path === 'cli search')!;
+  for (const [flag, paths] of Object.entries({
+    gaps:['stack inspect'], guidance:['objectives list'], objective:['scenarios list'],
+    ...Object.fromEntries(['poam-eligible','sprs-points','category','cadence','paired-evidence']
+      .map(flag => [flag, ['objectives list','objectives search']])),
+  })) {
+    const result = search.run([flag], {}, false) as { results:{path:string}[] };
+    expect(result.results.map(op => op.path)).toEqual(expect.arrayContaining(paths));
+  }
+  for (const path of ['stack inspect','objectives list']) {
+    const op = catalog.find(op => op.path === path)!;
+    const validate = ajv.compile(operationSchema(op).output);
+    for (const enabled of [false,true]) {
+      const result = path === 'stack inspect' ? op.run(['Intune'], { gaps:enabled }, false)
+        : op.run([], { guidance:enabled }, false);
+      expect(validate(result), JSON.stringify(validate.errors)).toBe(true);
+    }
+  }
+});
