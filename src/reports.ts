@@ -100,9 +100,16 @@ export function diagram(env: Environment) {
   );
 }
 
-export function register(env: Environment): DocumentContent {
+export function registerRows(env: Environment) {
   const issues = poamIssues(env);
-  const rows = (env.poams ?? []).map((p) => [
+  return (env.poams ?? []).map(p => ({
+    ...p,
+    issues: issues.filter(i => i.message.startsWith(p.control_id + ' ')).map(i => i.message),
+  }));
+}
+
+export function register(env: Environment): DocumentContent {
+  const rows = registerRows(env).map((p) => [
     p.control_id,
     p.root_cause,
     p.milestones.join('\n'),
@@ -111,7 +118,7 @@ export function register(env: Environment): DocumentContent {
     [
       p.closed_at ?? 'Open',
       ...p.closure_evidence,
-      ...issues.filter((i) => i.message.startsWith(p.control_id + ' ')).map((i) => i.message),
+      ...p.issues,
     ].join('\n'),
   ]);
   return {

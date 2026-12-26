@@ -133,8 +133,18 @@ stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
 exit nonzero. An audit can exit zero with open gaps. `init`, `objectives edit`, `sync`, and
 `render` support `--dry-run`.
 
-Render targets and formats are `ssp` (MD, HTML, DOCX, PDF),
-`evidence-matrix` (HTML, DOCX, PDF), `matrix` (HTML), `build-plan` (MD, HTML), `flows` (Mermaid), and `poam`, `scorecard`, `readiness` (MD, HTML, DOCX, PDF).
+| Render target | Formats (first is default) |
+| --- | --- |
+| `ssp`, `scorecard`, `readiness` | `md`, `html`, `docx`, `pdf` |
+| `poam` | `md`, `html`, `docx`, `pdf`, `csv` |
+| `evidence-matrix` | `html`, `docx`, `pdf`, `csv` |
+| `matrix` | `html`, `csv` |
+| `build-plan` | `md`, `html`, `csv` |
+| `flows` | `mmd` (Mermaid) |
+
+Use `poamslayer render matrix --format csv` for one row per objective.
+CSV exports use UTF-8 with a header row. In the evidence matrix, paths and
+statuses appear in matching order on separate lines within their cells.
 
 For several objectives, pipe a JSON array or an object with an `updates` array
 to `objectives edit --batch --stdin`. Each update includes `objective_id` and the fields to

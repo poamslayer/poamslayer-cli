@@ -396,7 +396,7 @@ export const catalog: Operation[] = [
     examples: ['render ssp --format md --dry-run'], writes: true,
     flags: [
       dir,
-      { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf, mmd)' },
+      { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf, mmd, csv)' },
       { syntax: '--out <path>', description: 'Override the output file path' },
     ],
     output: z.object({ ...preview, target: str, format: str, path: str, counts: record, bytes: count.optional() }),

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { parse, stringify } from 'yaml';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 
 const cli = resolve('dist/cli.js');
@@ -179,4 +180,109 @@ test('render rejects unsupported targets, formats and incomplete workspaces befo
     expect(result).toMatchObject({ status: 1, stderr: expect.stringContaining(message), stdout: '' });
     expect(existsSync(join(dir, 'invalid'))).toBe(false);
   }
+});
+
+function readCsv(path: string, header: string) {
+  const text = readFileSync(path, 'utf8');
+  expect(text.startsWith(header + '\r\n')).toBe(true);
+  const keys = header.split(',');
+  const rows: Record<string, string>[] = [];
+  const cell = /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r\n)/y;
+  let fields: string[] = [];
+  cell.lastIndex = header.length + 2;
+  while (cell.lastIndex < text.length) {
+    const match = cell.exec(text);
+    if (!match) throw new Error('Invalid CSV field in row ' + (rows.length + 2));
+    fields.push(match[1]?.replaceAll('""', '"') ?? match[2]);
+    if (match[3] === '\r\n') {
+      expect(fields).toHaveLength(keys.length);
+      rows.push(Object.fromEntries(keys.map((key, index) => [key, fields[index]])));
+      fields = [];
+    }
+  }
+  expect(fields).toEqual([]);
+  return rows;
+}
+
+function exportCsv(target: string, header: string) {
+  const path = join(workspace, 'exports', target + '.csv');
+  const result = json(['render', target, '--dir', workspace, '--format', 'csv']);
+  expect(result).toMatchObject({ path, target, format: 'csv', dry_run: false, bytes: readFileSync(path).length });
+  return readCsv(path, header);
+}
+
+test('matrix CSV flattens every objective with workspace values and counts', () => {
+  const rows = exportCsv('matrix', 'family,control_id,cmmc_id,objective_id,objective_text,level1,sprs_points,poam_eligible,pptdf,status,responsibility,owner,operator,mechanism,odp_parameter,odp_value,target_assets,evidence_count,exception_count');
+  expect(rows).toHaveLength(objectives);
+  expect(new Set(rows.map(row => row.objective_id)).size).toBe(objectives);
+  expect(rows.find(row => row.objective_id === '3.1.10[a]')).toMatchObject({
+    family: 'Access Control (AC)', control_id: '3.1.10', cmmc_id: 'AC.L2-3.1.10', status: 'implemented',
+    owner: 'Orbit IT', mechanism: 'Access Control Policy §4.2', odp_value: '15 minutes',
+    evidence_count: '2', exception_count: '0',
+  });
+  expect(rows.find(row => row.objective_id === '3.1.10[b]')?.exception_count).toBe('1');
+});
+
+test('evidence CSV keeps file availability, review status and issues aligned', () => {
+  const rows = exportCsv('evidence-matrix', 'family,control_id,objective_id,objective_text,status,responsibility,owner,mechanism,odp_parameter,odp_value,evidence_paths,evidence_status,issues');
+  expect(rows).toHaveLength(objectives);
+  expect(rows.find(row => row.objective_id === '3.1.10[a]')).toMatchObject({
+    evidence_paths: 'evidence/01-AC-Access-Control/signed policy.txt\nevidence/01-AC-Access-Control/missing.pdf',
+    evidence_status: 'Exists — collected\nMissing — collected', odp_value: '15 minutes', owner: 'Orbit IT',
+  });
+  expect(rows.find(row => row.objective_id === '3.1.10[b]')).toMatchObject({
+    evidence_status: 'No evidence linked', issues: expect.stringMatching(/.+/),
+  });
+});
+
+test('build plan CSV orders planned work and includes exceptions on implemented objectives', () => {
+  const rows = exportCsv('build-plan', 'priority_tier,family,target,sprs_points,poam_eligible,owner,work_required,target_mechanism,odp_parameter,odp_value');
+  expect(rows.filter(row => !row.target.includes(' · '))).toHaveLength(318);
+  expect(rows.filter(row => row.target.includes(' · '))).toHaveLength(129);
+  expect(rows[0]).toMatchObject({ priority_tier: '5-point controls', sprs_points: '5' });
+  expect(rows.at(-1)?.priority_tier).toBe('Remaining planned work');
+  expect(rows.some(row => row.target === '3.1.10[a]')).toBe(false);
+  expect(rows.find(row => row.target === '3.1.10[b] · cad-server')).toMatchObject({
+    work_required: 'Separate endpoint baseline', target_mechanism: 'Local Windows Group Policy (S/I)',
+    owner: 'Orbit IT', odp_parameter: '', odp_value: '',
+  });
+});
+
+test('POA&M CSV supports header-only output, dry-run, custom paths and quoted multiline values', () => {
+  const header = 'control_id,root_cause,milestones,owner,resources,conditional_status_date,target_date,closed_at,closure_evidence,status,issues';
+  expect(exportCsv('poam', header)).toEqual([]);
+  const file = join(workspace, 'environment.yaml');
+  const original = readFileSync(file, 'utf8');
+  const plan = {
+    control_id: '3.1.3', root_cause: 'Missing "review", phase 2\nRésumé', owner: 'Taylor', resources: '8 hours',
+    milestones: ['Review rules', 'Approve'], conditional_status_date: '2025-01-01', target_date: '2025-07-01',
+    closure_evidence: [],
+  };
+  try {
+    writeFileSync(file, stringify({ ...parse(original), poams: [plan, {
+      ...plan, control_id: '3.1.4', target_date: '2025-02-01', closed_at: '2025-01-30', closure_evidence: ['audit.txt'],
+    }] }));
+    const args = ['render', 'poam', '--dir', workspace, '--format', 'csv', '--out', 'audit/plan.csv'];
+    const path = join(dir, 'audit/plan.csv');
+    expect(json([...args, '--dry-run'])).toMatchObject({ path, dry_run: true, format: 'csv' });
+    expect(existsSync(join(dir, 'audit'))).toBe(false);
+    expect(json(args).path).toBe(path);
+    const rows = readCsv(path, header);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual({
+      ...plan, milestones: 'Review rules\nApprove', closed_at: '', closure_evidence: '', status: 'Open',
+      issues: '3.1.3 exceeds the 180-day closeout window.',
+    });
+    expect(rows[1]).toMatchObject({ status: 'Closed', closed_at: '2025-01-30', closure_evidence: 'audit.txt', issues: '' });
+  } finally {
+    writeFileSync(file, original);
+  }
+});
+
+test.each(['ssp', 'flows', 'scorecard', 'readiness'])('%s rejects CSV before writing', target => {
+  const path = join(dir, target + '.csv');
+  expect(run(['render', target, '--dir', workspace, '--format', 'csv', '--out', path])).toMatchObject({
+    status: 1, stdout: '', stderr: expect.stringContaining(`Format "csv" is unavailable for ${target}.`),
+  });
+  expect(existsSync(path)).toBe(false);
 });

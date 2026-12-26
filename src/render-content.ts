@@ -174,34 +174,51 @@ function priority(control: WorkspaceControl['control']) {
   return control.poamEligible !== true ? 2 : 3;
 }
 
-export function buildPlan(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
+export function* buildPlanGroups(controls: WorkspaceControl[]) {
   const priorities = [
     '5-point controls', '3-point controls', 'Other controls with no or conditional POA&M eligibility', 'Remaining planned work',
   ];
-  const blocks: Block[] = [];
-  for (const [index, label] of priorities.entries()) {
+  for (const [index, tier] of priorities.entries()) {
     const entries = controls.filter(({ control }) => priority(control) === index);
-    const sections: Block[] = [];
     for (const [family, members] of families(entries)) {
-      const rows = members.flatMap(({ control, state }) => control.objectives.flatMap(row => {
+      const tasks = members.flatMap(({ control, state }) => control.objectives.flatMap(row => {
         const record = state.objectives[row.objective_id];
-        const eligibility = typeof control.poamEligible === 'string' ? control.poamEligible : control.poamEligible ? 'Eligible' : 'Ineligible';
-        const rating = `${control.sprsPoints ?? 0} points\n${eligibility}`;
-        const owner = record.owner.trim() ? record.owner : 'Unassigned';
-        const objectiveTask = record.status === 'planned' ? [[
-          row.objective_id, rating, owner, row.objective_text,
-          display(record.mechanism) + (record.odp_required ? `\nODP: ${row.odp_parameter} — ${display(record.odp_value)}` : ''),
-        ]] : [];
-        return [...objectiveTask, ...record.exceptions.filter(item => item.status === 'planned').map(item => [
-          `${row.objective_id} · ${item.asset_id}`, rating, owner, item.reason, display(item.mechanism),
-        ])];
+        const common = {
+          points: control.sprsPoints ?? 0,
+          eligibility: typeof control.poamEligible === 'string' ? control.poamEligible : control.poamEligible ? 'Eligible' : 'Ineligible',
+          owner: record.owner.trim() ? record.owner : 'Unassigned',
+        };
+        const tasks = [];
+        if (record.status === 'planned') tasks.push({
+          ...common, target: row.objective_id, work: row.objective_text, mechanism: record.mechanism,
+          parameter: record.odp_required ? row.odp_parameter : '', value: record.odp_required ? record.odp_value : '',
+        });
+        for (const item of record.exceptions) {
+          if (item.status === 'planned') tasks.push({
+            ...common, target: `${row.objective_id} · ${item.asset_id}`, work: item.reason,
+            mechanism: item.mechanism, parameter: '', value: '',
+          });
+        }
+        return tasks;
       }));
-      if (rows.length) sections.push(heading(3, family), table(
-        ['Objective / Asset Exception', 'SPRS / POA&M', 'Owner', 'Work Required', 'Target Mechanism / Parameter'], rows,
-        [1.5, 1.2, 1, 2.4, 2.2],
-      ));
+      if (tasks.length) yield { tier, family, tasks };
     }
-    if (sections.length) blocks.push(heading(2, label), ...sections);
+  }
+}
+
+export function buildPlan(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
+  const blocks: Block[] = [];
+  let previousTier;
+  for (const { tier, family, tasks } of buildPlanGroups(controls)) {
+    if (tier !== previousTier) blocks.push(heading(2, tier));
+    previousTier = tier;
+    blocks.push(heading(3, family), table(
+      ['Objective / Asset Exception', 'SPRS / POA&M', 'Owner', 'Work Required', 'Target Mechanism / Parameter'],
+      tasks.map(task => [
+        task.target, `${task.points} points\n${task.eligibility}`, task.owner, task.work,
+        display(task.mechanism) + (task.parameter ? `\nODP: ${task.parameter} — ${display(task.value)}` : ''),
+      ]), [1.5, 1.2, 1, 2.4, 2.2],
+    ));
   }
   if (!blocks.length) blocks.push(paragraph('No objectives or asset exceptions are planned.'));
   return { title: 'Implementation Build Plan', customer: environment.customer.name, blocks };

@@ -1,3 +1,4 @@
+import { renderCsv } from './render-csv.js';
 import { diagram, register, readiness } from './reports.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -9,13 +10,13 @@ import { evidenceFile, loadWorkspace } from './workspace-read.js';
 
 const formats = {
   flows: ['mmd'],
-  poam: ['md','html','docx','pdf'],
+  poam: ['md', 'html', 'docx', 'pdf', 'csv'],
   scorecard: ['md','html','docx','pdf'],
   readiness: ['md','html','docx','pdf'],
   ssp: ['md', 'html', 'docx', 'pdf'],
-  'evidence-matrix': ['html', 'docx', 'pdf'],
-  matrix: ['html'],
-  'build-plan': ['md', 'html'],
+  'evidence-matrix': ['html', 'docx', 'pdf', 'csv'],
+  matrix: ['html', 'csv'],
+  'build-plan': ['md', 'html', 'csv'],
 } as const;
 
 function writeExport(path: string, bytes: Buffer) {
@@ -75,7 +76,9 @@ export async function render(data: Dataset, target: string, options: {
   if (options.dryRun) return summary;
 
   let bytes: Buffer;
-  switch (target) {
+  if (format === 'csv') {
+    bytes = renderCsv(target, environment, controls, workspace);
+  } else switch (target) {
     case 'flows':
       bytes = Buffer.from(diagram(environment));
       break;
