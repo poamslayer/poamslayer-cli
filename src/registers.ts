@@ -61,6 +61,15 @@ export const flow = z.strictObject({
   encrypted: answer,
   external: z.boolean().optional(),
 });
+export const remoteAccessMethod = z.strictObject({
+  id: text,
+  name: text,
+  category: z.enum(['cloud_saas', 'vpn_ztna', 'rmm_edr', 'vendor_support', 'cloud_admin', 'vdi_mobile']),
+  audience: z.enum(['non_privileged', 'privileged_only', 'both']),
+  access_point: text,
+  encryption: text,
+  maintenance: z.boolean(),
+});
 export const poam = z
   .strictObject({
     control_id: controlId,
@@ -98,6 +107,10 @@ export const registers = {
     .optional(),
   reviews: z.record(text, review).optional(),
   flows: z.array(flow).optional(),
+  remote_access_methods: z
+    .array(remoteAccessMethod)
+    .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length, 'Duplicate remote access method ID')
+    .optional(),
   poams: z.array(poam).optional(),
   itar: z.boolean().optional(),
   cui_encryption: z.enum(['none', 'non_fips', 'validated', 'unknown']).optional(),

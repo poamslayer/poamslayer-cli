@@ -1,5 +1,5 @@
 import { advisories, pendingContracts } from './discovery.js';
-import { validationIssues, crmIssues, evidenceIssues, flowIssues, poamIssues } from './assessment.js';
+import { validationIssues, crmIssues, evidenceIssues, flowIssues, hasExternalAccessSignals, poamIssues, remoteAccessSuiteWarnings } from './assessment.js';
 import type { Environment } from './workspace-schema.js';
 import { resolve } from 'node:path';
 import type { Dataset, Objective } from './data.js';
@@ -90,13 +90,33 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
   const canonicalAssetClasses = new Set(data.controls.flatMap(control =>
     control.objectives.flatMap(row => row.target_assets),
   ));
+  const remoteMethods = environment?.remote_access_methods ?? [];
+  const externalAccess = !!environment && !level1 && hasExternalAccessSignals(environment);
+  const remoteAccessApplicability = new Map<string, string>();
+  if (!level1) {
+    if (remoteMethods.length || externalAccess) remoteAccessApplicability.set(
+      '3.1.12[a]', 'The environment lists remote access methods or has cloud, service provider, or external flow indicators.',
+    );
+    if (remoteMethods.some(method => method.audience !== 'non_privileged')) remoteAccessApplicability.set(
+      '3.1.15[a]', 'The remote access inventory includes methods for privileged users.',
+    );
+    if (remoteMethods.some(method => method.maintenance)) remoteAccessApplicability.set(
+      '3.7.5[a]', 'The remote access inventory includes methods used for nonlocal maintenance.',
+    );
+  }
+  warnings.push(...remoteAccessSuiteWarnings(remoteMethods));
 
   const findings = environment && !level1 ? advisories(environment,workspace) : [];
   for (const f of findings) {
     if (groupByStakeholder) agenda[f.stakeholder].push({ code:f.id, asset_id:f.asset, message:f.question });
   }
   if (environment && !level1) {
-    const management = [...pendingContracts(environment), ...validationIssues(environment), ...flowIssues(environment)];
+    const management: Issue[] = [...pendingContracts(environment), ...validationIssues(environment), ...flowIssues(environment)];
+    if (externalAccess && !remoteMethods.length) management.push({
+      code: 'uninventoried_remote_access',
+      file: 'environment.yaml',
+      message: 'Inventory permitted external-network remote access methods under remote_access_methods, including applicable SaaS workloads, VPN or ZTNA, RMM or EDR, cloud admin portals, vendor support, and VDI or mobile access.',
+    });
     gaps.push(...management);
     if (groupByStakeholder) agenda.Management.push(...management);
     for (const issue of poamIssues(environment)) (issue.error ? errors : warnings).push(issue);
@@ -140,6 +160,12 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         gaps.push(entry);
         if (groupByStakeholder && addToAgenda) agenda[contact].push(entry);
       }
+
+      const applicability = remoteAccessApplicability.get(id);
+      if (applicability && (row.status === 'na' || row.responsibility === 'na')) gap({
+        code: 'remote_access_false_na',
+        message: `${applicability} Review the N/A designation for ${id}.`,
+      }, 'IT');
 
       const missingOdp = row.odp_required && unresolvedOdp(row.odp_value);
       const missingMechanism = row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim();

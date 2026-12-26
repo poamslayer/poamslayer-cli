@@ -24,6 +24,7 @@ import { render } from '../src/render.js';
 import { impact } from '../src/impact.js';
 import { setObjective } from '../src/set.js';
 import { catalog } from '../src/catalog.js';
+import { schema } from '../src/lookup.js';
 
 const data = loadDataset();
 const root = mkdtempSync(join(tmpdir(), 'assessment-'));
@@ -38,6 +39,134 @@ const save = (dir: string, env: Environment) => writeFileSync(join(dir, 'environ
 const base = sample('baseline');
 const { controls } = loadWorkspace(data, base);
 const row = controls[0].state.objectives['3.1.1[a]'];
+
+const sharepoint = {
+  id: 'sharepoint-online',
+  name: 'SharePoint Online (GCC High)',
+  category: 'cloud_saas',
+  audience: 'non_privileged',
+  access_point: 'Entra ID Conditional Access',
+  encryption: 'TLS 1.2 or later',
+  maintenance: false,
+} as const;
+
+const remoteEnvironment: Environment = {
+  schema_version: 1,
+  customer: { name: 'Remote access test', boundary: 'Engineering' },
+  control_planes: {},
+  assets: [],
+};
+const externalFlow = {
+  from: 'cad-server', to: 'cloud', data_type: 'Drawings', medium: 'Internet',
+  custody: 'Engineering', storage: 'Library', disposal: 'Controlled deletion',
+  encrypted: true, external: true,
+} as const;
+
+test('environment schema and example publish a strict remote access register', () => {
+  expect(environmentSchema.parse(remoteEnvironment)).not.toHaveProperty('remote_access_methods');
+  expect(environmentSchema.parse({ ...remoteEnvironment, remote_access_methods: [] }).remote_access_methods).toEqual([]);
+  expect(environmentSchema.parse({ ...remoteEnvironment, remote_access_methods: [sharepoint] }).remote_access_methods)
+    .toEqual([sharepoint]);
+  const published = schema('environment');
+  expect(published).toHaveProperty('properties.remote_access_methods.type', 'array');
+  expect(published).toHaveProperty('examples.0.remote_access_methods.0', sharepoint);
+  expect(environmentSchema.safeParse((published as { examples: unknown[] }).examples[0]).success).toBe(true);
+
+  for (const invalid of [
+    { id: '  ' }, { name: '' }, { category: 'saas' }, { audience: 'guest' },
+    { access_point: '' }, { encryption: '' }, { maintenance: 'yes' },
+    { maintenance: undefined }, { monitoring: 'SIEM' },
+  ]) {
+    expect(environmentSchema.safeParse({
+      ...remoteEnvironment, remote_access_methods: [{ ...sharepoint, ...invalid }],
+    }).success).toBe(false);
+  }
+  expect(() => environmentSchema.parse({
+    ...remoteEnvironment, remote_access_methods: [sharepoint, { ...sharepoint, id: ' sharepoint-online ' }],
+  })).toThrow('Duplicate remote access method ID');
+});
+
+test('audit prompts for a Level 2 remote access inventory when the environment has external access indicators', () => {
+  const dir = sample('remote-inventory');
+  const code = 'uninventoried_remote_access';
+  const plane = { product: 'External service', scope_category: 'spa', categories: ['other'] } as const;
+  const indicators: Partial<Environment>[] = [
+    { control_planes: { provider: { ...plane, categories: ['csp'] } } },
+    { control_planes: { provider: { ...plane, categories: ['esp_msp'] } } },
+    ...(['csp', 'esp', 'msp', 'mssp'] as const).map((provider_type) => ({
+      control_planes: { provider: { ...plane, categories: ['other'], provider_type } },
+    })),
+    { flows: [externalFlow] },
+  ];
+  for (const [index, indicator] of indicators.entries()) {
+    save(dir, { ...remoteEnvironment, ...indicator, remote_access_methods: index % 2 ? [] : undefined });
+    const result = check(data, dir, false, true);
+    const gap = result.gaps.find(issue => issue.code === code);
+    expect(gap?.message).toContain('under remote_access_methods');
+    expect(result.stakeholder_agenda?.Management).toContainEqual(gap);
+  }
+  for (const env of [
+    { ...remoteEnvironment, flows: [{ ...externalFlow, external: false }] },
+    { ...remoteEnvironment, flows: [externalFlow], remote_access_methods: [sharepoint] },
+  ]) {
+    save(dir, env);
+    expect(check(data, dir, false, true).gaps.map(issue => issue.code)).not.toContain(code);
+  }
+  save(dir, { ...remoteEnvironment, flows: [externalFlow] });
+  const level1 = check(data, dir, false, true, true);
+  expect(level1.gaps.map(issue => issue.code)).not.toContain(code);
+  expect(level1.stakeholder_agenda?.Management.map(issue => issue.code)).not.toContain(code);
+});
+
+test('audit warns for suite names and accepts specific remote access workloads and portals', () => {
+  const dir = sample('remote-suites');
+  const suites = ['Microsoft 365 (GCC High)', 'M365', 'Office 365 E3', 'O365', 'Google Workspace', 'GWS'];
+  const components = [
+    'Microsoft 365 Exchange', 'M365 SharePoint', 'Office 365 OneDrive', 'O365 Teams', 'M365 Entra',
+    'M365 Intune', 'M365 Defender', 'M365 Purview', 'Microsoft 365 Admin Center',
+    'Google Workspace Gmail', 'Google Workspace Drive', 'Google Workspace Meet', 'Workspace Admin', 'NinjaOne RMM',
+  ];
+  save(dir, {
+    ...remoteEnvironment,
+    remote_access_methods: [...suites, ...components].map((name, index) => ({
+      ...sharepoint, id: `method-${index}`, name,
+    })),
+  });
+  const warnings = check(data, dir, false, false).warnings.filter(issue => issue.code === 'remote_access_suite_blob');
+  expect(warnings).toHaveLength(suites.length);
+  for (const [index, name] of suites.entries()) {
+    expect(warnings[index].message).toContain(`"method-${index}" (${name})`);
+    expect(warnings[index].message).toContain('individual workloads and admin portals');
+  }
+});
+
+test('audit flags N/A only when remote access facts indicate the Level 2 objective applies', () => {
+  const dir = sample('remote-na');
+  const ids = ['3.1.12[a]', '3.1.15[a]', '3.7.5[a]'];
+  const falseNa = (level1 = false) => {
+    const result = check(data, dir, false, true, level1);
+    const gaps = result.gaps.filter(issue => issue.code === 'remote_access_false_na');
+    expect(result.stakeholder_agenda?.IT.filter(issue => issue.code === 'remote_access_false_na')).toEqual(gaps);
+    return gaps.map(issue => issue.objective_id);
+  };
+  save(dir, { ...remoteEnvironment, remote_access_methods: [{ ...sharepoint, audience: 'both', maintenance: true }] });
+  expect(falseNa()).toEqual([]);
+
+  for (const [index, id] of ids.entries()) {
+    const patch = index % 2 ? { status: 'implemented', responsibility: 'na' } : { status: 'na', responsibility: 'osc' };
+    setObjective(data, id, dir, { ...patch, narrative: 'Recorded as N/A during discovery.' }, false, false);
+  }
+  expect(falseNa()).toEqual(ids);
+  expect(falseNa(true)).toEqual([]);
+  save(dir, { ...remoteEnvironment, remote_access_methods: [{ ...sharepoint, audience: 'privileged_only' }] });
+  expect(falseNa()).toEqual(ids.slice(0, 2));
+  save(dir, { ...remoteEnvironment, remote_access_methods: [sharepoint] });
+  expect(falseNa()).toEqual(ids.slice(0, 1));
+  save(dir, { ...remoteEnvironment, flows: [externalFlow] });
+  expect(falseNa()).toEqual(ids.slice(0, 1));
+  save(dir, remoteEnvironment);
+  expect(falseNa()).toEqual([]);
+});
 
 test('all scenarios have valid links and only guidance carries summaries', () => {
   const ids = new Set(data.controls.flatMap((c) => c.objectives.map((o) => o.objective_id)));

@@ -42,6 +42,11 @@ export function schema(type?: string) {
           cmvp_cert_number:'EXAMPLE', cmvp_status:'active', fips_mode_verified:true }],
         flows:[{from:'pc',to:'cloud',data_type:'drawing',medium:'Internet',encrypted:true,
           custody:'Engineering',storage:'Library',disposal:'Controlled deletion'}],
+        remote_access_methods:[{
+          id:'sharepoint-online', name:'SharePoint Online (GCC High)', category:'cloud_saas',
+          audience:'non_privileged', access_point:'Entra ID Conditional Access', encryption:'TLS 1.2 or later',
+          maintenance:false,
+        }],
       }],
     };
   }

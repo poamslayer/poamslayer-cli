@@ -184,6 +184,22 @@ export function flowIssues(env: Environment) {
   });
 }
 
+export function hasExternalAccessSignals(env: Environment) {
+  return Object.values(env.control_planes).some((plane) =>
+    plane.provider_type !== undefined || plane.categories.some((category) => ['csp', 'esp_msp'].includes(category)),
+  ) || (env.flows ?? []).some((flow) => flow.external === true);
+}
+
+export function remoteAccessSuiteWarnings(methods: NonNullable<Environment['remote_access_methods']>) {
+  const suite = /\b(?:microsoft[\s-]*365|m365|office[\s-]*365|o365|google[\s-]+workspace|gws)\b/i;
+  const workload = /\b(?:exchange|sharepoint|onedrive|teams|entra|intune|defender|purview|admin|gmail|drive|meet)\b/i;
+  return methods.filter(({ name }) => suite.test(name) && !workload.test(name)).map(({ id, name }) => ({
+    code: 'remote_access_suite_blob',
+    file: 'environment.yaml',
+    message: `Remote access method "${id}" (${name}) names a bundled suite. Inventory individual workloads and admin portals in remote_access_methods.`,
+  }));
+}
+
 export function poamIssues(env: Environment, now = today()) {
   return (env.poams ?? []).flatMap((p) => {
     const start = p.conditional_status_date;

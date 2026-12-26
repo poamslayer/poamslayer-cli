@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 import { expect, test } from 'vitest';
+import { parseDocument } from 'yaml';
 import type { check } from '../src/check.js';
 import type { ObjectiveState } from '../src/workspace-schema.js';
 
@@ -176,8 +177,32 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
     // The two fully implemented controls, 3.1.8 and 3.6.3, restore a point each.
     expect(second.sprs).toMatchObject({ score: -201, deductions: 311 });
 
+    const emptySsp = run<{ path: string }>(['render', 'ssp', '--out', join(dir, 'empty-inventory.md')]);
+    expect(readFileSync(emptySsp.path, 'utf8')).not.toContain('Permitted Remote Access Methods');
+    const environmentPath = join(workspace, 'environment.yaml');
+    const environment = parseDocument(readFileSync(environmentPath, 'utf8'));
+    environment.set('remote_access_methods', [{
+      id: 'sharepoint',
+      name: 'SharePoint Online',
+      category: 'cloud_saas',
+      audience: 'non_privileged',
+      access_point: 'Entra ID',
+      encryption: 'TLS 1.2',
+      maintenance: false,
+    }, {
+      id: 'vendor-support',
+      name: 'Vendor Support VPN',
+      category: 'vendor_support',
+      audience: 'privileged_only',
+      access_point: 'Support gateway',
+      encryption: 'TLS 1.3',
+      maintenance: true,
+    }]);
+    writeFileSync(environmentPath, environment.toString());
+
     for (const [target, format, expected] of [
       ['ssp', 'md', [customer, erp, 'cad-server', plannedLock]],
+      ['ssp', 'html', [customer, erp, 'cad-server', plannedLock]],
       ['ssp', 'docx', [customer, erp, 'cad-server', '15 minutes']],
       ['ssp', 'pdf', [customer, erp, 'cad-server', '15 minutes']],
       ['evidence-matrix', 'html', [customer, 'href="../evidence/01-AC-Access-Control/signed%20access%20requests.txt"']],
@@ -197,6 +222,14 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
       if (target === 'ssp') {
         expect(content).toContain('CMMC Level 2 Asset Categorization Table');
         expect(content).toContain('Scope Category');
+        for (const value of ['Permitted Remote Access Methods', 'SharePoint', 'TLS 1.2', 'TLS 1.3', '(3.1.14)', '(3.1.13)', '(3.7.5)']) {
+          expect(content, `ssp.${format}`).toContain(value);
+        }
+        if (format === 'md') {
+          expect(content).toContain('| ID | Name | Category | Audience | Access Point (3.1.14) | Encryption (3.1.13) | Nonlocal Maintenance (3.7.5) |');
+          expect(content).toContain('| Entra ID | TLS 1.2 | No |');
+          expect(content).toContain('| Support gateway | TLS 1.3 | Yes |');
+        }
         expect(content).not.toMatch(/\([ESI](?:\/[ESI])*\)|Conformity:/);
       }
       if (target === 'evidence-matrix' && format === 'html') {
