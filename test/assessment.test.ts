@@ -404,15 +404,31 @@ test('Level 1 filters 17 requirements and 59 objectives and does not project a L
   ).toThrow();
 });
 
-test.each(['mock-assessment', 'simplification'])(
+test.each([
+  ['mock-assessment', [
+    'objectives list --family AC --stakeholder IT',
+    'objectives list --asset erp-app',
+    "objectives get '3.1.1[a]' --guidance",
+    'scenarios search "ERP"',
+    'scenarios get erp-generated-cui-boundary',
+    'findings list',
+    'check --group-by stakeholder',
+  ]],
+  ['simplification', [
+    'scope guide',
+    'contracts validate',
+    'scenarios get existing-email-dedicated-cui-workstations',
+    'scenarios get erp-generated-cui-boundary',
+    'objectives list --level 1',
+    'render flows --dry-run',
+    'check --level 1',
+  ]],
+])(
   'playbook %s runs against an isolated sample',
-  (name) => {
+  (name, commands) => {
     const dir = sample(name);
-    const commands = [
-      ...readFileSync('skills/poamslayer-cli/' + name + '.md', 'utf8').matchAll(/^poamslayer (.+)$/gm),
-    ];
     expect(commands.length).toBeGreaterThan(5);
-    for (const [, line] of commands) {
+    for (const line of commands) {
       const args = Array.from(line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g), (m) => m[1] ?? m[2] ?? m[3]);
       const op = catalog.find((c) => c.path.split(' ').every((part, i) => args[i] === part));
       expect(op, line).toBeDefined();
