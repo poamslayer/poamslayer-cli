@@ -1,13 +1,26 @@
 import { closeSync, lstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDocument } from 'yaml';
+import { canonicalJson, normalizeAssetKind } from './domain.js';
 import { environmentSchema, type Environment } from './workspace-schema.js';
 import { evidenceFile, readYaml } from './workspace-read.js';
 import { contract, review } from './registers.js';
 
+type Asset = Environment['assets'][number];
+type Plane = Environment['control_planes'][string];
+
+function assetFacts(asset: Asset) {
+  const { name: _name, description: _description, ...security } = asset;
+  return security;
+}
+
+function planeFacts(plane: Plane) {
+  return { ...plane, categories: [...plane.categories].sort() };
+}
+
 export function advisories(env: Environment, workspace: string) {
   const planes = Object.entries(env.control_planes);
-  const vpn = planes.filter(([, p]) => p.categories.includes('vpn_remote')).map(([id]) => id);
+  const vpn = planes.filter(([, p]) => p.categories.includes('vpn_remote')).map(([id]) => id).sort();
   function ask(
     rule: string,
     asset: string,
@@ -19,8 +32,9 @@ export function advisories(env: Environment, workspace: string) {
   ) {
     const id = rule + ':' + asset;
     const prior = env.reviews?.[id];
+    const fingerprint = canonicalJson(facts);
     const current =
-      prior?.facts === JSON.stringify(facts) && prior.evidence.every((path) => evidenceFile(workspace, path))
+      prior?.facts === fingerprint && prior.evidence.every((path) => evidenceFile(workspace, path))
         ? prior
         : undefined;
     if (current?.status === 'answered' || current?.status === 'excluded') return [];
@@ -45,7 +59,7 @@ export function advisories(env: Environment, workspace: string) {
       ? ask(
           'technician',
           id,
-          p,
+          planeFacts(p),
           'How are shared or service account actions tied to individual technicians and revoked?',
           'Session or job ID, technician roster and revocation test',
           'attribute-actions-logged-as-service-account',
@@ -53,59 +67,61 @@ export function advisories(env: Environment, workspace: string) {
       : [],
   );
   for (const a of env.assets) {
-    const scoped = ['cui', 'spa'].includes(a.scope_category);
-    if (a.type === 'cnc' || a.specialized_type === 'ot')
+    const scoped = a.scope_category === 'cui' || a.scope_category === 'spa';
+    const kind = normalizeAssetKind(a.type);
+    const facts = assetFacts(a);
+    if (kind === 'cnc' || a.specialized_type === 'ot')
       results.push(
         ...ask(
           'cnc',
           a.id,
-          a,
+          facts,
           'How do NC programs reach the machine, who has custody and where do copies remain?',
           'Transfer log, media custody record and deletion check',
           '3.8.1, 3.8.3 and 3.8.7',
           'Physical',
         ),
       );
-    if (scoped && a.type === 'printer')
+    if (scoped && kind === 'printer')
       results.push(
         ...ask(
           'print',
           a.id,
-          a,
+          facts,
           'Which enclave queues, release controls, storage and destruction steps protect print jobs?',
           'Queue configuration, release test and destruction log',
           'printing-cui-from-virtual-enclave',
           'Physical',
         ),
       );
-    if (scoped && a.app_rbac === 'local' && ['erp', 'cui_application', 'application', 'saas_app'].includes(a.type))
+    if (scoped && a.app_rbac === 'local' && kind === 'cui_application')
       results.push(
         ...ask(
           'erp',
           a.id,
-          a,
+          facts,
           'Where do ERP indexes, exports and backups go, and how are local accounts revoked?',
           'Data map, role export and termination test',
           'erp-generated-cui-boundary',
         ),
       );
-    if (a.scope_category === 'out_of_scope' || a.type === 'vlan')
+    if (a.scope_category === 'out_of_scope' || kind === 'vlan')
       results.push(
         ...ask(
           'separation',
           a.id,
-          a,
+          facts,
           'Which paths are allowed or denied and who owns firewall exceptions?',
           'Rules, exception owners, test results and firewall logs',
           'prove-cui-printer-management-guest-vlan-boundaries',
         ),
       );
-    if (scoped && /^servers?$/.test(a.type) && vpn.length)
+    if (scoped && kind === 'server' && vpn.length)
       results.push(
         ...ask(
           'vpn',
           a.id,
-          { server: a, vpn },
+          { server: facts, vpn },
           'How is console MFA tested separately from network MFA, including interactive emergency accounts?',
           'Console and VPN login results for regular and emergency administrators',
           'vpn-rdp-mfa-server-console',
@@ -161,7 +177,7 @@ export function updateRegister(
       const finding = advisories({ ...env, reviews: undefined }, dir).find((f) => f.id === id);
       if (!finding) throw new Error('Unknown or inactive finding.');
       before = env.reviews?.[id];
-      after = review.parse({ ...patch, facts: JSON.stringify(finding.triggering_facts) });
+      after = review.parse({ ...patch, facts: canonicalJson(finding.triggering_facts) });
       if (after.evidence.some((path) => !evidenceFile(dir, path)))
         throw new Error('Missing workspace review evidence.');
       doc.setIn([kind, id], after);

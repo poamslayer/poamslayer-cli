@@ -391,7 +391,7 @@ test('control-plane resolver flags standalone, manual, missing EDR and missing l
   ];
   for (const [id, reason] of cases) {
     expect(resolve(objective(id)).exceptions, id).toContainEqual({
-      asset_id: 'cad-server', reason: expect.stringContaining(reason), status: 'planned', mechanism: '',
+      asset_id: 'cad-server', key: reason.replace(/\s+/g, ''), reason: expect.stringContaining(reason), status: 'planned', mechanism: '',
     });
   }
   expect(resolve(objective('3.1.10[a]')).exceptions).toEqual([]);
@@ -404,6 +404,7 @@ test('control-plane resolver keeps local application RBAC visible even with SSO'
     expect(state.mechanism).toContain('Microsoft Entra ID');
     expect(state.exceptions).toContainEqual({
       asset_id: 'app-1',
+      key: 'app_rbac:local',
       reason: expect.stringContaining('app_rbac: local'),
       mechanism: '',
       status: 'planned',
@@ -436,13 +437,16 @@ test('scope limits SPA objectives and audits risk treatment and separation witho
   const template = environment.assets.find(asset => asset.id === 'cad-server')!;
   environment.assets.push(
     { ...template, id: 'spa', scope_category: 'spa' },
-    { ...template, id: 'crma', scope_category: 'crma', risk_policy: 'Office access policy' },
-    { ...template, id: 'cnc', scope_category: 'specialized', specialized_type: 'ot', risk_policy: ' ' },
-    { ...template, id: 'guest-wifi', scope_category: 'out_of_scope', separation: '' },
+    { id: 'crma', type: 'server', scope_category: 'crma', risk_policy: 'Office access policy' },
+    { id: 'cnc', type: 'server', scope_category: 'specialized', specialized_type: 'ot', risk_policy: ' ' },
+    { id: 'guest-wifi', type: 'server', scope_category: 'out_of_scope', separation: '' },
   );
   expect(environmentSchema.safeParse(environment).success).toBe(true);
   expect(environmentSchema.safeParse({
     ...environment, assets: [{ ...template, specialized_type: 'ot' }],
+  }).success).toBe(false);
+  expect(environmentSchema.safeParse({
+    ...environment, assets: [{ ...template, id: 'bad-oos', scope_category: 'out_of_scope' }],
   }).success).toBe(false);
   const resolveObjective = createResolver(environment);
   expect(resolveObjective(objective('3.5.3[b]')).exceptions.map(row => row.asset_id)).toEqual(['cad-server', 'spa']);

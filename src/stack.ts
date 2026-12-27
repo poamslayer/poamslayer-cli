@@ -1,4 +1,4 @@
-import { stakeholder } from './check.js';
+import { stakeholder } from './domain.js';
 import { roleSchema, type Dataset, type Objective, type Profiles, type Role } from './data.js';
 
 const presets = new Map([
@@ -76,9 +76,10 @@ export function stack(data: Dataset, products: MatchedProducts, filter?: Role) {
   const requiredOdps: { objective_id: string; odp_parameter: string }[] = [];
   const objectives = data.controls.flatMap(control => control.objectives.flatMap(objective => {
     const { objective_id, control_title, pptdf, roles, odp_required, odp_parameter } = objective;
-    const matches = products.flatMap(({ product, categories }) => categories.flatMap(category =>
-      Object.hasOwn(roles, category) ? [{ product, category, role: roles[category] }] : [],
-    ));
+    const matches = products.flatMap(({ product, categories }) => categories.flatMap(category => {
+      const role = roles[category];
+      return role ? [{ product, category, role }] : [];
+    }));
     const row = { objective_id, control_title, objective_text: objective.objective_text, stakeholder: stakeholder(objective), pptdf };
     if (pptdf.includes('Technology') && !matches.some(match => match.role === 'E')) {
       gaps.push({ ...row, sprs_points: control.sprsPoints, poam_eligible: control.poamEligible });

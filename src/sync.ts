@@ -3,14 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { loadProfiles, type Dataset } from './data.js';
 import { controlFile, loadWorkspace } from './workspace-read.js';
 import { writeControls } from './control-write.js';
-import { createResolver } from './resolver.js';
+import { createResolver, exceptionKey } from './resolver.js';
 import type { ControlState, ObjectiveState } from './workspace-schema.js';
 
 type Exception = ObjectiveState['exceptions'][number];
-
-function exceptionKey({ reason }: Exception) {
-  return reason.match(/\(([^()]+)\)$/)?.[1] ?? reason;
-}
 
 function reconcileExceptions(before: Exception[], required: Exception[]) {
   const unused = new Set(before);
@@ -19,11 +15,12 @@ function reconcileExceptions(before: Exception[], required: Exception[]) {
     const candidates = [...unused].filter(item => item.asset_id === expected.asset_id);
     const match = candidates.find(item => exceptionKey(item) === exceptionKey(expected))
       ?? (candidates.length === 1 && required.filter(item => item.asset_id === expected.asset_id).length === 1
+        && !candidates[0].key
         && !/^(Separate mechanism required|Document application-level permissions) \(/.test(candidates[0].reason)
         ? candidates[0] : undefined);
     if (match) {
       unused.delete(match);
-      return match;
+      return expected.key && !match.key ? { ...match, key: expected.key } : match;
     }
     added++;
     return expected;

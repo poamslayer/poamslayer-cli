@@ -7,6 +7,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { stringify } from 'yaml';
 import type { Dataset } from './data.js';
+import { defaultPlaneSlots } from './domain.js';
 import { createResolver } from './resolver.js';
 import type { MatchedProducts } from './stack.js';
 import { controlSchema, environmentSchema, type Environment } from './workspace-schema.js';
@@ -20,15 +21,7 @@ const cuiPlatforms = new Map([
 
 function starterEnvironment(client: string, products: MatchedProducts, sample: boolean, preset?: string) {
   const controlPlanes: Record<string, Plane> = Object.create(null);
-  const slots = {
-    idp: 'idp_directory',
-    mdm: 'mdm_endpoint_cfg',
-    edr: 'edr_av',
-    siem: 'siem_logging',
-    firewall: 'firewall_ngfw',
-    csp: 'csp',
-    policy: 'policy_sop',
-  };
+  const slots = defaultPlaneSlots;
 
   // A multi-purpose product can govern more than one dependency. Keep every
   // selected product available, including alternatives to the default planes.

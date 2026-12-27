@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { componentCategorySchema } from './domain.js';
 
 export const text = z.string().trim().min(1);
 const list = z.array(text).min(1);
@@ -22,7 +23,7 @@ export const objective = z.object({
   odp_required: z.boolean(),
   odp_parameter: z.string(),
   target_assets: list,
-  roles: z.record(text, roleSchema).refine(r => Object.keys(r).length > 0),
+  roles: z.partialRecord(componentCategorySchema, roleSchema).refine(r => Object.keys(r).length > 0),
 }).refine(o => o.odp_required ? !!o.odp_parameter.trim() : o.odp_parameter === '', 'Invalid ODP parameter');
 
 export const metadata = z.object({
@@ -60,7 +61,7 @@ export const dataset = z.object({
     rows.length === 320 && new Set(rows.map(o => o.objective_id)).size === 320;
 }, 'Expected 110 distinct controls, 14 domains and 320 distinct objectives');
 
-export const profiles = z.record(text, list).refine(p => !!p['Microsoft Defender for Endpoint']);
+export const profiles = z.record(text, z.array(componentCategorySchema).min(1)).refine(p => !!p['Microsoft Defender for Endpoint']);
 export const matrix = z.array(objective).length(320);
 
 export type Dataset = z.infer<typeof dataset>;

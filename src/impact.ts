@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { sep } from 'node:path';
 import { parse } from 'yaml';
 import type { Dataset } from './data.js';
+import { normalizeAssetKind } from './domain.js';
 import { controlSchema, environmentSchema, type Environment } from './workspace-schema.js';
 import { controlFile } from './workspace-read.js';
 import { createResolver } from './resolver.js';
@@ -25,7 +26,7 @@ export function impact(data: Dataset, workspace: string, from: string, to: strin
     (id) => changed(a.control_planes[id], b.control_planes[id]),
   );
   const planes = plane_ids.flatMap((id) => [a.control_planes[id], b.control_planes[id]].filter(Boolean));
-  const categories = new Set(planes.flatMap((p) => p.categories));
+  const categories = new Set<string>(planes.flatMap((p) => p.categories));
   const boundary =
     changed(a.customer.boundary, b.customer.boundary) ||
     changed(a.flows, b.flows) ||
@@ -33,7 +34,7 @@ export function impact(data: Dataset, workspace: string, from: string, to: strin
       (id) =>
         left.get(id)?.scope_category !== right.get(id)?.scope_category ||
         left.get(id)?.type !== right.get(id)?.type ||
-        right.get(id)?.type === 'facility',
+        normalizeAssetKind(right.get(id)?.type ?? '') === 'facility',
     ) ||
     plane_ids.some((id) => {
       const old = a.control_planes[id],

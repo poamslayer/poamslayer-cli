@@ -1,7 +1,16 @@
-import { validationFields, evidence, registers } from './registers.js';
+import { validationFields, validateProviderFields, evidence, registers } from './registers.js';
 import { z } from 'zod';
 import { controlId, objectiveId, pptdf, text } from './data.js';
+import {
+  componentCategorySchema,
+  dependencies,
+  normalizeAssetKind,
+  statusResponsibilityError,
+  type Dependency,
+} from './domain.js';
 import { scopeCategories, specializedTypes } from './scope.js';
+
+export { dependencies, type Dependency };
 
 const plane = z.strictObject({
   scope_category: z.enum(['spa', 'cui']).default('spa'),
@@ -10,17 +19,8 @@ const plane = z.strictObject({
   product: text,
   instance: text.optional(),
   fedramp_level: text.optional(),
-  categories: z.array(text).min(1),
+  categories: z.array(componentCategorySchema).min(1),
 });
-
-export const dependencies = {
-  auth_via: 'standalone',
-  managed_by: 'manual',
-  protected_by: 'none',
-  logs_to: 'none',
-} as const;
-
-export type Dependency = keyof typeof dependencies;
 
 const asset = z.strictObject({
   ...validationFields,
@@ -37,7 +37,7 @@ const asset = z.strictObject({
   managed_by: text.optional(),
   protected_by: text.optional(),
   logs_to: text.optional(),
-  app_rbac: text.optional(),
+  app_rbac: z.enum(['local', 'idp']).optional(),
   has_internal_storage: z.boolean().optional(),
 });
 
@@ -52,8 +52,12 @@ export const environmentSchema = z.strictObject({
   control_planes: z.record(text, plane),
   assets: z.array(asset),
 }).superRefine(({ assets, control_planes }, context) => {
+  for (const [planeId, entry] of Object.entries(control_planes)) {
+    validateProviderFields(entry, ['control_planes', planeId], context);
+  }
   const ids = new Set<string>();
   for (const [index, asset] of assets.entries()) {
+    validateProviderFields(asset, ['assets', index], context);
     if (ids.has(asset.id)) {
       context.addIssue({ code: 'custom', path: ['assets', index, 'id'], message: `Duplicate asset ID "${asset.id}"` });
     }
@@ -64,9 +68,43 @@ export const environmentSchema = z.strictObject({
         message: 'specialized_type requires scope_category: specialized',
       });
     }
+    if (asset.risk_policy !== undefined && asset.scope_category !== 'crma' && asset.scope_category !== 'specialized') {
+      context.addIssue({
+        code: 'custom', path: ['assets', index, 'risk_policy'],
+        message: 'risk_policy applies only to crma or specialized assets',
+      });
+    }
+    if (asset.separation !== undefined && asset.scope_category !== 'out_of_scope') {
+      context.addIssue({
+        code: 'custom', path: ['assets', index, 'separation'],
+        message: 'separation applies only to out_of_scope assets',
+      });
+    }
+    const scopedForControls = asset.scope_category === 'cui' || asset.scope_category === 'spa';
+    if (asset.app_rbac !== undefined && !scopedForControls) {
+      context.addIssue({
+        code: 'custom', path: ['assets', index, 'app_rbac'],
+        message: 'app_rbac applies only to cui or spa assets',
+      });
+    }
+    if (asset.has_internal_storage !== undefined && normalizeAssetKind(asset.type) !== 'printer') {
+      context.addIssue({
+        code: 'custom', path: ['assets', index, 'has_internal_storage'],
+        message: 'has_internal_storage applies only to printer assets',
+      });
+    }
     for (const dependency of Object.keys(dependencies) as Dependency[]) {
       const reference = asset[dependency];
-      if (reference !== undefined && reference !== dependencies[dependency] && !Object.hasOwn(control_planes, reference)) {
+      if (reference === undefined) continue;
+      if (!scopedForControls) {
+        context.addIssue({
+          code: 'custom',
+          path: ['assets', index, dependency],
+          message: `${dependency} applies only to cui or spa assets`,
+        });
+        continue;
+      }
+      if (reference !== dependencies[dependency] && !Object.hasOwn(control_planes, reference)) {
         context.addIssue({
           code: 'custom',
           path: ['assets', index, dependency],
@@ -82,7 +120,7 @@ const status = z.enum(['implemented', 'planned', 'inherited', 'shared', 'na']);
 const responsibility = z.enum(['osc', 'shared', 'inherited', 'na']);
 export const derivedFieldsSchema = z.strictObject({ mechanism: z.string(), responsibility });
 
-export const objectiveStateSchema = z.strictObject({
+const objectiveStateBaseSchema = z.strictObject({
   pptdf,
   responsibility: z.union([responsibility, z.literal('')]),
   auto_derived: derivedFieldsSchema.optional(),
@@ -98,17 +136,25 @@ export const objectiveStateSchema = z.strictObject({
   evidence: z.array(evidence),
   exceptions: z.array(z.strictObject({
     asset_id: text,
+    key: text.optional(),
     reason: text,
     mechanism: z.string(),
     status,
   })),
 });
 
+export const objectiveStateSchema = objectiveStateBaseSchema.superRefine((row, context) => {
+  const message = statusResponsibilityError(row.status, row.responsibility);
+  if (message) {
+    context.addIssue({ code: 'custom', path: ['status'], message });
+  }
+});
+
 const objectiveStates = z.record(objectiveId, objectiveStateSchema).refine(
   objectives => Object.keys(objectives).length > 0, 'Expected at least one objective',
 );
 
-export const objectivePatchSchema = objectiveStateSchema.omit({ pptdf: true, odp_required: true, auto_derived: true })
+export const objectivePatchSchema = objectiveStateBaseSchema.omit({ pptdf: true, odp_required: true, auto_derived: true })
   .extend({ responsibility }).partial();
 export const objectiveSetSchema = z.union([
   objectivePatchSchema,

@@ -89,12 +89,12 @@ test('environment schema and example publish a strict remote access register', (
 test('audit prompts for a Level 2 remote access inventory when the environment has external access indicators', () => {
   const dir = sample('remote-inventory');
   const code = 'uninventoried_remote_access';
-  const plane = { product: 'External service', scope_category: 'spa', categories: ['other'] } as const;
+  const plane = { product: 'External service', scope_category: 'spa' as const, categories: ['policy_sop' as const] };
   const indicators: Partial<Environment>[] = [
     { control_planes: { provider: { ...plane, categories: ['csp'] } } },
     { control_planes: { provider: { ...plane, categories: ['esp_msp'] } } },
     ...(['csp', 'esp', 'msp', 'mssp'] as const).map((provider_type) => ({
-      control_planes: { provider: { ...plane, categories: ['other'], provider_type } },
+      control_planes: { provider: { ...plane, categories: ['policy_sop' as const], provider_type } },
     })),
     { flows: [externalFlow] },
   ];
@@ -153,7 +153,7 @@ test('audit flags N/A only when remote access facts indicate the Level 2 objecti
   expect(falseNa()).toEqual([]);
 
   for (const [index, id] of ids.entries()) {
-    const patch = index % 2 ? { status: 'implemented', responsibility: 'na' } : { status: 'na', responsibility: 'osc' };
+    const patch = index % 2 ? { status: 'planned', responsibility: 'na' } : { status: 'na', responsibility: 'osc' };
     setObjective(data, id, dir, { ...patch, narrative: 'Recorded as N/A during discovery.' }, false, false);
   }
   expect(falseNa()).toEqual(ids);
@@ -254,7 +254,7 @@ test('evidence pairing, contradictory records, missing files and strict checks',
     ['3.11.3[a]', 'vuln_scan', 'remediation'],
     ['3.8.9[a]', 'backup_log', 'restore_test'],
     ['3.6.3[a]', 'ir_plan', 'exercise_report'],
-  ]) {
+  ] as const) {
     const a = {
       path: 'a',
       description: 'first',

@@ -1,7 +1,7 @@
 import { supplements } from './reports.js';
 import { evidenceIssues, evidenceStatus } from './assessment.js';
 import { dirname, relative, sep } from 'node:path';
-import { calculateSprs } from './check.js';
+import { calculateSprs, isNotApplicable } from './domain.js';
 import { evidenceFile } from './workspace-read.js';
 import type { WorkspaceControl } from './workspace-read.js';
 import { dependencies, type Dependency, type Environment, type ObjectiveState } from './workspace-schema.js';
@@ -90,7 +90,7 @@ function stripRoleTags(text: string) {
 function implementationStatement(record: ObjectiveState) {
   const narrative = stripRoleTags(record.narrative);
   if (!narrative) return 'Implementation Status: Open / Pending discovery';
-  if (record.status === 'na') return `Applicability Rationale: ${narrative}`;
+  if (isNotApplicable(record)) return `Applicability Rationale: ${narrative}`;
   const label = record.status === 'planned' || record.status === 'shared'
     ? 'Planned Implementation Statement' : 'Implementation Statement';
   return `${label}: ${narrative}`;

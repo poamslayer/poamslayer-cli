@@ -1,7 +1,8 @@
 import type { Environment } from './workspace-schema.js';
 import { evidenceFile, type WorkspaceControl } from './workspace-read.js';
 import { crmIssues, evidenceIssues, flowIssues, poamIssues, providers, validationIssues } from './assessment.js';
-import { calculateSprs } from './check.js';
+import { assetScopeIssues } from './check.js';
+import { calculateSprs, isNotApplicable, isProviderBacked } from './domain.js';
 import type { Block, DocumentContent } from './render-content.js';
 
 function section(text: string, headers: string[], rows: string[][]): Block[] {
@@ -41,7 +42,7 @@ export function supplements(env: Environment, controls: WorkspaceControl[]): Blo
   const crm = controls
     .flatMap(({ state }) =>
       Object.entries(state.objectives).flatMap(([id, r]) => {
-        if (![r.status, r.responsibility].some((x) => ['shared', 'inherited'].includes(x))) return [];
+        if (!isProviderBacked(r)) return [];
         const provider = env.control_planes[r.provider_ref ?? ''];
         return [
           [
@@ -104,7 +105,7 @@ export function registerRows(env: Environment) {
   const issues = poamIssues(env);
   return (env.poams ?? []).map(p => ({
     ...p,
-    issues: issues.filter(i => i.message.startsWith(p.control_id + ' ')).map(i => i.message),
+    issues: issues.filter(i => i.control_id === p.control_id).map(i => i.message),
   }));
 }
 
@@ -142,8 +143,8 @@ export function readiness(
   const rows = controls.flatMap(({ state }) => Object.entries(state.objectives));
   const evidence = rows.flatMap(([id, r]) => evidenceIssues(id, r, workspace));
   const broken = rows.flatMap(([, r]) => r.evidence).filter((e) => !evidenceFile(workspace, e.path));
-  const missing = rows.filter(([, r]) => r.status !== 'na' && !r.evidence.length).length;
-  const incomplete = rows.filter(([, r]) => r.status !== 'na' && (!r.narrative || !r.mechanism)).length;
+  const missing = rows.filter(([, r]) => !isNotApplicable(r) && !r.evidence.length).length;
+  const incomplete = rows.filter(([, r]) => !isNotApplicable(r) && (!r.narrative.trim() || !r.mechanism.trim())).length;
   const open = [...sprs.poam_eligible, ...sprs.poam_ineligible];
   const checks = [
     [
@@ -151,16 +152,10 @@ export function readiness(
       [env.cage_codes, env.assessment_type, env.affirming_official, env.certification_date].filter((v) => !v)
         .length,
     ],
-    ['SSP', incomplete + rows.filter(([, r]) => r.status === 'na' && !r.narrative).length],
+    ['SSP', incomplete + rows.filter(([, r]) => isNotApplicable(r) && !r.narrative.trim()).length],
     [
       'Asset Table',
-      env.assets.length
-        ? env.assets.filter(
-            (a) =>
-              (a.scope_category === 'out_of_scope' && !a.separation) ||
-              (['crma', 'specialized'].includes(a.scope_category) && !a.risk_policy),
-          ).length
-        : 1,
+      env.assets.length ? assetScopeIssues(env, controls).length : 1,
     ],
     ['Master Validation Table', validationIssues(env).length || Number(!Object.keys(env.control_planes).length)],
     ['CRMs', rows.flatMap(([, r]) => crmIssues(env, r, workspace)).length],

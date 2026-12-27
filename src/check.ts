@@ -1,43 +1,14 @@
 import { advisories, pendingContracts } from './discovery.js';
 import { validationIssues, crmIssues, evidenceIssues, flowIssues, hasExternalAccessSignals, poamIssues, remoteAccessSuiteWarnings } from './assessment.js';
-import type { Environment } from './workspace-schema.js';
+import { calculateSprs, isNotApplicable, stakeholder, type Stakeholder } from './domain.js';
+import type { Environment, ObjectiveState } from './workspace-schema.js';
 import { resolve } from 'node:path';
-import type { Dataset, Objective } from './data.js';
+import type { Dataset } from './data.js';
 import { sspBoundaryObjective } from './scope.js';
-import { createResolver } from './resolver.js';
+import { createResolver, exceptionKey } from './resolver.js';
 import { controlFile, evidenceFile, loadWorkspace, type WorkspaceControl } from './workspace-read.js';
-import type { ObjectiveState } from './workspace-schema.js';
 
-const closedStatuses = new Set(['implemented', 'inherited', 'na']);
-
-export function calculateSprs(controls: WorkspaceControl[], encryption?: Environment['cui_encryption']) {
-  const open = controls.flatMap(({ control, state }) => {
-    const exception = control.id === '3.13.11' && encryption === 'non_fips';
-    const encryptionMiss = control.id === '3.13.11' && (exception || encryption === 'none');
-    const objectives = Object.entries(state.objectives)
-      .filter(([, objective]) => encryptionMiss || !closedStatuses.has(objective.status)).map(([id]) => id);
-    return objectives.length ? [{
-      control_id: control.id,
-      cmmc_id: control.cmmcId,
-      title: control.title,
-      deduction: exception ? 3 : control.sprsPoints ?? 0,
-      eligibility: exception || control.poamEligible,
-      open_objectives: objectives,
-    }] : [];
-  });
-  const deductions = open.reduce((total, control) => total + control.deduction, 0);
-  const score = 110 - deductions;
-  const prohibited = new Set(['3.1.20','3.1.22','3.12.4','3.10.3','3.10.4','3.10.5']);
-  const blocking_controls = open.filter(c => prohibited.has(c.control_id) ||
-    (c.deduction > 1 && !(c.control_id === '3.13.11' && c.deduction === 3))).map(c => c.control_id);
-  return {
-    score, blocking_controls, conditional_eligible: score >= 88 && !blocking_controls.length,
-    below_threshold: score < 88,
-    deductions,
-    poam_eligible: open.filter(control => control.eligibility === true),
-    poam_ineligible: open.filter(control => control.eligibility !== true),
-  };
-}
+export { calculateSprs, stakeholder };
 
 function unresolvedOdp(value: string) {
   const normalized = value.trim().toLowerCase().replace(/^[\s"'([{]+|[\s"')\]}.!?]+$/g, '');
@@ -45,14 +16,29 @@ function unresolvedOdp(value: string) {
     || /^[-–—?]+$/.test(normalized);
 }
 
-type Issue = { provider_ref?: string; objective_ids?: string[]; severity?: string; code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
-type Stakeholder = 'IT' | 'HR' | 'Physical' | 'Management';
+export type Issue = { provider_ref?: string; objective_ids?: string[]; severity?: string; code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
 
-export function stakeholder(objective: Objective): Stakeholder {
-  if (objective.family === '3.10' || objective.pptdf.includes('Facility')) return 'Physical';
-  if (objective.family === '3.9' || objective.family === '3.2') return 'HR';
-  if (objective.pptdf.includes('Technology')) return 'IT';
-  return 'Management';
+export function assetScopeIssues(environment: Environment, controls: WorkspaceControl[]): Issue[] {
+  const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
+  const issues: Issue[] = [];
+  for (const asset of environment.assets) {
+    const base = { file: 'environment.yaml', asset_id: asset.id };
+    if (asset.scope_category === 'crma' || asset.scope_category === 'specialized') {
+      if (!asset.risk_policy?.trim()) issues.push({
+        ...base, code: 'missing_risk_policy',
+        message: `Which contractor risk-based policy or procedure governs ${asset.id}?`,
+      });
+      if (ssp && !ssp.state.objectives[sspBoundaryObjective].target_assets.includes(asset.id)) issues.push({
+        ...base, file: controlFile(ssp.control), objective_id: sspBoundaryObjective,
+        code: 'missing_ssp_asset', message: `Include ${asset.id} and its treatment in the SSP boundary.`,
+      });
+    }
+    if (asset.scope_category === 'out_of_scope' && !asset.separation?.trim()) issues.push({
+      ...base, code: 'missing_boundary_separation',
+      message: `How is ${asset.id} physically or logically separated from CUI assets?`,
+    });
+  }
+  return issues;
 }
 
 function pitfalls(id: string, state: ObjectiveState) {
@@ -70,7 +56,7 @@ function pitfalls(id: string, state: ObjectiveState) {
   if ((id === '3.1.10[b]' || id === '3.1.10[c]') && /\bentra(?: id)?\b/i.test(material) && !endpoint.test(material)) {
     results.push('Document the endpoint configuration enforcing session lock or pattern hiding, such as an Intune profile or GPO.');
   }
-  if ((state.status === 'na' || state.responsibility === 'na') && !state.narrative.trim()) {
+  if (isNotApplicable(state) && !state.narrative.trim()) {
     results.push('Document why this objective is not applicable to the system boundary.');
   }
   return results;
@@ -127,24 +113,8 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
     }
   }
   const providerGaps = new Map<string, Issue & { objective_ids: string[] }>();
-  const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
-  for (const asset of level1 ? [] : environment?.assets ?? []) {
-    const base = { file: 'environment.yaml', asset_id: asset.id };
-    const scopeIssues: Issue[] = [];
-    if (asset.scope_category === 'crma' || asset.scope_category === 'specialized') {
-      if (!asset.risk_policy?.trim()) scopeIssues.push({
-        ...base, code: 'missing_risk_policy',
-        message: `Which contractor risk-based policy or procedure governs ${asset.id}?`,
-      });
-      if (ssp && !ssp.state.objectives[sspBoundaryObjective].target_assets.includes(asset.id)) scopeIssues.push({
-        ...base, file: controlFile(ssp.control), objective_id: sspBoundaryObjective,
-        code: 'missing_ssp_asset', message: `Include ${asset.id} and its treatment in the SSP boundary.`,
-      });
-    }
-    if (asset.scope_category === 'out_of_scope' && !asset.separation?.trim()) scopeIssues.push({
-      ...base, code: 'missing_boundary_separation',
-      message: `How is ${asset.id} physically or logically separated from CUI assets?`,
-    });
+  if (environment && !level1) {
+    const scopeIssues = assetScopeIssues(environment, controls);
     gaps.push(...scopeIssues);
     if (groupByStakeholder) agenda.IT.push(...scopeIssues);
   }
@@ -161,15 +131,16 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         if (groupByStakeholder && addToAgenda) agenda[contact].push(entry);
       }
 
+      const notApplicable = isNotApplicable(row);
       const applicability = remoteAccessApplicability.get(id);
-      if (applicability && (row.status === 'na' || row.responsibility === 'na')) gap({
+      if (applicability && notApplicable) gap({
         code: 'remote_access_false_na',
         message: `${applicability} Review the N/A designation for ${id}.`,
       }, 'IT');
 
       const resolved = resolveObjective?.(objective);
       const missingOdp = row.odp_required && unresolvedOdp(row.odp_value);
-      const missingMechanism = row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim();
+      const missingMechanism = !notApplicable && !row.mechanism.trim();
       const combine = missingOdp && missingMechanism;
       const contact = stakeholder(objective);
       if (missingOdp) {
@@ -179,7 +150,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       if (missingMechanism) {
         gap({ code: 'missing_mechanism', message: `How is this requirement met? ${objective.objective_text}` }, contact, !combine);
       }
-      if (objective.pptdf.includes('Technology') && row.status !== 'na' && row.responsibility !== 'na'
+      if (objective.pptdf.includes('Technology') && !notApplicable
         && resolved?.supporting_only && row.mechanism.trim() === resolved.mechanism) {
         gap({
           code: 'supporting_mechanism_only',
@@ -207,8 +178,10 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       for (const expected of requiredExceptions) {
         const matching = row.exceptions.filter(exception => exception.asset_id === expected.asset_id);
         const sameAsset = requiredExceptions.filter(exception => exception.asset_id === expected.asset_id);
-        const reason = expected.reason.match(/\(([^()]+)\)$/)?.[1] ?? expected.reason;
-        const documented = sameAsset.length === 1 ? matching : matching.filter(exception => exception.reason.includes(reason));
+        const expectedKey = exceptionKey(expected);
+        const documented = sameAsset.length === 1
+          ? matching
+          : matching.filter(exception => exceptionKey(exception) === expectedKey);
         if (documented.some(exception => exception.mechanism.trim())) continue;
         gap({
           code: documented.length ? 'undocumented_exception' : 'missing_exception',

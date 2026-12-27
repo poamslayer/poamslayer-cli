@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { dataset, type Dataset } from './data.js';
+import { assetKindAliases, categoriesByDependency, componentCategoryList, workspaceCategories } from './domain.js';
 import { controlSchema, dependencies, environmentSchema, objectiveSetBatchSchema, objectiveSetSchema } from './workspace-schema.js';
-import { categoriesByDependency, workspaceCategories } from './resolver.js';
 import { scopeCategories } from './scope.js';
 
 const dependencyExamples = {
@@ -31,6 +31,8 @@ export function schema(type?: string) {
         return [key, { categories, examples: dependencyExamples[dependency], exception_value: dependencies[dependency] }];
       })),
       workspace_categories: [...workspaceCategories],
+      component_categories: [...componentCategoryList],
+      asset_kinds: assetKindAliases,
       scope_categories: scopeCategories,
       examples: [{
         schema_version:1, customer:{ name:'Sample', boundary:'Engineering' }, itar:true,

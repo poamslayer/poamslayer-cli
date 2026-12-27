@@ -1,21 +1,17 @@
 import type { Objective, Role } from './data.js';
+import {
+  categoriesByDependency,
+  isGlobalPlane,
+  normalizeAssetKind,
+  workspaceCategories,
+  type ComponentCategory,
+} from './domain.js';
 import { sspBoundaryObjective } from './scope.js';
 import {
   dependencies, type Dependency, type Environment, type ObjectiveState,
 } from './workspace-schema.js';
 
-export const categoriesByDependency: Record<Dependency, string[]> = {
-  auth_via: ['idp_directory', 'mfa', 'pam_admin', 'app_rbac'],
-  managed_by: ['mdm_endpoint_cfg', 'patch_mgmt', 'disk_encryption', 'app_allowlist'],
-  protected_by: ['edr_av', 'vuln_mgmt', 'dns_web_filter'],
-  logs_to: ['siem_logging', 'esp_msp'],
-};
-
-export const workspaceCategories = [
-  'policy_sop', 'firewall_ngfw', 'vpn_remote', 'dns_web_filter', 'csp', 'dlp_info_prot',
-  'backup_recovery', 'cameras_alarms', 'hr_personnel', 'itam_cmdb', 'media_sanitization',
-  'network_switch', 'ntp_time', 'physical_access', 'training', 'wireless',
-] as const;
+export { categoriesByDependency, workspaceCategories };
 
 const spaControls = new Set(['3.1.1', '3.1.2', '3.1.5', '3.1.6', '3.1.7', '3.1.8']);
 const spaFamilies = new Set(['3.3', '3.4', '3.5', '3.7', '3.13', '3.14']);
@@ -37,27 +33,21 @@ const appExcludedControls = new Set([
 ]);
 const appExcludedObjectives = new Set(['3.1.1[f]', '3.5.2[c]', '3.5.3[b]']);
 
-function normalizedAssetKind(type: string) {
-  const lower = type.toLowerCase();
-  if (lower === 'workstations' || lower === 'workstation' || lower === 'laptop' || lower === 'desktop' || lower === 'vdi') return 'workstations';
-  if (lower === 'server' || lower === 'servers') return 'server';
-  if (lower === 'mobile_device' || lower === 'mobile') return 'mobile_device';
-  if (lower === 'cui_application' || lower === 'application' || lower === 'saas_app') return 'cui_application';
-  if (lower === 'firewall' || lower === 'network_device' || lower === 'switch' || lower === 'router') return 'network_appliance';
-  if (lower === 'printer' || lower === 'mfp') return 'printer';
-  return 'other';
-}
-
-function categoriesForAsset(asset: Asset, dependency: Dependency, objective: Objective): string[] {
+function categoriesForAsset(asset: Asset, dependency: Dependency, objective: Objective): ComponentCategory[] {
   const base = categoriesByDependency[dependency].filter(category =>
     category !== 'app_rbac' || !hasLocalRbac(asset),
   );
-  const kind = normalizedAssetKind(asset.type);
+  const kind = normalizeAssetKind(asset.type);
   const cid = objective.control_id;
   const oid = objective.objective_id;
 
   if (kind === 'workstations' || kind === 'server') {
     if (mobileOnlyControls.has(cid) || loggingInfraControls.has(cid)) return [];
+    return base;
+  }
+
+  if (kind === 'mobile_device') {
+    if (loggingInfraControls.has(cid)) return [];
     return base;
   }
 
@@ -100,9 +90,16 @@ function categoriesForAsset(asset: Asset, dependency: Dependency, objective: Obj
 
 type Plane = Environment['control_planes'][string];
 type Asset = Environment['assets'][number];
+type Exception = ObjectiveState['exceptions'][number];
 type ResolvedDependency =
   | { kind: 'plane'; plane_id: string; plane: Plane }
-  | { kind: 'exception'; reason: string };
+  | { kind: 'exception'; key: string; reason: string };
+
+export function exceptionKey(exception: Pick<Exception, 'key' | 'reason'>): string {
+  if (exception.key) return exception.key;
+  const parsed = exception.reason.match(/\(([^()]+)\)$/)?.[1];
+  return parsed ? parsed.replace(/\s+/g, '') : exception.reason;
+}
 
 export function resolveDependencies(environment: Environment) {
   return environment.assets.map(asset => {
@@ -111,7 +108,11 @@ export function resolveDependencies(environment: Environment) {
       const reference = asset[dependency];
       if (reference === undefined) continue;
       if (reference === dependencies[dependency]) {
-        links.set(dependency, { kind: 'exception', reason: `Separate mechanism required (${dependency}: ${reference})` });
+        links.set(dependency, {
+          kind: 'exception',
+          key: `${dependency}:${reference}`,
+          reason: `Separate mechanism required (${dependency}: ${reference})`,
+        });
       } else if (Object.hasOwn(environment.control_planes, reference)) {
         links.set(dependency, { kind: 'plane', plane_id: reference, plane: environment.control_planes[reference] });
       } else {
@@ -123,23 +124,20 @@ export function resolveDependencies(environment: Environment) {
 }
 
 function hasLocalRbac(asset: Asset) {
-  const kind = normalizedAssetKind(asset.type);
+  const kind = normalizeAssetKind(asset.type);
   return (kind === 'cui_application' || kind === 'printer') && asset.app_rbac === 'local';
 }
 
-function activeRoles(objective: Objective, categories: string[]) {
+function activeRoles(objective: Objective, categories: readonly ComponentCategory[]) {
   return categories.map(category => objective.roles[category])
-    .filter(role => role === 'E' || role === 'S' || role === 'I');
+    .filter((role): role is Role => role === 'E' || role === 'S' || role === 'I');
 }
 
 export function createResolver(environment: Environment) {
   const assets = resolveDependencies(environment);
   // Governance, boundary, facility, and workspace-scoped mechanisms apply across the workspace.
-  const globalCategories = new Set<string>(workspaceCategories);
-  const endpointCategories = new Set(categoriesByDependency.protected_by);
-  const globalPlanes = Object.values(environment.control_planes).filter(plane =>
-    plane.categories.some(category => globalCategories.has(category) && !endpointCategories.has(category)),
-  );
+  const globalCategories = new Set<ComponentCategory>(workspaceCategories);
+  const globalPlanes = Object.values(environment.control_planes).filter(plane => isGlobalPlane(plane.categories));
 
   return (objective: Objective) => {
     const mechanisms = new Map<string, Set<Role>>();
@@ -169,7 +167,7 @@ export function createResolver(environment: Environment) {
         if (!categories.length) continue;
         if (link.kind === 'exception') {
           if (technology && categories.some(category => objective.roles[category] === 'E')) {
-            exceptions.push({ asset_id: asset.id, reason: link.reason, mechanism: '', status: 'planned' });
+            exceptions.push({ asset_id: asset.id, key: link.key, reason: link.reason, mechanism: '', status: 'planned' });
           }
           continue;
         }
@@ -183,6 +181,7 @@ export function createResolver(environment: Environment) {
       if (hasLocalRbac(asset) && localRbacObjectives.has(objective.objective_id)) {
         exceptions.push({
           asset_id: asset.id,
+          key: 'app_rbac:local',
           reason: 'Document application-level permissions (app_rbac: local)',
           mechanism: '',
           status: 'planned',

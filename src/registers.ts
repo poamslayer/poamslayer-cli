@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { text, controlId } from './data.js';
+import { evidenceCadence, evidenceTypeSchema } from './domain.js';
 
 const date = z.iso.date();
 const answer = z.union([z.boolean(), z.literal('unknown')]);
@@ -89,16 +90,69 @@ export const review = z.strictObject({
   evidence: z.array(text).min(1),
   facts: text,
 });
+export type ValidationFields = {
+  fedramp_status?: 'authorized' | 'equivalency_boe' | 'none';
+  marketplace_id?: string;
+  boe_reviewed_at?: string;
+  boe_3pao?: string;
+  boe_parts?: Record<string, string | undefined>;
+  cmvp_status?: 'active' | 'historical' | 'missing';
+  fips_mode_verified?: boolean | 'unknown';
+};
+
+export function validateProviderFields(
+  fields: ValidationFields,
+  basePath: (string | number)[],
+  context: z.RefinementCtx,
+) {
+  if (fields.fedramp_status === 'none') {
+    if (fields.marketplace_id !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: [...basePath, 'marketplace_id'],
+        message: 'marketplace_id cannot be set when fedramp_status is none',
+      });
+    }
+    for (const key of ['boe_reviewed_at', 'boe_3pao', 'boe_parts'] as const) {
+      if (fields[key] !== undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: [...basePath, key],
+          message: `${key} cannot be set when fedramp_status is none`,
+        });
+      }
+    }
+  }
+  if (fields.fedramp_status === 'authorized') {
+    for (const key of ['boe_reviewed_at', 'boe_3pao', 'boe_parts'] as const) {
+      if (fields[key] !== undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: [...basePath, key],
+          message: `${key} applies only when fedramp_status is equivalency_boe`,
+        });
+      }
+    }
+  }
+  if (fields.cmvp_status === 'missing' && fields.fips_mode_verified === true) {
+    context.addIssue({
+      code: 'custom',
+      path: [...basePath, 'fips_mode_verified'],
+      message: 'fips_mode_verified cannot be true when cmvp_status is missing',
+    });
+  }
+}
+
 export const evidence = z.strictObject({
   path: text,
   description: text,
   status: z.enum(['missing', 'collected', 'partial', 'verified', 'stale', 'contradictory']).optional(),
-  evidence_type: text.optional(),
+  evidence_type: evidenceTypeSchema.optional(),
   scope: text.optional(),
   collected_at: date.optional(),
   reviewer: text.optional(),
   test_outcome: text.optional(),
-  cadence: z.enum(['weekly', 'monthly', 'quarterly', 'annual']).optional(),
+  cadence: evidenceCadence.optional(),
 });
 export const registers = {
   contracts: z
@@ -111,7 +165,10 @@ export const registers = {
     .array(remoteAccessMethod)
     .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length, 'Duplicate remote access method ID')
     .optional(),
-  poams: z.array(poam).optional(),
+  poams: z
+    .array(poam)
+    .refine((rows) => new Set(rows.map((r) => r.control_id)).size === rows.length, 'Duplicate POA&M control ID')
+    .optional(),
   itar: z.boolean().optional(),
   cui_encryption: z.enum(['none', 'non_fips', 'validated', 'unknown']).optional(),
   cage_codes: z

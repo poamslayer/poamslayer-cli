@@ -3,7 +3,7 @@ import { contract, evidence, review } from './registers.js';
 import { advisories, pendingContracts, readEnvironment, updateRegister } from './discovery.js';
 import { impact } from './impact.js';
 import { controlCadence, pairing } from './assessment.js';
-import { stakeholder } from './check.js';
+import { componentCategoryList, stakeholder } from './domain.js';
 import { loadWorkspace } from './workspace-read.js';
 import { findScenarios, getScenario, linkedScenarios, reference, scenario, scenarioList } from './scenarios.js';
 import { z } from 'zod';
@@ -90,7 +90,7 @@ function edit([id]: string[], options: OptionValues, dryRun: boolean) {
 const level: Flag = { syntax:'--level <level>', choices:['1','2'], description:'Select Level 1 or the complete Level 2 dataset' };
 const stakeholders = ['IT','HR','Physical','Management'] as const;
 const dataset = loadDataset();
-const categories = [...new Set(dataset.controls.flatMap(c => c.objectives.flatMap(o => Object.keys(o.roles))))].sort();
+const categories = [...componentCategoryList].sort();
 const families = [...new Set(dataset.controls.flatMap(c => [c.family, c.cmmcId.split('.')[0]]))];
 const family: Flag = { syntax:'--family <family>', choices:families, caseInsensitive:true, description:'Control family, e.g. 3.1 or AC' };
 const cadence = evidence.shape.cadence;

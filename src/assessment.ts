@@ -1,48 +1,86 @@
 import { realpathSync } from 'node:fs';
+import {
+  evidenceTypeCadence,
+  isNotApplicable,
+  isProviderBacked,
+  isSharedResponsibility,
+  type ComponentCategory,
+  type EvidenceCadence,
+  type EvidenceType,
+} from './domain.js';
 import type { Environment, ObjectiveState } from './workspace-schema.js';
 import { evidenceFile } from './workspace-read.js';
 
 type Evidence = ObjectiveState['evidence'][number];
-const windows = { weekly: 7, monthly: 30, quarterly: 90, annual: 365 };
-export function cadence(id: string, e: Evidence) {
-  if (e.cadence) return e.cadence;
-  const type = e.evidence_type ?? '';
-  if (['siem', 'audit_log', 'patch', 'edr'].includes(type)) return 'weekly';
-  if (['vuln_scan', 'onboarding', 'offboarding', 'backup_log', 'retention'].includes(type)) return 'monthly';
-  if (['access_review', 'config_drift', 'physical_log', 'fedramp', 'cmvp'].includes(type)) return 'quarterly';
-  if (['training', 'exercise_report', 'risk_assessment', 'ssp', 'policy', 'sprs_affirmation'].includes(type))
-    return 'annual';
-  return controlCadence(id);
+
+const windows: Record<EvidenceCadence, number> = { weekly: 7, monthly: 30, quarterly: 90, annual: 365 };
+
+const controlCadenceTable: Record<string, EvidenceCadence> = {
+  '3.3.1': 'weekly',
+  '3.3.5': 'weekly',
+  '3.14.1': 'weekly',
+  '3.14.2': 'weekly',
+  '3.14.4': 'weekly',
+  '3.14.6': 'weekly',
+  '3.11.2': 'monthly',
+  '3.9.2': 'monthly',
+  '3.8.9': 'monthly',
+  '3.1.1': 'quarterly',
+  '3.1.5': 'quarterly',
+  '3.4.1': 'quarterly',
+  '3.4.2': 'quarterly',
+  '3.10.4': 'quarterly',
+  '3.13.11': 'quarterly',
+  '3.2.1': 'annual',
+  '3.2.2': 'annual',
+  '3.6.3': 'annual',
+  '3.11.1': 'annual',
+  '3.12.4': 'annual',
+};
+
+const pairingByObjective: Record<string, readonly (readonly EvidenceType[])[]> = {
+  '3.1.1[a]': [['directory_export'], ['approval_record']],
+  '3.1.10[b]': [['policy', 'config'], ['effective_setting']],
+  '3.1.10[c]': [['policy', 'config'], ['effective_setting']],
+};
+
+const pairingByControl: Record<string, readonly (readonly EvidenceType[])[]> = {
+  '3.4.1': [['policy', 'config'], ['effective_setting']],
+  '3.4.2': [['policy', 'config'], ['effective_setting']],
+  '3.11.2': [['vuln_scan'], ['remediation', 'retest']],
+  '3.11.3': [['vuln_scan'], ['remediation', 'retest']],
+  '3.8.9': [['backup_log'], ['restore_test']],
+  '3.6.3': [['ir_plan'], ['exercise_report']],
+};
+
+export function cadence(id: string, e: Evidence): EvidenceCadence | undefined {
+  return e.cadence ?? (e.evidence_type ? evidenceTypeCadence[e.evidence_type] : undefined) ?? controlCadence(id);
 }
-export function controlCadence(id: string) {
-  const control = id.split('[')[0];
-  if (['3.3.1', '3.3.5', '3.14.1', '3.14.2', '3.14.4', '3.14.6'].includes(control)) return 'weekly';
-  if (['3.11.2', '3.9.2', '3.8.9'].includes(control)) return 'monthly';
-  if (['3.1.1', '3.1.5', '3.4.1', '3.4.2', '3.10.4', '3.13.11'].includes(control)) return 'quarterly';
-  if (['3.2.1', '3.2.2', '3.6.3', '3.11.1', '3.12.4'].includes(control)) return 'annual';
+
+export function controlCadence(id: string): EvidenceCadence | undefined {
+  return controlCadenceTable[id.split('[')[0]];
 }
+
 export function days(from: string, to: string) {
   return (Date.parse(to) - Date.parse(from)) / 86400000;
 }
+
 export function today() {
   return new Date().toISOString().slice(0, 10);
 }
+
 export function evidenceStatus(id: string, e: Evidence, now = today()) {
   const period = cadence(id, e);
   if (e.status === 'missing' || e.status === 'contradictory') return e.status;
   if (period && e.collected_at && days(e.collected_at, now) > windows[period]) return 'stale';
   return e.status ?? 'collected';
 }
-export function pairing(id: string) {
-  const control = id.split('[')[0];
-  if (id === '3.1.1[a]') return [['directory_export'], ['approval_record']];
-  if (['3.1.10[b]', '3.1.10[c]'].includes(id) || ['3.4.1', '3.4.2'].includes(control))
-    return [['policy', 'config'], ['effective_setting']];
-  if (['3.11.2', '3.11.3'].includes(control)) return [['vuln_scan'], ['remediation', 'retest']];
-  if (control === '3.8.9') return [['backup_log'], ['restore_test']];
-  if (control === '3.6.3') return [['ir_plan'], ['exercise_report']];
-  return [];
+
+export function pairing(id: string): string[][] {
+  const groups = pairingByObjective[id] ?? pairingByControl[id.split('[')[0]];
+  return groups ? groups.map((group) => [...group]) : [];
 }
+
 export function evidenceIssues(id: string, row: ObjectiveState, workspace: string) {
   const issues: { code: string; message: string; path?: string }[] = [];
   const usable = row.evidence.flatMap((e) => {
@@ -70,8 +108,8 @@ export function evidenceIssues(id: string, row: ObjectiveState, workspace: strin
     return file ? [{ ...e, path: realpathSync(file) }] : [];
   });
   const groups = pairing(id);
-  if (groups.length && row.status !== 'na' && (row.evidence.length || row.status === 'implemented')) {
-    const candidates = groups.map((group) => usable.filter((e) => group.includes(e.evidence_type ?? '')));
+  if (groups.length && !isNotApplicable(row) && (row.evidence.length || row.status === 'implemented')) {
+    const candidates = groups.map((group) => usable.filter((e) => e.evidence_type !== undefined && group.includes(e.evidence_type)));
     const scopes = new Set(row.evidence.length ? row.evidence.map((e) => e.scope ?? '') : ['']);
     if (
       [...scopes].some(
@@ -94,12 +132,13 @@ export function evidenceIssues(id: string, row: ObjectiveState, workspace: strin
 
 export function providers(env: Environment) {
   return [
-    ...Object.entries(env.control_planes).map(([id, p]) => ({ id, ...p })),
+    ...Object.entries(env.control_planes).map(([id, p]) => ({ kind: 'plane' as const, id, ...p })),
     ...env.assets
       .filter((a) => a.scope_category !== 'out_of_scope')
-      .map((a) => ({ ...a, product: a.name ?? a.id, categories: [a.type] })),
+      .map((a) => ({ kind: 'asset' as const, ...a, product: a.name ?? a.id, categories: [] as ComponentCategory[] })),
   ];
 }
+
 export function validationIssues(env: Environment) {
   const issues: { code: string; asset_id: string; message: string; severity: string }[] = [];
   const itar = env.itar || env.contracts?.some((c) => c.export_control === 'itar');
@@ -159,8 +198,8 @@ export function validationIssues(env: Environment) {
 
 export function crmIssues(env: Environment, row: ObjectiveState, workspace: string) {
   const result: string[] = [];
-  const shared = row.status === 'shared' || row.responsibility === 'shared';
-  if (!shared && row.status !== 'inherited' && row.responsibility !== 'inherited') return result;
+  if (!isProviderBacked(row)) return result;
+  const shared = isSharedResponsibility(row);
   const provider =
     row.provider_ref && Object.hasOwn(env.control_planes, row.provider_ref) && env.control_planes[row.provider_ref];
   if (!provider || !provider.crm_path || !evidenceFile(workspace, provider.crm_path))
@@ -189,7 +228,7 @@ export function flowIssues(env: Environment) {
 
 export function hasExternalAccessSignals(env: Environment) {
   return Object.values(env.control_planes).some((plane) =>
-    plane.provider_type !== undefined || plane.categories.some((category) => ['csp', 'esp_msp'].includes(category)),
+    plane.provider_type !== undefined || plane.categories.some((category) => category === 'csp' || category === 'esp_msp'),
   ) || (env.flows ?? []).some((flow) => flow.external === true);
 }
 
@@ -206,9 +245,9 @@ export function remoteAccessSuiteWarnings(methods: NonNullable<Environment['remo
 export function poamIssues(env: Environment, now = today()) {
   return (env.poams ?? []).flatMap((p) => {
     const start = p.conditional_status_date;
-    const result: { code: string; message: string; error: boolean }[] = [];
+    const result: { code: string; control_id: string; message: string; error: boolean }[] = [];
     function flag(message: string, error = true) {
-      result.push({ code: 'poam_date', message: p.control_id + ' ' + message, error });
+      result.push({ code: 'poam_date', control_id: p.control_id, message: p.control_id + ' ' + message, error });
     }
     if (start) {
       const age = days(start, p.closed_at ?? now);
