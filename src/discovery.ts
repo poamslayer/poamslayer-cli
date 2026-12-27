@@ -78,7 +78,7 @@ export function advisories(env: Environment, workspace: string) {
           'Physical',
         ),
       );
-    if (scoped && a.app_rbac === 'local' && ['erp', 'cui_application', 'application'].includes(a.type))
+    if (scoped && a.app_rbac === 'local' && ['erp', 'cui_application', 'application', 'saas_app'].includes(a.type))
       results.push(
         ...ask(
           'erp',

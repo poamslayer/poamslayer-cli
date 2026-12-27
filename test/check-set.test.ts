@@ -313,3 +313,36 @@ test('stakeholder agenda combines an objective’s ODP and mechanism asks while 
     message: expect.stringMatching(/Idle time before session lock.*how is it applied/),
   })]);
 });
+
+test('check flags supporting-only technology mechanisms and clears them once enforcement is modeled or authored', () => {
+  const initial = result(['check', '--dir', workspace]);
+  expect(initial.gaps).toContainEqual(expect.objectContaining({
+    code: 'supporting_mechanism_only',
+    objective_id: '3.1.2[b]',
+    message: expect.stringContaining('Microsoft Entra ID (S)'),
+  }));
+
+  // Authoring an explicit enforcement mechanism clears the gap
+  result(['objectives', 'edit', '3.1.2[b]', '--dir', workspace, '--mechanism', 'SharePoint RBAC and ERP local roles']);
+  const afterEdit = result(['check', '--dir', workspace]);
+  expect(afterEdit.gaps).not.toContainEqual(expect.objectContaining({
+    code: 'supporting_mechanism_only',
+    objective_id: '3.1.2[b]',
+  }));
+
+  // Adding a workspace control plane that enforces a previously supporting-only objective also clears it on sync
+  expect(initial.gaps).toContainEqual(expect.objectContaining({
+    code: 'supporting_mechanism_only',
+    objective_id: '3.1.17[b]',
+  }));
+  const envFile = join(workspace, 'environment.yaml');
+  const env = parse(readFileSync(envFile, 'utf8'));
+  env.control_planes.wifi = { scope_category: 'spa', product: 'Enterprise Wi-Fi', categories: ['wireless'] };
+  writeFileSync(envFile, stringify(env));
+  result(['sync', '--dir', workspace]);
+  const afterSync = result(['check', '--dir', workspace]);
+  expect(afterSync.gaps).not.toContainEqual(expect.objectContaining({
+    code: 'supporting_mechanism_only',
+    objective_id: '3.1.17[b]',
+  }));
+});

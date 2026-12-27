@@ -129,6 +129,7 @@ test('CLI publishes workspace and dataset schemas', () => {
       protected_by: { categories: ['edr_av', 'vuln_mgmt', 'dns_web_filter'] },
       logs_to: { categories: ['siem_logging', 'esp_msp'] },
     },
+    workspace_categories: expect.arrayContaining(['policy_sop', 'training', 'hr_personnel', 'physical_access', 'ntp_time', 'wireless']),
     scope_categories: {
       cui: { in_scope: true }, spa: { in_scope: true }, crma: { in_scope: true },
       specialized: { in_scope: true }, out_of_scope: { in_scope: false },
