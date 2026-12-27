@@ -41,7 +41,7 @@ poamslayer objectives edit --help
 
 - `cli search "<query>"` searches the local command catalog by path, summary, flag, or example. Quote multi-word queries.
 - `schema <resource> <action>` prints JSON Schemas for command inputs (kebab-case flag names without leading dashes), outputs, and `--stdin` payloads (`single`, `batch`, or `record`). Use `schema init` for single-word commands.
-- `schema [type]` lists or prints data schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`). `schema environment` also prints valid dependency category keys, scope categories, and a worked example.
+- `schema [type]` lists or prints data schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`). `schema environment` also prints valid `component_categories`, `asset_kinds` aliases, dependency category keys, scope categories, and a worked example; `schema control` and `schema objective-set` list valid `evidence_type` values.
 - Use `<resource> --help` or `<resource> <action> --help` for flags, enum choices, and examples.
 
 | Command group | Purpose |
@@ -108,9 +108,9 @@ poamslayer scenarios list --objective '3.5.3[a]'
 ## Run commands safely
 
 - **Preview every write first.** All mutating commands (`init`, `sync`, `objectives edit`, `contracts add`, `contracts edit`, `findings resolve`, `render`) support `--dry-run`, which prints the preview JSON (including `before` and `after` values for edits) without touching disk. Review the preview, then rerun the exact command without `--dry-run`.
-- **Preserve existing array entries when patching.** When updating `evidence` or `exceptions` via flags or `--stdin`, include every existing entry you intend to keep — patches replace the array field.
+- **Preserve existing array entries and exception keys when patching.** When updating `evidence` or `exceptions` via flags or `--stdin`, include every existing entry you intend to keep — patches replace the array field. Keep each exception's `key` (such as `managed_by:manual` or `app_rbac:local`) when rewriting `reason` text for the SSP so `sync` and `check` keep tracking it.
 - **Sync after every `environment.yaml` change.** Preview and apply `sync` after editing assets, scope categories, or control planes to clear stale references and update target assets and exceptions without overwriting authored objective fields.
-- **Keep evidence paths workspace-relative and statuses separate.** Evidence paths must resolve inside the workspace without traversal or escaping symlinks. Record evidence `status` separately from objective implementation `status`.
+- **Keep evidence paths valid and statuses consistent.** Evidence paths must resolve inside the workspace without traversal or escaping symlinks, and `evidence_type` must use the schema vocabulary (`schema control`). Record evidence `status` separately from objective implementation `status`, and avoid conflicting objective `status` and `responsibility` pairs (such as `status: implemented` with `responsibility: na`, or `status: shared`/`inherited` with `responsibility: osc`).
 - **Never fabricate facts or determinations.** Leave unknown ODPs blank and pending work `planned`. Confirm unknown boundary, vendor, and contract facts with the customer before recording them.
 
 ## Discovery-to-deliverables workflow
@@ -130,7 +130,7 @@ poamslayer sync
 - `init` defaults to `--stack` `m365-gcch` and an empty `assets: []` inventory; pass `--sample` only for a synthetic machine-shop example.
 - Creating a new directory initializes a local Git repo with a `.gitignore` excluding raw evidence and `exports/` (while keeping `AGENTS.md`, `CLAUDE.md`, and `.gitkeep` placeholders trackable). Existing directories reuse Git or require `--git` to initialize it.
 - `init` also scaffolds `AGENTS.md` (a short POAMSlayer instruction block) and `CLAUDE.md` (`@AGENTS.md`) without overwriting existing copies.
-- During Meeting 1, use `scope guide` and `schema environment` to populate `environment.yaml`: set explicit `scope_category` (`cui`, `spa`, `crma`, `specialized`, `out_of_scope`), `risk_policy` for `crma`/`specialized` assets, `separation` for `out_of_scope` assets, dependency links (`auth_via`, `managed_by`, `protected_by`, `logs_to`), local `app_rbac` / standalone / manual exceptions, CUI `flows`, and CSP/CMVP/MSP validation fields. Preview and apply `sync` after every graph change.
+- During Meeting 1, use `scope guide` and `schema environment` to populate `environment.yaml`: set explicit `scope_category` (`cui`, `spa`, `crma`, `specialized`, `out_of_scope`) using only the fields valid for each category (`risk_policy` only on `crma`/`specialized`, `separation` only on `out_of_scope`, dependency links `auth_via`/`managed_by`/`protected_by`/`logs_to` and `app_rbac` (`local` or `idp`) only on `cui`/`spa`, `has_internal_storage` only on printers), valid `component_categories` on control planes, CUI `flows`, unique `poams` per control ID, and consistent CSP/CMVP/MSP validation fields. Preview and apply `sync` after every graph change.
 
 ### 2. Record contracts, objectives, and follow-up discovery
 
