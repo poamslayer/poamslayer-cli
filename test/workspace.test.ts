@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { loadDataset } from '../src/data.js';
-import { createResolver, resolveDependencies } from '../src/resolver.js';
+import { categoriesByDependency, createResolver, resolveDependencies, workspaceCategories } from '../src/resolver.js';
 import { controlSchema, environmentSchema, type Environment } from '../src/workspace-schema.js';
 
 const dataset = loadDataset();
@@ -502,4 +502,49 @@ test('asset-type filtering keeps printer, firewall, and application exceptions r
 test('CLI stack and init accept the Policy Pack shorthand alias', () => {
   const result = run('init', 'Alias Test', '--stack', 'Entra ID,Policy Pack', '--dry-run');
   expect(result).toMatchObject({ status: 0, stderr: '' });
+});
+
+test('local RBAC detection handles all application aliases and printers with local roles', () => {
+  const environment = graph();
+  environment.assets.push(
+    { id: 'erp-alias', type: 'application', scope_category: 'cui', auth_via: 'idp', app_rbac: 'local' },
+    { id: 'saas-crm', type: 'saas_app', scope_category: 'cui', auth_via: 'idp', app_rbac: 'local' },
+    { id: 'badge-mfp', type: 'printer', scope_category: 'cui', auth_via: 'idp', app_rbac: 'local' },
+    { id: 'ad-printer', type: 'printer', scope_category: 'cui', auth_via: 'idp' },
+  );
+  const resolveObjective = createResolver(environment);
+
+  for (const id of ['3.1.2[b]', '3.1.5[b]']) {
+    const assets = resolveObjective(objective(id)).exceptions.map(row => row.asset_id);
+    expect(assets, id).toEqual(expect.arrayContaining(['app-1', 'erp-alias', 'saas-crm', 'badge-mfp']));
+  }
+  expect(resolveObjective(objective('3.1.2[b]')).target_assets).toEqual(expect.arrayContaining(['ad-printer', 'badge-mfp']));
+  expect(resolveObjective(objective('3.1.2[b]')).exceptions.map(row => row.asset_id)).not.toContain('ad-printer');
+});
+
+test('every dataset role category resolves through dependency or workspace categories', () => {
+  const mapped = new Set<string>([
+    ...Object.values(categoriesByDependency).flat(),
+    ...workspaceCategories,
+  ]);
+  const datasetCategories = new Set(
+    dataset.controls.flatMap(control => control.objectives.flatMap(row => Object.keys(row.roles))),
+  );
+  const unmapped = [...datasetCategories].filter(category => !mapped.has(category));
+  expect(unmapped).toEqual([]);
+
+  const environment = graph();
+  environment.control_planes.lms = { scope_category: 'spa', product: 'KnowBe4', categories: ['training'] };
+  environment.control_planes.hris = { scope_category: 'spa', product: 'BambooHR', categories: ['hr_personnel'] };
+  environment.control_planes.badges = { scope_category: 'spa', product: 'Badge System', categories: ['physical_access'] };
+  environment.control_planes.ntp = { scope_category: 'spa', product: 'Domain NTP', categories: ['ntp_time'] };
+  const resolveObjective = createResolver(environment);
+
+  const awareness = resolveObjective(objective('3.2.1[c]'));
+  expect(awareness.mechanism).toContain('KnowBe4 (E)');
+  expect(awareness.mechanism).toContain('BambooHR (S)');
+  expect(awareness.supporting_only).toBe(false);
+
+  expect(resolveObjective(objective('3.10.1[a]')).mechanism).toContain('Badge System');
+  expect(resolveObjective(objective('3.3.7[a]')).mechanism).toContain('Domain NTP (E)');
 });

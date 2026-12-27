@@ -11,6 +11,12 @@ export const categoriesByDependency: Record<Dependency, string[]> = {
   logs_to: ['siem_logging', 'esp_msp'],
 };
 
+export const workspaceCategories = [
+  'policy_sop', 'firewall_ngfw', 'vpn_remote', 'dns_web_filter', 'csp', 'dlp_info_prot',
+  'backup_recovery', 'cameras_alarms', 'hr_personnel', 'itam_cmdb', 'media_sanitization',
+  'network_switch', 'ntp_time', 'physical_access', 'training', 'wireless',
+] as const;
+
 const spaControls = new Set(['3.1.1', '3.1.2', '3.1.5', '3.1.6', '3.1.7', '3.1.8']);
 const spaFamilies = new Set(['3.3', '3.4', '3.5', '3.7', '3.13', '3.14']);
 
@@ -20,7 +26,7 @@ const mobileOnlyControls = new Set(['3.1.18', '3.1.19']);
 const loggingInfraControls = new Set(['3.3.8', '3.3.9']);
 const applianceManagedControls = new Set(['3.1.8', '3.1.9', '3.1.11', '3.4.2', '3.4.6', '3.4.7', '3.14.1']);
 const printerControls = new Set([
-  '3.1.1', '3.3.1', '3.3.2', '3.4.2', '3.4.6', '3.4.7',
+  '3.1.1', '3.1.2', '3.3.1', '3.3.2', '3.4.2', '3.4.6', '3.4.7',
   '3.5.1', '3.5.2', '3.5.7', '3.5.10', '3.14.1',
 ]);
 const printerStorageControls = new Set(['3.8.3', '3.13.16']);
@@ -84,7 +90,7 @@ function categoriesForAsset(asset: Asset, dependency: Dependency, objective: Obj
       );
     }
     if (dependency === 'auth_via') {
-      return base.filter(c => c === 'idp_directory' || c === 'pam_admin');
+      return base.filter(c => c === 'idp_directory' || c === 'pam_admin' || (cid === '3.1.2' && c === 'app_rbac'));
     }
     return base;
   }
@@ -117,7 +123,8 @@ export function resolveDependencies(environment: Environment) {
 }
 
 function hasLocalRbac(asset: Asset) {
-  return asset.type === 'cui_application' && asset.app_rbac === 'local';
+  const kind = normalizedAssetKind(asset.type);
+  return (kind === 'cui_application' || kind === 'printer') && asset.app_rbac === 'local';
 }
 
 function activeRoles(objective: Objective, categories: string[]) {
@@ -127,9 +134,8 @@ function activeRoles(objective: Objective, categories: string[]) {
 
 export function createResolver(environment: Environment) {
   const assets = resolveDependencies(environment);
-  // Governance, boundary and cloud platform mechanisms apply at workspace scope.
-  const globalCategories = new Set(['policy_sop', 'firewall_ngfw', 'vpn_remote', 'dns_web_filter',
-    'csp', 'dlp_info_prot']);
+  // Governance, boundary, facility, and workspace-scoped mechanisms apply across the workspace.
+  const globalCategories = new Set<string>(workspaceCategories);
   const endpointCategories = new Set(categoriesByDependency.protected_by);
   const globalPlanes = Object.values(environment.control_planes).filter(plane =>
     plane.categories.some(category => globalCategories.has(category) && !endpointCategories.has(category)),
@@ -192,6 +198,7 @@ export function createResolver(environment: Environment) {
       mechanism: [...mechanisms].map(([product, matches]) => `${product} (${[...matches].sort().join('/')})`).join('; '),
       target_assets: targetAssets.size ? [...targetAssets] : objective.target_assets,
       exceptions,
-    } satisfies Partial<ObjectiveState> & { products: string[] };
+      supporting_only: roles.length > 0 && !roles.includes('E') && !roles.includes('I'),
+    } satisfies Partial<ObjectiveState> & { products: string[]; supporting_only: boolean };
   };
 }

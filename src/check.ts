@@ -167,6 +167,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         message: `${applicability} Review the N/A designation for ${id}.`,
       }, 'IT');
 
+      const resolved = resolveObjective?.(objective);
       const missingOdp = row.odp_required && unresolvedOdp(row.odp_value);
       const missingMechanism = row.status !== 'na' && row.responsibility !== 'na' && !row.mechanism.trim();
       const combine = missingOdp && missingMechanism;
@@ -177,6 +178,13 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       }
       if (missingMechanism) {
         gap({ code: 'missing_mechanism', message: `How is this requirement met? ${objective.objective_text}` }, contact, !combine);
+      }
+      if (objective.pptdf.includes('Technology') && row.status !== 'na' && row.responsibility !== 'na'
+        && resolved?.supporting_only && row.mechanism.trim() === resolved.mechanism) {
+        gap({
+          code: 'supporting_mechanism_only',
+          message: `Only supporting mechanism(s) matched (${row.mechanism}); no enforcing mechanism is modeled. How is this requirement enforced? ${objective.objective_text}`,
+        }, contact);
       }
       if (groupByStakeholder && combine) agenda[contact].push({
         ...base,
@@ -195,7 +203,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         });
       }
 
-      const requiredExceptions = resolveObjective?.(objective).exceptions ?? [];
+      const requiredExceptions = resolved?.exceptions ?? [];
       for (const expected of requiredExceptions) {
         const matching = row.exceptions.filter(exception => exception.asset_id === expected.asset_id);
         const sameAsset = requiredExceptions.filter(exception => exception.asset_id === expected.asset_id);
