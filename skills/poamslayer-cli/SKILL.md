@@ -1,6 +1,6 @@
 ---
 name: poamslayer-cli
-description: Local CMMC Level 2 (and Level 1 sampling) assessment CLI for turning discovery notes into a customer workspace, stakeholder follow-up questions, and audit deliverables. Use for running poamslayer from the terminal — cli search, schema, definitions, objectives, scenarios, scope, stack, init, sync, contracts, findings, check, workspace diff, and rendering SSP, evidence matrix, control matrix, build plan, POA&M, flows, scorecard, and readiness documents.
+description: Operate the offline poamslayer CLI for CMMC reference lookups, command and schema discovery, safe workspace edits, validation, diffs, calculations and document rendering.
 ---
 
 # POAMSlayer CLI (`poamslayer`)
@@ -92,9 +92,8 @@ poamslayer scenarios list --objective '3.5.3[a]'
 - Scenario filters accept family codes or numbers and control or objective IDs. Combined filters must match the same linked objective.
 
 - **Separate quoted source text from editorial guidance.** In `definitions get`, `official_definition.kind` distinguishes official glossary excerpts, requirements, and discussion text from editorial briefs, traps, and questions. Never treat editorial aids or advisory findings as workspace statuses.
-- **Check linked scenarios and terms before deciding applicability.** For example, `3.1.12[a]` links `remote-access` — office attendance alone does not settle remote access applicability; verify cloud routes, home VPNs, and vendor support sessions first.
-- **Pull procedure and ODP objectives to drive discovery questions.** Use `objectives list --pptdf Process` (optionally paired with `--stakeholder`, `--family`, or `--odp`) to list process-driven objectives and required `odp_parameter` values directly from the dataset instead of improvising procedure questions from memory.
-- **Inspect stack coverage, not assumptions.** `stack inspect` accepts `--preset` (`m365-gcch`), `--role` (`E`, `S`, `T`, or `I`), or product names/aliases (Entra ID, Intune, M365 GCC High, Google Workspace, Okta, Defender, Active Directory, Firewall, EDR, SIEM, Policy Pack). A stack match identifies possible mechanisms; substantiate implementation with actual config and evidence.
+- **Filter process objectives.** Use `objectives list --pptdf Process` (optionally paired with `--stakeholder`, `--family`, or `--odp`) to list process-driven objectives and required `odp_parameter` values.
+- **Read stack matches.** `stack inspect` accepts `--preset` (`m365-gcch`), `--role` (`E`, `S`, `T`, or `I`), or product names/aliases (Entra ID, Intune, M365 GCC High, Google Workspace, Okta, Defender, Active Directory, Firewall, EDR, SIEM, Policy Pack). A stack match indicates possible coverage only.
 
 ## Read output
 
@@ -110,11 +109,11 @@ poamslayer scenarios list --objective '3.5.3[a]'
 - **Keep evidence paths workspace-relative and statuses separate.** Evidence paths must resolve inside the workspace without traversal or escaping symlinks. Record evidence `status` separately from objective implementation `status`.
 - **Never fabricate facts or determinations.** Leave unknown ODPs blank and pending work `planned`. Confirm unknown boundary, vendor, and contract facts with the customer before recording them.
 
-## Discovery-to-deliverables workflow
+## Workspace command examples
 
 Use the actual customer name, stack, and confirmed facts; the commands below use synthetic inputs.
 
-### 1. Scaffold the workspace and model the boundary
+### Initialize and sync
 
 ```bash
 poamslayer init "Acme Precision" --dry-run
@@ -127,9 +126,9 @@ poamslayer sync
 - `init` defaults to `--stack` `m365-gcch` and an empty `assets: []` inventory; pass `--sample` only for a synthetic machine-shop example.
 - Creating a new directory initializes a local Git repo with a `.gitignore` excluding raw evidence and `exports/` (while keeping `AGENTS.md`, `CLAUDE.md`, and `.gitkeep` placeholders trackable). Existing directories reuse Git or require `--git` to initialize it.
 - `init` also scaffolds `AGENTS.md` (a short POAMSlayer instruction block) and `CLAUDE.md` (`@AGENTS.md`) without overwriting existing copies.
-- During Meeting 1, use `scope guide` and `schema environment` to populate `environment.yaml`: set explicit `scope_category` (`cui`, `spa`, `crma`, `specialized`, `out_of_scope`), `risk_policy` for `crma`/`specialized` assets, `separation` for `out_of_scope` assets, dependency links (`auth_via`, `managed_by`, `protected_by`, `logs_to`), local `app_rbac` / standalone / manual exceptions, CUI `flows`, and CSP/CMVP/MSP validation fields. Preview and apply `sync` after every graph change.
+- Use `scope guide` and `schema environment` to populate `environment.yaml`: set explicit `scope_category` (`cui`, `spa`, `crma`, `specialized`, `out_of_scope`), `risk_policy` for `crma`/`specialized` assets, `separation` for `out_of_scope` assets, dependency links (`auth_via`, `managed_by`, `protected_by`, `logs_to`), local `app_rbac` / standalone / manual exceptions, CUI `flows`, and CSP/CMVP/MSP validation fields. Preview and apply `sync` after every graph change.
 
-### 2. Record contracts, objectives, and follow-up discovery
+### Inspect records, patch objectives and validate
 
 ```bash
 poamslayer contracts list
@@ -141,13 +140,12 @@ poamslayer check --group-by stakeholder
 poamslayer check --strict-evidence
 ```
 
-- **Contract intake:** Inspect `schema contracts add` and record determinations with `contracts add <id> --stdin` (or partial updates with `contracts edit <id> --stdin`). Pending CUI or export-control determinations stay on the Management agenda.
+- **Contract intake:** Inspect `schema contracts add` and record determinations with `contracts add <id> --stdin` (or partial updates with `contracts edit <id> --stdin`).
 - **Batch objective updates:** For multiple objectives, inspect `schema objectives edit` and pipe a JSON array (or `{"updates": [...]}`) of records containing `objective_id` and patch fields to `objectives edit --batch --stdin` with `--dry-run` first.
 - **Graph findings:** `findings list` surfaces advisory questions triggered by the asset graph (ESP/MSP technician attribution, CNC/OT transfer, enclave printing, ERP local RBAC, VLAN/out-of-scope separation, VPN/console MFA). Resolve them via `findings resolve <id> --stdin` with a rationale and existing workspace evidence files; changing triggering facts or deleting evidence automatically reopens the finding.
-- **Stakeholder follow-up:** Turn the `IT`, `HR`, `Physical`, and `Management` lists in `check --group-by stakeholder` into plain-English questions for Meetings 2 and 3, then repeat the retrieve → preview → edit → check loop.
 - **Level 1 sampling and Git impact:** Use `--level` `1` on `objectives list`, `objectives search`, `objectives get`, and `check` to review the 17 FCI controls / 59 objectives without producing a Level 2 SPRS score. Use `workspace diff <from> [to]` on committed revisions to trace changes to retests and SSP impact.
 
-### 3. Preview and render deliverables
+### Preview and render deliverables
 
 ```bash
 poamslayer render ssp --format docx --dry-run
@@ -171,10 +169,7 @@ Exports write to `exports/<target>.<format>` by default (override with `--out`).
 | `scorecard` | `md`, `html`, `docx`, `pdf` | SPRS summary and conditional eligibility scorecard |
 | `readiness` | `md`, `html`, `docx`, `pdf` | Full assessment readiness report |
 
-## Assessment guardrails
+## Record constraints
 
-- **Reconcile directories to independent approvals (`3.1.1[a]`):** Pair directory exports with independent authorization records (signed access requests or approval tickets) for the same scope.
-- **Distinguish policy timeout from endpoint enforcement (`3.1.10[a]` vs `[b–c]`):** Record the defined idle timeout under `3.1.10[a]` and cite enforcing endpoint configuration (Intune profile, GPO, or local GPO on manually managed hosts) under `[b–c]`.
-- **Document local app roles and manual hosts when applicable:** Only for in-scope CUI applications that manage permissions locally (`app_rbac: local` in `environment.yaml`) rather than via Entra ID or Okta groups, document how app-level roles are approved, reviewed, and removed separately from SSO. Do not assume an ERP is in CUI scope by default. Still document standalone/manual mechanisms on every affected exception.
-- **Use concrete ODPs and justify every `na`:** Placeholder text fails strict ODP checks. Every `na` status or responsibility requires a `narrative` explaining why it does not apply to the boundary.
-- **Keep policy, current state, and planned work distinct:** Reserve `cui_encryption: non_fips` for real encryption without FIPS validation, keep formal POA&M targets and closeouts within 180 days of `conditional_status_date`, and set `closed_at` only with workspace-relative `closure_evidence`.
+- **ODPs and applicability** — Placeholder text fails strict ODP checks. Every `na` status or responsibility requires a `narrative` explaining why it does not apply to the boundary.
+- **Field semantics:** Reserve `cui_encryption: non_fips` for real encryption without FIPS validation, keep formal POA&M targets and closeouts within 180 days of `conditional_status_date`, and set `closed_at` only with workspace-relative `closure_evidence`.
