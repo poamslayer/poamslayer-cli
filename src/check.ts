@@ -1,7 +1,7 @@
-import { advisories, pendingContracts } from './discovery.js';
-import { validationIssues, crmIssues, evidenceIssues, flowIssues, hasExternalAccessSignals, poamIssues, remoteAccessSuiteWarnings } from './assessment.js';
+import { pendingContracts } from './discovery.js';
+import { validationIssues, crmIssues, evidenceIssues, flowIssues, hasExternalAccessSignals, poamIssues } from './assessment.js';
 import { calculateSprs, isNotApplicable, stakeholder, type Stakeholder } from './domain.js';
-import type { Environment, ObjectiveState } from './workspace-schema.js';
+import type { Environment } from './workspace-schema.js';
 import { resolve } from 'node:path';
 import type { Dataset } from './data.js';
 import { sspBoundaryObjective } from './scope.js';
@@ -41,27 +41,6 @@ export function assetScopeIssues(environment: Environment, controls: WorkspaceCo
   return issues;
 }
 
-function pitfalls(id: string, state: ObjectiveState) {
-  const accountDirectory = /\b(?:entra(?: id)?|active directory|ad|directory (?:export|user list))\b/i;
-  const authorization = /\b(?:approv\w* (?:access |account )?(?:tickets?|requests?|records?|forms?|logs?|registers?)|(?:access|account|user) (?:approval|authori[sz]ation) (?:tickets?|requests?|records?|forms?|logs?|registers?|matri(?:x|ces)|lists?)|signed (?:access|account|user) (?:requests?|forms?|lists?|rosters?)|(?:manager|management|supervisor|system owner) approval|(?:account|access)[ -]request (?:workflow|tickets?|forms?))\b/i;
-  const endpoint = /\b(?:intune|gpo|group policy|mdm|jamf|endpoint (?:configuration|policy|profile|management|settings)|device (?:configuration|policy|profile|lock)|(?:screen ?saver|registry|operating system) (?:settings|policy|configuration))\b/i;
-  const evidence = state.evidence.map(link => `${link.path} ${link.description}`.replace(/[-_]/g, ' '));
-  const claim = `${state.narrative}\n${state.mechanism}`;
-  const material = [claim, ...evidence].join('\n');
-  const results: string[] = [];
-  if (id === '3.1.1[a]' && accountDirectory.test(material) &&
-      /\b(?:export|user(?:s| list)?|accounts?|roster|directory|csv)\b/i.test(material) && !authorization.test(material)) {
-    results.push('Identify an independent authorization record for approved users, such as signed access requests or approval tickets.');
-  }
-  if ((id === '3.1.10[b]' || id === '3.1.10[c]') && /\bentra(?: id)?\b/i.test(material) && !endpoint.test(material)) {
-    results.push('Document the endpoint configuration enforcing session lock or pattern hiding, such as an Intune profile or GPO.');
-  }
-  if (isNotApplicable(state) && !state.narrative.trim()) {
-    results.push('Document why this objective is not applicable to the system boundary.');
-  }
-  return results;
-}
-
 export function check(data: Dataset, dir: string, strictEvidence: boolean, groupByStakeholder: boolean, level1 = false) {
   const workspace = resolve(dir);
   const { environment, controls: all, errors: integrityErrors } = loadWorkspace(data, workspace);
@@ -89,12 +68,6 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
     if (remoteMethods.some(method => method.maintenance)) remoteAccessApplicability.set(
       '3.7.5[a]', 'The remote access inventory includes methods used for nonlocal maintenance.',
     );
-  }
-  warnings.push(...remoteAccessSuiteWarnings(remoteMethods));
-
-  const findings = environment && !level1 ? advisories(environment,workspace) : [];
-  for (const f of findings) {
-    if (groupByStakeholder) agenda[f.stakeholder].push({ code:f.id, asset_id:f.asset, message:f.question });
   }
   if (environment && !level1) {
     const management: Issue[] = [...pendingContracts(environment), ...validationIssues(environment), ...flowIssues(environment)];
@@ -198,7 +171,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         issue.objective_ids.push(id);
         providerGaps.set(key, issue);
       }
-      for (const issue of evidenceIssues(id,row,workspace)) {
+      for (const issue of evidenceIssues(row)) {
         gap(issue,stakeholder(objective));
         if (strictEvidence && ['contradictory','missing','future_date'].includes(issue.code)) errors.push({ ...base, ...issue });
       }
@@ -209,7 +182,10 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
           message: 'Evidence must resolve to an existing file inside the workspace.',
         });
       }
-      for (const message of pitfalls(id, row)) warnings.push({ ...base, code: 'c3pao_pitfall', message });
+      if (notApplicable && !row.narrative.trim()) warnings.push({
+        ...base, code: 'c3pao_pitfall',
+        message: 'Document why this objective is not applicable to the system boundary.',
+      });
     }
   }
 
@@ -223,7 +199,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       expected_control_files: expected.length,
       expected_objectives: expected.reduce((total, control) => total + control.objectives.length, 0),
     },
-    errors, warnings, gaps, findings,
+    errors, warnings, gaps,
     sprs: integrityErrors.length || level1 ? null : calculateSprs(controls, environment?.cui_encryption),
     ...(groupByStakeholder && { stakeholder_agenda: agenda }),
   };

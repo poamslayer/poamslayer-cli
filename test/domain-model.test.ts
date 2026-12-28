@@ -1,13 +1,13 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
-import { parse, stringify } from 'yaml';
-import { cadence, evidenceIssues, validationIssues } from '../src/assessment.js';
+import { parse } from 'yaml';
+import { validationIssues } from '../src/assessment.js';
 import { check } from '../src/check.js';
 import { loadDataset, loadProfiles } from '../src/data.js';
-import { advisories, readEnvironment, updateRegister } from '../src/discovery.js';
-import { calculateSprs } from '../src/domain.js';
+import { readEnvironment } from '../src/discovery.js';
+import { calculateSprs, evidenceTypeSchema } from '../src/domain.js';
 import { ssp } from '../src/render-content.js';
 import { readiness } from '../src/reports.js';
 import { createResolver } from '../src/resolver.js';
@@ -41,16 +41,15 @@ function baseEnv(): Environment {
 test('environment schema enforces scope-category, asset-property, category, FedRAMP/CMVP, and POA&M invariants', () => {
   const env = baseEnv();
 
-  // Out-of-scope, CRMA, and specialized assets reject dependency links and mismatched scope fields
   for (const invalidAsset of [
     { id: 'a', type: 'workstation', scope_category: 'out_of_scope', auth_via: 'standalone' },
     { id: 'a', type: 'workstation', scope_category: 'out_of_scope', risk_policy: 'Policy' },
-    { id: 'a', type: 'workstation', scope_category: 'crma', managed_by: 'manual' },
+    { id: 'a', type: 'workstation', scope_category: 'crma', managed_by: 'unknown-plane' },
     { id: 'a', type: 'workstation', scope_category: 'crma', separation: 'VLAN 10' },
-    { id: 'a', type: 'cnc', scope_category: 'specialized', specialized_type: 'ot', logs_to: 'none' },
+    { id: 'a', type: 'cnc', scope_category: 'specialized', specialized_type: 'ot', logs_to: 'unknown-plane' },
     { id: 'a', type: 'workstation', scope_category: 'cui', risk_policy: 'Policy' },
     { id: 'a', type: 'workstation', scope_category: 'cui', separation: 'VLAN 10' },
-    { id: 'a', type: 'workstation', scope_category: 'cui', has_internal_storage: true },
+    { id: 'a', type: 'workstation', scope_category: 'out_of_scope', app_rbac: 'local' },
     { id: 'a', type: 'cui_application', scope_category: 'cui', app_rbac: 'Local' },
   ]) {
     expect(environmentSchema.safeParse({ ...env, assets: [invalidAsset] }).success, JSON.stringify(invalidAsset)).toBe(false);
@@ -88,7 +87,7 @@ test('environment schema enforces scope-category, asset-property, category, FedR
   expect(environmentSchema.safeParse({ ...env, poams: [poamEntry, poamEntry] }).success).toBe(false);
 });
 
-test('unified asset kinds align resolver and advisories for ERP, MFP, and mobile devices', () => {
+test('resolver handles ERP, MFP, and mobile devices', () => {
   const env = environmentSchema.parse({
     ...baseEnv(),
     assets: [
@@ -99,18 +98,12 @@ test('unified asset kinds align resolver and advisories for ERP, MFP, and mobile
   });
 
   const resolve = createResolver(env);
-  // ERP triggers both local-RBAC exceptions and ERP advisory
   expect(resolve(objective('3.1.2[b]')).exceptions.map((e) => e.asset_id)).toContain('erp-1');
   expect(resolve(objective('3.1.5[b]')).exceptions.map((e) => e.asset_id)).toContain('erp-1');
-  // MFP triggers both printer storage encryption exception and print advisory
   expect(resolve(objective('3.13.16[a]')).exceptions.map((e) => e.asset_id)).toContain('mfp-1');
   // Mobile device excludes logging infrastructure (3.3.8/3.3.9) while keeping mobile controls (3.1.18)
   expect(resolve(objective('3.3.8[a]')).exceptions.map((e) => e.asset_id)).not.toContain('phone-1');
   expect(resolve(objective('3.1.18[b]')).exceptions.map((e) => e.asset_id)).toContain('phone-1');
-
-  const findings = advisories(env, root).map((f) => f.id);
-  expect(findings).toContain('erp:erp-1');
-  expect(findings).toContain('print:mfp-1');
 });
 
 test('standalone DNS filter applies workspace-wide while EDR stays endpoint-scoped and assets do not spoof plane categories', () => {
@@ -141,7 +134,7 @@ test('standalone DNS filter applies workspace-wide while EDR stays endpoint-scop
   expect(validationIssues(env).filter((i) => i.asset_id === 'weird-asset')).toEqual([]);
 });
 
-test('status and responsibility reject contradictions and handle N/A consistently across check, evidence, SSP, and readiness', () => {
+test('status and responsibility reject contradictions and handle N/A consistently across check, SSP, and readiness', () => {
   const dir = join(root, 'na-consistency');
   init(data, matchProducts(loadProfiles(), [], 'm365-gcch'), { client: 'NA Test', dir, sample: true, dryRun: false });
   const { controls } = loadWorkspace(data, dir);
@@ -167,10 +160,6 @@ test('status and responsibility reject contradictions and handle N/A consistentl
   }, false, false);
 
   const loaded = loadWorkspace(data, dir);
-  const row = loaded.controls[0].state.objectives['3.1.1[a]'];
-  // Evidence pairing skips N/A even when responsibility === 'na'
-  expect(evidenceIssues('3.1.1[a]', { ...row, evidence: [{ path: 'missing', description: 'x' }] }, dir)
-    .map((i) => i.code)).not.toContain('evidence_pair');
   // SPRS treats responsibility === 'na' as closed
   const sprs = calculateSprs(loaded.controls);
   expect(sprs.poam_ineligible.find((c) => c.control_id === '3.1.1')?.open_objectives).not.toContain('3.1.1[a]');
@@ -198,7 +187,7 @@ test('status and responsibility reject contradictions and handle N/A consistentl
   expect(assetRowAfter?.[1]).toBe('1');
 });
 
-test('evidence_type rejects typos and covers all pairing types with cadences', () => {
+test('evidence_type rejects typos and accepts supported evidence types', () => {
   const dir = join(root, 'evidence-types');
   init(data, matchProducts(loadProfiles(), [], 'm365-gcch'), { client: 'Ev Test', dir, sample: false, dryRun: false });
 
@@ -210,45 +199,13 @@ test('evidence_type rejects typos and covers all pairing types with cadences', (
     'directory_export', 'approval_record', 'config', 'effective_setting',
     'remediation', 'retest', 'restore_test', 'ir_plan',
   ] as const) {
-    expect(cadence('3.99.99[a]', { path: 'a', description: 'd', evidence_type: type })).toBeDefined();
+    expect(evidenceTypeSchema.parse(type)).toBe(type);
   }
 });
 
-test('harmless description edits do not reopen findings and rewritten exception prose stays tracked via key', () => {
+test('rewritten exception prose stays tracked via key', () => {
   const dir = join(root, 'stability');
   init(data, matchProducts(loadProfiles(), [], 'm365-gcch'), { client: 'Stable', dir, sample: true, dryRun: false });
-  writeFileSync(join(dir, 'evidence/proof.txt'), 'proof');
-
-  // Resolve CNC finding
-  updateRegister(dir, 'reviews', 'cnc:cnc-machines', {
-    status: 'answered',
-    rationale: 'Verified USB transfer log and media custody',
-    evidence: ['evidence/proof.txt'],
-  }, false);
-  expect(advisories(readEnvironment(dir), dir).map((f) => f.id)).not.toContain('cnc:cnc-machines');
-
-  // Edit description (non-security prose) and reorder keys -> finding stays resolved
-  const envPath = join(dir, 'environment.yaml');
-  const env = readEnvironment(dir);
-  const cnc = env.assets.find((a) => a.id === 'cnc-machines')!;
-  cnc.description = 'Updated shop-floor description with fixed typo';
-  const reordered = {
-    assets: env.assets.map((a) => (a.id === 'cnc-machines'
-      ? { risk_policy: a.risk_policy, specialized_type: a.specialized_type, scope_category: a.scope_category, description: a.description, type: a.type, id: a.id }
-      : a)),
-    control_planes: env.control_planes,
-    customer: env.customer,
-    reviews: env.reviews,
-    schema_version: env.schema_version,
-  };
-  writeFileSync(envPath, stringify(reordered));
-  expect(advisories(readEnvironment(dir), dir).map((f) => f.id)).not.toContain('cnc:cnc-machines');
-
-  // Changing a security fact (risk_policy) DOES reopen the finding
-  cnc.risk_policy = 'Updated OT Policy Rev 2';
-  writeFileSync(envPath, stringify(env));
-  expect(advisories(readEnvironment(dir), dir).map((f) => f.id)).toContain('cnc:cnc-machines');
-
   // Rewriting an exception's prose reason preserves tracking across sync and check because of structured key
   const lockFile = join(dir, 'controls/01-AC/3.1.10.yaml');
   const lockControl = parse(readFileSync(lockFile, 'utf8'));

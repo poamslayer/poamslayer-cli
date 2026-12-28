@@ -206,7 +206,8 @@ test.each([
   [['objectives', 'list', '--poam-eligible', 'yes'], 'Allowed choices'],
   [['objectives', 'search', 'lock', '--sprs-points', '2'], 'Allowed choices'],
   [['objectives', 'list', '--category', 'constructor'], 'Allowed choices'],
-  [['objectives', 'search', 'lock', '--cadence', 'daily'], 'Allowed choices'],
+  [['objectives', 'search', 'lock', '--cadence', 'weekly'], 'unknown option'],
+  [['objectives', 'list', '--paired-evidence'], 'unknown option'],
   [['scenarios', 'list', '--family', 'ZZ'], 'Allowed choices'],
   [['scenarios', 'list', '--objective', '3.5.3[z]'], 'Unknown control or objective'],
   [['objectives', 'list', '--pptdf', 'InvalidType'], 'Allowed choices'],
@@ -258,23 +259,22 @@ test('list preserves scores and conditional eligibility and filters explicit boo
 
 test('combined filters narrow both list and ranked search before limiting', () => {
   const flags = ['--family','ac','--poam-eligible','False','--sprs-points','5','--category','HR_PERSONNEL',
-    '--cadence','Quarterly','--paired-evidence','--pptdf','process'];
+    '--pptdf','process'];
   const list = json('objectives','list',...flags,'--guidance');
-  expect(list.results).toEqual([expect.objectContaining({ objective_id:'3.1.1[a]', cadence:'quarterly',
-    evidence_pairing:[['directory_export'],['approval_record']] })]);
+  expect(list.results.map((r: {objective_id: string}) => r.objective_id)).toEqual(['3.1.1[a]', '3.1.2[a]']);
   expect(json('objectives','search','authorized',...flags,'--limit','1')).toMatchObject({
-    total:1, results:[{ objective_id:'3.1.1[a]' }],
+    total:2, results:[{ objective_id:'3.1.1[a]' }],
   });
-  expect(json('objectives','search','authorized',...flags,'--odp').total).toBe(0);
+  expect(json('objectives','search','authorized',...flags,'--odp').total).toBe(1);
 });
 
 test('guidance is keyed once per matched control and absent evidence defaults are omitted', () => {
   const result = json('objectives','list','--family','AC','--guidance');
   expect(result.guidance).toEqual(Object.fromEntries(data.controls.filter(c => c.family === '3.1')
     .map(c => [c.id, { title:c.title, ...c.guidance }])));
-  const row = result.results.find((o: {objective_id:string}) => o.objective_id === '3.1.10[a]');
+  const row = result.results.find((o: {objective_id:string}) => o.objective_id === '3.1.1[a]');
   for (const key of ['cadence','guidance','evidence_pairing']) expect(row).not.toHaveProperty(key);
-  expect(json('objectives','list','--family','MP','--cadence','weekly','--guidance')).toEqual({results:[], guidance:{}});
+  expect(json('objectives','list','--family','MP','--pptdf','Facility','--odp','--guidance')).toEqual({results:[], guidance:{}});
 });
 
 test('scenario filters use exact linked objective IDs, family boundaries and intersections', () => {

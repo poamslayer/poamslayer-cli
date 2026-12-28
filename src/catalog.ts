@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { contract, evidence, review } from './registers.js';
-import { advisories, pendingContracts, readEnvironment, updateRegister } from './discovery.js';
+import { contract } from './registers.js';
+import { pendingContracts, readEnvironment, updateRegister } from './discovery.js';
 import { impact } from './impact.js';
-import { controlCadence, pairing } from './assessment.js';
 import { componentCategoryList, stakeholder } from './domain.js';
 import { loadWorkspace } from './workspace-read.js';
 import { findScenarios, getScenario, linkedScenarios, reference, scenario, scenarioList } from './scenarios.js';
@@ -93,12 +92,9 @@ const dataset = loadDataset();
 const categories = [...componentCategoryList].sort();
 const families = [...new Set(dataset.controls.flatMap(c => [c.family, c.cmmcId.split('.')[0]]))];
 const family: Flag = { syntax:'--family <family>', choices:families, caseInsensitive:true, description:'Control family, e.g. 3.1 or AC' };
-const cadence = evidence.shape.cadence;
 const filters: Flag[] = [level, dir, family,
   { syntax:'--poam-eligible <true|false>', choices:['true','false'], caseInsensitive:true, description:'Match explicit POA&M eligibility' },
   { syntax:'--sprs-points <1|3|5>', choices:['1','3','5'], description:'Control SPRS weight' },
-  { syntax:'--cadence <weekly|monthly|quarterly|annual>', choices:cadence.unwrap().options, caseInsensitive:true, description:'Default control evidence cadence' },
-  { syntax:'--paired-evidence', description:'Only objectives requiring paired evidence' },
   { syntax:'--category <category>', choices:categories, caseInsensitive:true, description:'Operational role category' },
   { syntax:'--asset <id>', description:'Workspace target asset' },
   { syntax:'--stakeholder <name>', choices:stakeholders, description:'Discovery contact' },
@@ -125,8 +121,6 @@ const stackCoverage = stackGaps.extend({
 });
 const objectiveListRow = z.object({
   ...scoring,
-  cadence,
-  evidence_pairing: z.array(strings).optional(),
   objective_id: objectiveId,
   objective_text: str,
   stakeholder: z.enum(stakeholders),
@@ -155,17 +149,15 @@ function selected(options: OptionValues) {
   return { controls:data.controls.filter(c => (options.level !== '1' || c.level1) &&
     (!options.poamEligible || c.poamEligible === (options.poamEligible === 'true')) &&
     (!options.sprsPoints || c.sprsPoints === Number(options.sprsPoints)) &&
-    (!options.cadence || controlCadence(c.id) === options.cadence) &&
     (!options.family || [c.family,c.cmmcId.split('.')[0]].includes(options.family))).map(c => ({
       ...c, objectives:c.objectives.filter(o => (!options.asset || targets.has(o.objective_id)) &&
         (!options.category || Object.hasOwn(o.roles, options.category)) &&
-        (!options.pairedEvidence || pairing(o.objective_id).length > 0) &&
         (!options.stakeholder || stakeholder(o) === options.stakeholder) &&
         (!pptdfFilter || o.pptdf.includes(pptdfFilter)) &&
         (!options.odp || o.odp_required)),
     })).filter(c => c.objectives.length) };
 }
-const linked = { guidance, evidence_pairing: z.array(strings).optional(), scenarios: z.array(reference).optional(), definitions: z.array(context).optional() };
+const linked = { guidance, scenarios: z.array(reference).optional(), definitions: z.array(context).optional() };
 
 export const catalog: Operation[] = [
   {
@@ -183,35 +175,26 @@ export const catalog: Operation[] = [
     examples:['contracts validate'], writes:false, output:z.object({pending:objects}),
     run:(_,o) => ({pending:pendingContracts(readEnvironment(workspaceDirectory(o.dir)))}),
   },
-  {
-    path:'findings list', args:[], flags:[dir], summary:'List unresolved graph advisories',
-    examples:['findings list'], writes:false, output:z.object({findings:objects}),
-    run:(_,o) => {
-      const workspace = workspaceDirectory(o.dir);
-      return { findings:advisories(readEnvironment(workspace),workspace) };
-    },
-  },
-  ...['contracts add','contracts edit','findings resolve'].map((path): Operation => ({
+  ...['contracts add','contracts edit'].map((path): Operation => ({
     path, args:['<id>'], flags:[dir,{syntax:'--stdin',description:'Read a JSON object from stdin'}],
-    summary:path === 'findings resolve' ? 'Record a review with rationale and evidence' : 'Write a contract determination',
+    summary:'Write a contract determination',
     examples:[path + ' example --stdin --dry-run'], writes:true,
-    stdin:{ record:path === 'findings resolve' ? review.omit({facts:true}) :
-      path === 'contracts add' ? z.strictObject(contract.shape).omit({id:true}) :
+    stdin:{ record:path === 'contracts add' ? z.strictObject(contract.shape).omit({id:true}) :
         z.strictObject(contract.shape).omit({id:true}).partial() },
     output:z.looseObject({ ...preview, after:record }),
     run:([id],o,dry) => {
       if (!o.stdin) throw new Error('Supply a JSON record with --stdin.');
-      return updateRegister(workspaceDirectory(o.dir),path === 'findings resolve' ? 'reviews' : 'contracts',
+      return updateRegister(workspaceDirectory(o.dir),'contracts',
         id,JSON.parse(readFileSync(0,'utf8')),dry,path === 'contracts add');
     },
   })),
   {
     path:'objectives list', args:[], flags:[...filters, { syntax:'--guidance', description:'Include guidance once per matched control' }],
-    summary:'Filter objectives by scope, stakeholder, PPTDF, category, scoring, cadence, evidence pairing, or ODP requirements, with optional control guidance',
+    summary:'Filter objectives by scope, stakeholder, PPTDF, category, scoring, or ODP requirements, with optional control guidance',
     examples:[
       'objectives list --level 1',
       'objectives list --poam-eligible false --sprs-points 5',
-      'objectives list --cadence quarterly --paired-evidence --guidance',
+      'objectives list --family AC --guidance',
       'objectives list --pptdf Process --stakeholder HR',
       'objectives list --pptdf Process --odp',
     ],
@@ -221,25 +204,17 @@ export const catalog: Operation[] = [
     }),
     run:(_,o) => {
       const { controls } = selected(o);
-      const results = controls.flatMap(c => {
-        const cadence = controlCadence(c.id);
-        return c.objectives.map(row => {
-          const groups = pairing(row.objective_id);
-          return {
-            objective_id:row.objective_id,
-            objective_text:row.objective_text,
-            stakeholder:stakeholder(row),
-            level1:c.level1,
-            sprs_points:c.sprsPoints,
-            poam_eligible:c.poamEligible,
-            ...(cadence && { cadence }),
-            ...(groups.length && { evidence_pairing:groups }),
-            pptdf:row.pptdf,
-            odp_required:row.odp_required,
-            ...(row.odp_required && { odp_parameter:row.odp_parameter }),
-          };
-        });
-      });
+      const results = controls.flatMap(c => c.objectives.map(row => ({
+        objective_id:row.objective_id,
+        objective_text:row.objective_text,
+        stakeholder:stakeholder(row),
+        level1:c.level1,
+        sprs_points:c.sprsPoints,
+        poam_eligible:c.poamEligible,
+        pptdf:row.pptdf,
+        odp_required:row.odp_required,
+        ...(row.odp_required && { odp_parameter:row.odp_parameter }),
+      })));
       if (!o.guidance) return { results };
       return { results, guidance:Object.fromEntries(controls.map(c => [c.id, { title:c.title, ...c.guidance }])) };
     },
@@ -299,7 +274,7 @@ export const catalog: Operation[] = [
     run: ([id], o) => {
       const { guidance } = o;
       const row = withDefinitions(get(selected(o), id, !!guidance));
-      return guidance ? { ...row, scenarios: linkedScenarios(row), ...('objective_id' in row && { evidence_pairing: pairing(row.objective_id) }) } : row;
+      return guidance ? { ...row, scenarios: linkedScenarios(row) } : row;
     },
   },
   {
@@ -381,7 +356,7 @@ export const catalog: Operation[] = [
       { syntax: '--strict-evidence', description: 'Treat invalid evidence links as errors' },
     ],
     output: z.object({ workspace: str, completeness: record, errors: z.array(finding), warnings: z.array(finding),
-      gaps: z.array(finding), findings:objects, sprs: record.nullable(), stakeholder_agenda: record.optional() }),
+      gaps: z.array(finding), sprs: record.nullable(), stakeholder_agenda: record.optional() }),
     run: (_, { dir, groupBy, strictEvidence, level }) => {
       const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder', level === '1');
       if (result.errors.length) {

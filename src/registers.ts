@@ -84,12 +84,6 @@ export const poam = z
     closure_evidence: z.array(text),
   })
   .refine((p) => !p.closed_at || p.closure_evidence.length > 0, 'Closure needs verification evidence');
-export const review = z.strictObject({
-  status: z.enum(['answered', 'excluded', 'contradiction', 'deficiency']),
-  rationale: text,
-  evidence: z.array(text).min(1),
-  facts: text,
-});
 export type ValidationFields = {
   fedramp_status?: 'authorized' | 'equivalency_boe' | 'none';
   marketplace_id?: string;
@@ -159,7 +153,6 @@ export const registers = {
     .array(contract)
     .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length, 'Duplicate contract ID')
     .optional(),
-  reviews: z.record(text, review).optional(),
   flows: z.array(flow).optional(),
   remote_access_methods: z
     .array(remoteAccessMethod)

@@ -99,7 +99,7 @@ test('two Acme discovery meetings turn an audited workspace into customer delive
       expect.objectContaining({ objective_id: '3.1.10[b]', asset_id: 'cad-server', message: expect.stringContaining('managed_by: manual') }),
       expect.objectContaining({ objective_id: '3.1.2[b]', asset_id: 'erp-app', message: expect.stringContaining('app_rbac: local') }),
     ]));
-    expect(first.warnings).toEqual([expect.objectContaining({ code: 'c3pao_pitfall', objective_id: '3.1.1[a]' })]);
+    expect(first.warnings).toEqual([]);
 
     // Meeting 2 provides independent approvals and policy exhibits for all 14 families.
     expect(meeting2).toContain('system owner approved the named accounts');

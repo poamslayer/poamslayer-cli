@@ -40,8 +40,8 @@ export function families(controls: WorkspaceControl[]) {
 const display = (text?: string) => text?.trim() ? text : 'Not documented';
 
 export function planeTable(environment: Environment) {
-  return table(['Plane', 'Product', 'Instance', 'Categories', 'FedRAMP'], Object.entries(environment.control_planes)
-    .map(([id, plane]) => [id, plane.product, plane.instance ?? '—', plane.categories.join(', '), plane.fedramp_level ?? '—']),
+  return table(['Plane', 'Product', 'Instance', 'Categories', 'FedRAMP status'], Object.entries(environment.control_planes)
+    .map(([id, plane]) => [id, plane.product, plane.instance ?? '—', plane.categories.join(', '), plane.fedramp_status ?? '—']),
   [1, 1.6, 1.6, 2, 1.4]);
 }
 
@@ -60,7 +60,7 @@ function assetScopeTable(environment: Environment) {
     category(plane.scope_category),
     'Control plane',
     '—',
-    [plane.categories.join(', '), plane.fedramp_level].filter(Boolean).join('\n'),
+    [plane.categories.join(', '), plane.fedramp_status].filter(Boolean).join('\n'),
   ]);
   const assets = environment.assets.map(asset => {
     const links = (Object.keys(dependencies) as Dependency[]).flatMap(dependency =>
@@ -158,9 +158,9 @@ export function evidenceMatrix(
         const evidence = record.evidence.map(item => {
           const file = evidenceFile(workspace, item.path);
           const link = file && relative(dirname(output), file).split(sep).map(encodeURIComponent).join('/');
-          return { text: `${file ? 'Exists' : 'Missing'} — ${item.path} — ${item.description} — ${[evidenceStatus(row.objective_id,item),item.evidence_type,item.scope,item.collected_at,item.reviewer,item.test_outcome].filter(Boolean).join(" · ")}`, link };
+          return { text: `${file ? 'Exists' : 'Missing'} — ${item.path} — ${item.description} — ${[evidenceStatus(item),item.evidence_type,item.scope,item.collected_at,item.reviewer,item.test_outcome].filter(Boolean).join(" · ")}`, link };
         });
-        for (const issue of evidenceIssues(row.objective_id,record,workspace)) evidence.push({text:issue.message,link:undefined});
+        for (const issue of evidenceIssues(record)) evidence.push({text:issue.message,link:undefined});
         return [row.objective_id, record.status, record.responsibility, display(record.narrative), evidence.length ? evidence : 'No evidence linked'];
       })), [1.25, 1.1, 1.1, 2.8, 3.2],
     ));

@@ -33,8 +33,10 @@ beforeAll(() => {
     owner: 'Orbit IT',
     narrative: 'Orbit authorizes the inactive session timeout.',
     evidence: [
-      { path: 'evidence/01-AC-Access-Control/signed policy.txt', description: 'Signed access policy' },
-      { path: 'evidence/01-AC-Access-Control/missing.pdf', description: 'Missing approval exhibit' },
+      { path: 'evidence/01-AC-Access-Control/signed policy.txt', description: 'Signed access policy',
+        evidence_type: 'policy', collected_at: '2020-01-01' },
+      { path: 'evidence/01-AC-Access-Control/missing.pdf', description: 'Missing approval exhibit',
+        collected_at: '2020-01-01', cadence: 'annual' },
     ],
   }));
   json(['objectives', 'edit', '3.1.10[b]', '--dir', workspace, '--status', 'implemented', '--owner', 'Orbit IT',
@@ -228,10 +230,11 @@ test('evidence CSV keeps file availability, review status and issues aligned', (
   expect(rows).toHaveLength(objectives);
   expect(rows.find(row => row.objective_id === '3.1.10[a]')).toMatchObject({
     evidence_paths: 'evidence/01-AC-Access-Control/signed policy.txt\nevidence/01-AC-Access-Control/missing.pdf',
-    evidence_status: 'Exists — collected\nMissing — collected', odp_value: '15 minutes', owner: 'Orbit IT',
+    evidence_status: 'Exists — collected\nMissing — stale', issues: expect.stringContaining('missing.pdf is stale'),
+    odp_value: '15 minutes', owner: 'Orbit IT',
   });
   expect(rows.find(row => row.objective_id === '3.1.10[b]')).toMatchObject({
-    evidence_status: 'No evidence linked', issues: expect.stringMatching(/.+/),
+    evidence_status: 'No evidence linked', issues: '',
   });
 });
 

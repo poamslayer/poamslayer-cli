@@ -11,6 +11,7 @@ const ajv = new Ajv2020({ strict: false });
 
 test('operation paths and flags are unique and schemas compile', () => {
   const paths = catalog.map(op => op.path);
+  expect(paths.some(path => path.startsWith('findings '))).toBe(false);
   expect(new Set(paths).size).toBe(paths.length);
   for (const op of catalog) {
     const flags = [...globals, ...op.flags].map(flag => flag.syntax.split(' ')[0]);
@@ -112,7 +113,7 @@ test('discovery flags are searchable and both stack shapes and all objectives va
   const search = catalog.find(op => op.path === 'cli search')!;
   for (const [flag, paths] of Object.entries({
     gaps:['stack inspect'], guidance:['objectives list'], objective:['scenarios list'],
-    ...Object.fromEntries(['poam-eligible','sprs-points','category','cadence','paired-evidence']
+    ...Object.fromEntries(['poam-eligible','sprs-points','category','pptdf']
       .map(flag => [flag, ['objectives list','objectives search']])),
   })) {
     const result = search.run([flag], {}, false) as { results:{path:string}[] };

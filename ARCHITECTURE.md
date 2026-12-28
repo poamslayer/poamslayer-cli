@@ -11,7 +11,7 @@ It splits the work strictly by what deterministic code vs. LLMs are good at:
 
 | Layer | Owner | Responsibility |
 |---|---|---|
-| **Truth, Schema, Math & State** | **`poamslayer` CLI** | 110 controls, 320 objectives, PPTDF, 57 strict ODPs, 28 component categories (`E/S/T/I`), control-plane dependency resolution, C3PAO pitfall linting, SPRS scoring, file-backed evidence verification, deterministic document rendering |
+| **Truth, Schema, Math & State** | **`poamslayer` CLI** | 110 controls, 320 objectives, PPTDF, 57 strict ODPs, 28 component categories (`E/S/T/I`), control-plane dependency resolution, SPRS scoring, file-backed evidence verification, deterministic document rendering |
 | **Language, Extraction & Prose** | **Any AI Agent** (Claude, Codex, Gemini, Antigravity) | Reading 1–3 customer discovery transcripts, asking plain-English Meeting 2/3 follow-up questions, calling `poamslayer` commands to record answers, and drafting specific target-state conformity narratives |
 
 ### Design Influences
@@ -148,7 +148,6 @@ control_planes:
   csp:
     product: Microsoft 365 GCC High
     scope_category: cui
-    fedramp_level: FedRAMP High / DoD IL4+
     categories: [csp, app_rbac, dlp_info_prot]
 
 assets:
@@ -186,13 +185,18 @@ when the field is omitted. Control planes accept `cui` or `spa` and default to
 for their capabilities in access control, audit, configuration management,
 identification and authentication, maintenance, communications protection, and
 system integrity. `crma` and `specialized` assets are added to the SSP boundary
-objective and require a `risk_policy`. Specialized assets can record a
+objective and require a `risk_policy`. The SSP shows their control-plane links
+without adding them to other objectives. Any asset can record
+`has_internal_storage`. Specialized assets can record a
 `specialized_type` of `ot`, `iot`, `gfe`, `ris`, or `test_equipment`.
 `out_of_scope` assets require a `separation` description. Risk-managed,
 specialized, and out-of-scope assets are excluded from dependency exception
 generation.
 
 #### Dependency Resolution Rules
+
+These rules apply to CUI assets and applicable SPA objectives.
+
 1. **Inherited via Control Plane:** Any asset declaring `auth_via: <plane>`, `managed_by: <plane>`, `protected_by: <plane>`, or `logs_to: <plane>` automatically resolves those control categories to the named control plane (solving the legacy CAM `"Depends (D)"` ambiguity deterministically).
 2. **Automatic Exception Detection:** Any asset declaring `auth_via: standalone`, `managed_by: manual`, `protected_by: none`, or `logs_to: none` is automatically flagged as an **exception** on applicable Technology objectives with a primary-enforcer CAM role (e.g., `cad-server` triggers required exception handling on `3.1.1[d]`, `3.1.8`, `3.1.10[b–c]`, `3.4.2`, `3.5.3`).
 3. **App-Level RBAC Reminder:** Any `cui_application` with `app_rbac: local` alongside `auth_via: idp` signals that Entra ID covers authentication/groups while the application itself must still be documented for `3.1.2[b]` (function/transaction limits) and `3.1.5` (least privilege).
@@ -248,17 +252,16 @@ objectives:
 ## Assessment extensions
 
 The [workflow reference](docs/assessment-workflows.md) covers the optional
-registers, commands and synthetic evaluation. The environment owns contract
-determinations, reviews, provider validation, directed flows, closeout dates
+registers and commands. The environment owns contract
+determinations, provider validation, directed flows, closeout dates
 and assessment metadata. Objective files own evidence metadata and provider
 responsibility splits. Register edits validate the entire environment before
-an atomic replacement. Read-only checks derive evidence freshness on demand.
+an atomic replacement. Read-only checks derive evidence freshness only for
+records with an explicit `cadence`.
 
 Scenario source articles stay outside the package. The data build validates
 links against the bundled objective matrix. The CLI loads the compiled
 snapshot for discovery. Only guided lookups include scenario references.
-Advisories derive from structured graph facts. A review records those facts
-alongside rationale and supporting paths so changes can reopen the question.
 
 ## 5. CLI Command Contract
 
@@ -297,9 +300,9 @@ A dry run reports changed files, updated targets, and added and removed exceptio
 1. **Completeness:** Verifies all 110 control YAML files and all 320 objectives exist and pass Zod schema validation.
 2. **Strict ODP Completeness:** Every objective with `odp_required: true` must have a concrete non-empty `odp_value` (rejects placeholder phrases like `"TBD"`, `"defined period"`, `"per policy"`).
 3. **Control-Plane Exception Coverage:** Cross-checks `environment.yaml` assets marked `standalone` / `manual` / `none` / `app_rbac: local` against the corresponding control YAMLs; flags any unaddressed exception.
-4. **C3PAO Pitfall & Evidence Link Linter:**
+4. **Evidence links and applicability**
    - Verifies every `evidence[].path` resolves to an existing file on disk (warn/error modes so early discovery can run before evidence is collected, while audit-ready mode enforces strict existence).
-   - Flags known C3PAO failure patterns (e.g., `3.1.1[a]` relying solely on a directory export; `3.1.10[b–c]` citing Entra ID instead of endpoint config/MDM/GPO; `status: na` without justification).
+   - Warns when an objective marked N/A has no narrative explaining why.
 5. **SPRS & POA&M Calculator:** Computes live SPRS score (`110` minus deductions for non-`implemented`/`inherited` controls using exact 1/3/5-point weights) and flags which open controls are POA&M-eligible under 32 CFR Part 170.
 6. **Stakeholder Discovery Agenda (`--group-by stakeholder`):** Buckets every remaining open ODP and uncovered control by `IT`, `HR`, `Physical`, or `Management` and combines the ODP and mechanism asks for the same objective. The raw `gaps` retain both entries.
 7. **Asset scope and references.** Checks risk-policy, SSP boundary, and separation documentation. Unknown exception IDs and targets outside the graph or bundled asset-class labels are hard errors. Run `sync` to reconcile stale references.
