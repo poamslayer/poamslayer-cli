@@ -14,9 +14,9 @@ import { controlSchema, environmentSchema, type Environment } from './workspace-
 
 type Plane = Environment['control_planes'][string];
 
-const cuiPlatforms = new Map([
-  ['Microsoft 365 GCC High', 'FedRAMP High / DoD IL4+'],
-  ['Google Workspace Enterprise Plus (Assured Controls Plus)', 'FedRAMP High'],
+const cuiPlatforms = new Set([
+  'Microsoft 365 GCC High',
+  'Google Workspace Enterprise Plus (Assured Controls Plus)',
 ]);
 
 function starterEnvironment(client: string, products: MatchedProducts, sample: boolean, preset?: string) {
@@ -28,8 +28,7 @@ function starterEnvironment(client: string, products: MatchedProducts, sample: b
   for (const profile of products) {
     const primarySlots = Object.entries(slots)
       .filter(([slot, category]) => !Object.hasOwn(controlPlanes, slot) && profile.categories.includes(category));
-    const fedrampLevel = cuiPlatforms.get(profile.product);
-    const plane: Plane = { ...profile, scope_category: fedrampLevel ? 'cui' : 'spa', ...(fedrampLevel && { fedramp_level: fedrampLevel }) };
+    const plane: Plane = { ...profile, scope_category: cuiPlatforms.has(profile.product) ? 'cui' : 'spa' };
     if (primarySlots.length) {
       for (const [slot] of primarySlots) controlPlanes[slot] = plane;
     } else {

@@ -40,12 +40,12 @@ export function renderCsv(target: string, env: Environment, controls: WorkspaceC
       ], controls.flatMap(({ control, state }) => control.objectives.map(row => {
         const item = state.objectives[row.objective_id];
         const statuses = item.evidence.map(e =>
-          `${evidenceFile(workspace, e.path) ? 'Exists' : 'Missing'} — ${evidenceStatus(row.objective_id, e)}`);
+          `${evidenceFile(workspace, e.path) ? 'Exists' : 'Missing'} — ${evidenceStatus(e)}`);
         return [
           control.familyName, control.id, row.objective_id, row.objective_text, item.status, item.responsibility,
           item.owner, item.mechanism, row.odp_parameter, item.odp_value, item.evidence.map(e => e.path).join('\n'),
           statuses.join('\n') || 'No evidence linked',
-          evidenceIssues(row.objective_id, item, workspace).map(issue => issue.message).join('\n'),
+          evidenceIssues(item).map(issue => issue.message).join('\n'),
         ];
       })));
     case 'matrix':

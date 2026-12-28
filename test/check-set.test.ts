@@ -112,7 +112,7 @@ test('check flags ODP placeholders, missing and undocumented exceptions and buil
   expect(audit.stakeholder_agenda.IT).toContainEqual(expect.objectContaining({ asset_id: 'cad-server' }));
 });
 
-test('check flags directory-only and endpoint configuration pitfalls and accepts independent evidence', () => {
+test('check warns about missing N/A narratives without interpreting directory or endpoint prose', () => {
   edit('3.1.1', ({ objectives }) => {
     objectives['3.1.1[a]'].narrative = 'The Active Directory user export is the list of users.';
     objectives['3.1.1[b]'].responsibility = 'na';
@@ -123,12 +123,10 @@ test('check flags directory-only and endpoint configuration pitfalls and accepts
     objectives['3.1.10[a]'].status = 'na';
   });
   const args = ['check', '--dir', workspace];
-  const pitfalls = result(args).warnings.filter((row: { code: string }) => row.code === 'c3pao_pitfall');
-  expect(pitfalls.map((row: { objective_id: string }) => row.objective_id)).toEqual(['3.1.1[a]', '3.1.1[b]', '3.1.10[a]', '3.1.10[b]']);
-  edit('3.1.1', ({ objectives }) => {
-    objectives['3.1.1[a]'].evidence = [{ path: 'evidence/access-approval-forms.pdf', description: 'Approved access requests' }];
-  });
-  expect(result(args).warnings).not.toContainEqual(expect.objectContaining({ objective_id: '3.1.1[a]', code: 'c3pao_pitfall' }));
+  expect(result(args).warnings).toEqual([
+    expect.objectContaining({ objective_id: '3.1.1[b]', message: expect.stringContaining('not applicable') }),
+    expect.objectContaining({ objective_id: '3.1.10[a]', message: expect.stringContaining('not applicable') }),
+  ]);
 });
 
 test('check verifies evidence files and rejects missing, directory, traversal and escaping symlink paths', () => {

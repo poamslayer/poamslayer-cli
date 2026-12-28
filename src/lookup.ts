@@ -43,7 +43,7 @@ export function schema(type?: string) {
             remote_shell_capability:false, holds_encryption_keys:false, cui_leakage_controls:'Restricted exports' } },
         assets:[{ id:'pc', type:'workstation',scope_category:'cui', encrypts_cui:true,
           cmvp_cert_number:'EXAMPLE', cmvp_status:'active', fips_mode_verified:true }],
-        flows:[{from:'pc',to:'cloud',data_type:'drawing',medium:'Internet',encrypted:true,
+        flows:[{from:'pc',to:'cloud',data_type:'drawing',medium:'Internet',external:true,encrypted:true,
           custody:'Engineering',storage:'Library',disposal:'Controlled deletion'}],
         remote_access_methods:[{
           id:'sharepoint-online', name:'SharePoint Online (GCC High)', category:'cloud_saas',

@@ -4,7 +4,6 @@ import { controlId, objectiveId, pptdf, text } from './data.js';
 import {
   componentCategorySchema,
   dependencies,
-  normalizeAssetKind,
   statusResponsibilityError,
   type Dependency,
 } from './domain.js';
@@ -18,7 +17,6 @@ const plane = z.strictObject({
   crm_path: text.optional(), crm_version: text.optional(), crm_reviewed_at: z.iso.date().optional(),
   product: text,
   instance: text.optional(),
-  fedramp_level: text.optional(),
   categories: z.array(componentCategorySchema).min(1),
 });
 
@@ -80,27 +78,20 @@ export const environmentSchema = z.strictObject({
         message: 'separation applies only to out_of_scope assets',
       });
     }
-    const scopedForControls = asset.scope_category === 'cui' || asset.scope_category === 'spa';
-    if (asset.app_rbac !== undefined && !scopedForControls) {
+    if (asset.app_rbac !== undefined && asset.scope_category === 'out_of_scope') {
       context.addIssue({
         code: 'custom', path: ['assets', index, 'app_rbac'],
-        message: 'app_rbac applies only to cui or spa assets',
-      });
-    }
-    if (asset.has_internal_storage !== undefined && normalizeAssetKind(asset.type) !== 'printer') {
-      context.addIssue({
-        code: 'custom', path: ['assets', index, 'has_internal_storage'],
-        message: 'has_internal_storage applies only to printer assets',
+        message: 'app_rbac cannot be set on out_of_scope assets',
       });
     }
     for (const dependency of Object.keys(dependencies) as Dependency[]) {
       const reference = asset[dependency];
       if (reference === undefined) continue;
-      if (!scopedForControls) {
+      if (asset.scope_category === 'out_of_scope') {
         context.addIssue({
           code: 'custom',
           path: ['assets', index, dependency],
-          message: `${dependency} applies only to cui or spa assets`,
+          message: `${dependency} cannot be set on out_of_scope assets`,
         });
         continue;
       }

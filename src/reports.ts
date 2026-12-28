@@ -141,7 +141,7 @@ export function readiness(
 ): DocumentContent {
   const sprs = calculateSprs(controls, env.cui_encryption);
   const rows = controls.flatMap(({ state }) => Object.entries(state.objectives));
-  const evidence = rows.flatMap(([id, r]) => evidenceIssues(id, r, workspace));
+  const evidence = rows.flatMap(([, r]) => evidenceIssues(r));
   const broken = rows.flatMap(([, r]) => r.evidence).filter((e) => !evidenceFile(workspace, e.path));
   const missing = rows.filter(([, r]) => !isNotApplicable(r) && !r.evidence.length).length;
   const incomplete = rows.filter(([, r]) => !isNotApplicable(r) && (!r.narrative.trim() || !r.mechanism.trim())).length;

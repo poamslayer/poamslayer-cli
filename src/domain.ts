@@ -116,39 +116,16 @@ export function normalizeAssetKind(type: string): AssetKind {
 export const evidenceCadence = z.enum(['weekly', 'monthly', 'quarterly', 'annual']);
 export type EvidenceCadence = z.infer<typeof evidenceCadence>;
 
-export const evidenceTypeCadence = {
-  siem: 'weekly',
-  audit_log: 'weekly',
-  patch: 'weekly',
-  edr: 'weekly',
-  vuln_scan: 'monthly',
-  onboarding: 'monthly',
-  offboarding: 'monthly',
-  backup_log: 'monthly',
-  retention: 'monthly',
-  remediation: 'monthly',
-  retest: 'monthly',
-  restore_test: 'monthly',
-  access_review: 'quarterly',
-  config_drift: 'quarterly',
-  physical_log: 'quarterly',
-  fedramp: 'quarterly',
-  cmvp: 'quarterly',
-  directory_export: 'quarterly',
-  approval_record: 'quarterly',
-  config: 'quarterly',
-  effective_setting: 'quarterly',
-  training: 'annual',
-  exercise_report: 'annual',
-  risk_assessment: 'annual',
-  ssp: 'annual',
-  policy: 'annual',
-  sprs_affirmation: 'annual',
-  ir_plan: 'annual',
-} as const satisfies Record<string, EvidenceCadence>;
-
-export type EvidenceType = keyof typeof evidenceTypeCadence;
-export const evidenceTypeList = Object.keys(evidenceTypeCadence) as [EvidenceType, ...EvidenceType[]];
+export const evidenceTypeList = [
+  'siem', 'audit_log', 'patch', 'edr',
+  'vuln_scan', 'onboarding', 'offboarding', 'backup_log',
+  'retention', 'remediation', 'retest', 'restore_test',
+  'access_review', 'config_drift', 'physical_log', 'fedramp',
+  'cmvp', 'directory_export', 'approval_record', 'config',
+  'effective_setting', 'training', 'exercise_report', 'risk_assessment',
+  'ssp', 'policy', 'sprs_affirmation', 'ir_plan',
+] as const;
+export type EvidenceType = typeof evidenceTypeList[number];
 export const evidenceTypeSchema = z.enum(evidenceTypeList);
 
 export type ObjectiveStatus = 'implemented' | 'planned' | 'inherited' | 'shared' | 'na';
@@ -240,13 +217,4 @@ export function calculateSprs(
     poam_eligible,
     poam_ineligible,
   };
-}
-
-export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
 }

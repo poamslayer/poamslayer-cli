@@ -18,8 +18,10 @@ import {
   validationIssues,
   crmIssues,
 } from '../src/assessment.js';
-import { advisories, pendingContracts, readEnvironment, updateRegister } from '../src/discovery.js';
+import { pendingContracts, readEnvironment, updateRegister } from '../src/discovery.js';
 import { findScenarios, getScenario, linkedScenarios, snapshot } from '../src/scenarios.js';
+import { ssp } from '../src/render-content.js';
+import { sync } from '../src/sync.js';
 import { render } from '../src/render.js';
 import { impact } from '../src/impact.js';
 import { setObjective } from '../src/set.js';
@@ -118,26 +120,10 @@ test('audit prompts for a Level 2 remote access inventory when the environment h
   expect(level1.stakeholder_agenda?.Management.map(issue => issue.code)).not.toContain(code);
 });
 
-test('audit warns for suite names and accepts specific remote access workloads and portals', () => {
+test('remote access names are inventory data', () => {
   const dir = sample('remote-suites');
-  const suites = ['Microsoft 365 (GCC High)', 'M365', 'Office 365 E3', 'O365', 'Google Workspace', 'GWS'];
-  const components = [
-    'Microsoft 365 Exchange', 'M365 SharePoint', 'Office 365 OneDrive', 'O365 Teams', 'M365 Entra',
-    'M365 Intune', 'M365 Defender', 'M365 Purview', 'Microsoft 365 Admin Center',
-    'Google Workspace Gmail', 'Google Workspace Drive', 'Google Workspace Meet', 'Workspace Admin', 'NinjaOne RMM',
-  ];
-  save(dir, {
-    ...remoteEnvironment,
-    remote_access_methods: [...suites, ...components].map((name, index) => ({
-      ...sharepoint, id: `method-${index}`, name,
-    })),
-  });
-  const warnings = check(data, dir, false, false).warnings.filter(issue => issue.code === 'remote_access_suite_blob');
-  expect(warnings).toHaveLength(suites.length);
-  for (const [index, name] of suites.entries()) {
-    expect(warnings[index].message).toContain(`"method-${index}" (${name})`);
-    expect(warnings[index].message).toContain('individual workloads and admin portals');
-  }
+  save(dir, { ...remoteEnvironment, remote_access_methods: [{ ...sharepoint, name: 'Microsoft 365' }] });
+  expect(check(data, dir, false, false).warnings).toEqual([]);
 });
 
 test('audit flags N/A only when remote access facts indicate the Level 2 objective applies', () => {
@@ -183,100 +169,44 @@ test('all scenarios have valid links and only guidance carries summaries', () =>
   expect(get.run([id], { guidance: true }, false)).toHaveProperty('scenarios');
 });
 
-test('Red Mesa pilot matches seven, clears resolved answers, and reopens changed facts without affecting score', () => {
+test('sync documents shared CRMA and specialized links only in the SSP boundary', () => {
   const dir = sample('mesa');
-  save(dir, mesa);
-  const expected = [
-    'technician:siem',
-    'vpn:CAD01',
-    'erp:ERP01',
-    'print:MFP01',
-    'cnc:CELL',
-    'cnc:LEG',
-    'separation:LOBBY',
-  ];
-  const before = check(data, dir, false, true);
-  expect(before.findings.map((f) => f.id)).toEqual(expected);
-  expect(Buffer.byteLength(JSON.stringify(before.findings))).toBeLessThan(5000);
-  writeFileSync(join(dir, 'record.txt'), 'Synthetic review');
-  for (const id of expected)
-    updateRegister(
-      dir,
-      'reviews',
-      id,
-      {
-        status: id.startsWith('separation') ? 'excluded' : 'answered',
-        rationale: 'Tested access with customer',
-        evidence: ['record.txt'],
-      },
-      false,
+  const env = structuredClone(mesa);
+  const links = { auth_via: 'idp', managed_by: 'mdm', protected_by: 'edr', logs_to: 'siem', app_rbac: 'local' };
+  Object.assign(env.assets.find(a => a.id === 'SALES')!, links);
+  Object.assign(env.assets.find(a => a.id === 'CELL')!, links, { has_internal_storage: true });
+  save(dir, env);
+  sync(data, dir, false);
+
+  const { environment, controls, errors } = loadWorkspace(data, dir);
+  expect(errors).toEqual([]);
+  expect(environment!.assets.find(a => a.id === 'CELL')).toMatchObject({ type: 'cnc', has_internal_storage: true });
+  const rows = controls.flatMap(({ state }) => Object.entries(state.objectives));
+  const assets = ssp(environment!, controls).blocks.flatMap(block =>
+    block.kind === 'table' && block.headers.includes('Control-Plane Links') ? block.rows : [],
+  );
+  for (const id of ['SALES', 'CELL']) {
+    expect(rows.filter(([, r]) => r.target_assets.includes(id)).map(([key]) => key)).toEqual(['3.12.4[b]']);
+    expect(rows.some(([, r]) => r.exceptions.some(e => e.asset_id === id))).toBe(false);
+    expect(assets.find(r => String(r[0]).startsWith(id + '\n'))?.[3]).toBe(
+      'Authentication: idp\nManagement: mdm\nProtection: edr\nLogging: siem\nApplication RBAC: local',
     );
-  const after = check(data, dir, false, true);
-  expect(after.sprs).toEqual(before.sprs);
-  expect(after.findings).toEqual([]);
-  expect(
-    Object.values(after.stakeholder_agenda!)
-      .flat()
-      .filter((x) => expected.includes(x.code)),
-  ).toEqual([]);
-  const changed = readEnvironment(dir);
-  changed.assets.find((a) => a.id === 'CELL')!.count = 7;
-  expect(advisories(changed, dir).map((a) => a.id)).toEqual(['cnc:CELL']);
-  for (const status of ['contradiction', 'deficiency']) {
-    updateRegister(
-      dir,
-      'reviews',
-      'print:MFP01',
-      { status, rationale: 'Review exception', evidence: ['record.txt'] },
-      false,
-    );
-    expect(advisories(readEnvironment(dir), dir)[0].resolution_status).toBe(status);
   }
-}, 15000);
+  const audit = check(data, dir, false, true);
+  expect(audit).not.toHaveProperty('findings');
+});
 
-test.each(['server', 'workstation', 'unknown'])(
-  'no inferred VPN, local RBAC or specialized trigger for %s',
-  (type) => {
-    expect(
-      advisories({ ...mesa, control_planes: {}, assets: [{ id: 'a', type, scope_category: 'cui' }] }, base),
-    ).toEqual([]);
-  },
-);
+test('a single evidence record needs an explicit cadence for freshness checks', () => {
+  const record = { path: 'a', description: 'export', evidence_type: 'directory_export' as const };
+  expect(evidenceIssues({ ...row, evidence: [record] })).toEqual([]);
+  expect(evidenceIssues({ ...row, evidence: [{ ...record, collected_at: '2000-01-01' }] })).toEqual([]);
+  expect(evidenceIssues({ ...row, evidence: [{ ...record, cadence: 'monthly' }] }))
+    .toEqual([expect.objectContaining({ code: 'undated_evidence' })]);
+});
 
-test('evidence pairing, contradictory records, missing files and strict checks', () => {
+test('strict evidence checks reject contradictory records', () => {
   const dir = sample('proof');
-  for (const path of ['a', 'b']) writeFileSync(join(dir, path), 'sample');
-  for (const [id, first, second] of [
-    ['3.1.1[a]', 'directory_export', 'approval_record'],
-    ['3.1.10[b]', 'config', 'effective_setting'],
-    ['3.4.1[a]', 'policy', 'effective_setting'],
-    ['3.11.2[a]', 'vuln_scan', 'retest'],
-    ['3.11.3[a]', 'vuln_scan', 'remediation'],
-    ['3.8.9[a]', 'backup_log', 'restore_test'],
-    ['3.6.3[a]', 'ir_plan', 'exercise_report'],
-  ] as const) {
-    const a = {
-      path: 'a',
-      description: 'first',
-      collected_at: new Date().toISOString().slice(0, 10),
-      evidence_type: first,
-    };
-    const b = {
-      path: 'b',
-      description: 'second',
-      collected_at: new Date().toISOString().slice(0, 10),
-      evidence_type: second,
-    };
-    expect(evidenceIssues(id, { ...row, evidence: [a] }, dir)[0].code).toBe('evidence_pair');
-    expect(evidenceIssues(id, { ...row, evidence: [a, b] }, dir)).toEqual([]);
-    expect(evidenceIssues(id, { ...row, evidence: [a, { ...b, path: './a' }] }, dir)[0].code).toBe('evidence_pair');
-    expect(evidenceIssues(id, { ...row, evidence: [a, { ...b, scope: 'Other' }] }, dir)[0].code).toBe(
-      'evidence_pair',
-    );
-    expect(
-      evidenceIssues(id, { ...row, evidence: [a, { ...b, status: 'contradictory' }] }, dir).map((i) => i.code),
-    ).toEqual(['contradictory', 'evidence_pair']);
-  }
+  writeFileSync(join(dir, 'a'), 'sample');
   setObjective(
     data,
     '3.1.1[a]',
@@ -296,12 +226,12 @@ test.each([
 ] as const)('freshness boundary %s', (cadence, window) => {
   const e = { path: 'a', description: 'sample', cadence, collected_at: '2025-01-01', status: 'verified' as const };
   const later = (n: number) => new Date(Date.parse(e.collected_at) + n * 86400000).toISOString().slice(0, 10);
-  expect(evidenceStatus('3.1.1[a]', e, later(window))).toBe('verified');
-  expect(evidenceStatus('3.1.1[a]', e, later(window + 1))).toBe('stale');
+  expect(evidenceStatus(e, later(window))).toBe('verified');
+  expect(evidenceStatus(e, later(window + 1))).toBe('stale');
   expect(e.status).toBe('verified');
 });
 
-test('provider validation requires authorization or reviewed equivalency, verified mode and personnel review', () => {
+test('provider validation requires authorization or reviewed equivalency, flowdown and verified mode', () => {
   const env = structuredClone(mesa);
   env.itar = true;
   const cloud = env.control_planes.cloud;
@@ -315,7 +245,7 @@ test('provider validation requires authorization or reviewed equivalency, verifi
     validationIssues(env)
       .filter((i) => i.asset_id === 'cloud')
       .map((i) => i.code);
-  expect(codes()).toEqual(['fedramp', 'flowdown', 'cmvp', 'itar_access']);
+  expect(codes()).toEqual(['fedramp', 'flowdown', 'cmvp']);
   Object.assign(cloud, {
     fedramp_status: 'authorized',
     marketplace_id: 'example',
@@ -429,7 +359,7 @@ test('intake keeps export controls independent of CUI, flags pending decisions a
     us_person_confirmed: false,
     holds_encryption_keys: true,
   };
-  expect(validationIssues(env).some((i) => i.severity === 'high')).toBe(true);
+  expect(validationIssues(env).filter(i => i.asset_id === 'msp')).toEqual([]);
   expect(
     check(data, dir, false, true).stakeholder_agenda!.Management.some((i) => i.code === 'pending_determination'),
   ).toBe(true);
@@ -477,6 +407,10 @@ test('all reports use the same graph, provider, evidence and POA&M state', async
       encrypted: false,
     },
   ];
+  expect(flowIssues(env)).toEqual([]);
+  env.flows[0].external = false;
+  expect(flowIssues(env)).toEqual([]);
+  env.flows[0].external = true;
   expect(flowIssues(env)).toHaveLength(1);
   env.assets.push({ id: 'guest', type: 'workstation', scope_category: 'out_of_scope' });
   expect(flowIssues({ ...env, flows: [{ ...env.flows[0], from: 'guest', to: 'missing' }] })).toHaveLength(3);
@@ -491,6 +425,7 @@ test('all reports use the same graph, provider, evidence and POA&M state', async
           path: 'missing',
           description: 'sample',
           reviewer: 'Casey',
+          cadence: 'quarterly',
           collected_at: '2020-01-01',
           status: 'verified',
           evidence_type: 'directory_export',
@@ -511,7 +446,7 @@ test('all reports use the same graph, provider, evidence and POA&M state', async
       for (const s of ['Master FedRAMP', 'Inheritance &amp; CRM', 'Drawings moves from cad-server'])
         expect(content).toContain(s);
     if (target === 'evidence-matrix')
-      for (const s of ['stale', 'Casey', 'approval_record', 'Vault']) expect(content).toContain(s);
+      for (const s of ['stale', 'Casey', 'directory_export', 'Vault']) expect(content).toContain(s);
     if (target === 'flows') expect(content).toContain('n0 -->|"Drawings via Internet"| n1');
     if (target === 'poam') expect(content).toContain('180-day');
     if (['readiness', 'scorecard'].includes(target)) expect(content).toContain('AAAA1, BBBB2');
@@ -540,7 +475,6 @@ test.each([
     "objectives get '3.1.1[a]' --guidance",
     'scenarios search "ERP"',
     'scenarios get erp-generated-cui-boundary',
-    'findings list',
     'check --group-by stakeholder',
   ]],
   ['simplification', [
@@ -586,6 +520,7 @@ test('evidence ageing is read-only during an actual check', () => {
           description: 'sample',
           status: 'verified',
           evidence_type: 'audit_log',
+          cadence: 'weekly',
           collected_at: '2020-01-01',
         },
       ],

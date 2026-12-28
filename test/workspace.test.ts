@@ -143,7 +143,7 @@ test('CLI init scaffolds Google Workspace as the identity and CUI cloud plane', 
   const environment = environmentSchema.parse(readYaml(join(temp, 'google-client', 'environment.yaml')));
   const google = {
     product: 'Google Workspace Enterprise Plus (Assured Controls Plus)',
-    scope_category: 'cui', fedramp_level: 'FedRAMP High',
+    scope_category: 'cui',
   };
   expect(environment.control_planes).toMatchObject({
     idp: google, csp: google,
@@ -159,7 +159,6 @@ test('CLI init scaffolds Okta as a security protection identity plane alongside 
     idp: { product: 'Okta Workforce Identity', scope_category: 'spa' },
     csp: { product: 'Google Workspace Enterprise Plus (Assured Controls Plus)', scope_category: 'cui' },
   });
-  expect(environment.control_planes.idp.fedramp_level).toBeUndefined();
 });
 
 test('CLI init supports an explicit product list and refuses to overwrite an existing workspace', () => {
