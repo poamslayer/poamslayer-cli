@@ -4,9 +4,11 @@ import { evidenceCadence, evidenceTypeSchema } from './domain.js';
 
 const date = z.iso.date();
 const answer = z.union([z.boolean(), z.literal('unknown')]);
+const role = z.enum(['csp', 'esp', 'msp', 'mssp']);
+const jurisdiction = z.enum(['itar', 'ear']);
 export const validationFields = {
   holds_cui: z.boolean().optional(),
-  provider_type: z.enum(['csp', 'esp', 'msp', 'mssp']).optional(),
+  provider_type: z.union([role, z.array(role).min(1)]).optional(),
   fedramp_status: z.enum(['authorized', 'equivalency_boe', 'none']).optional(),
   marketplace_id: text.optional(),
   authorized_sku_boundary: text.optional(),
@@ -44,8 +46,8 @@ export const contract = z
     deliverables: z.array(text),
     origin: z.enum(['government', 'contractor', 'both']),
     outcome: z.enum(['cui', 'fci', 'proprietary', 'public', 'potentially_cui_notice_sent']),
-    cui_category: text.optional(),
-    export_control: z.enum(['itar', 'ear', 'none', 'pending']),
+    cui_category: z.union([text, z.array(text).min(1)]).optional(),
+    export_control: z.union([jurisdiction, z.enum(['none', 'pending']), z.array(jurisdiction).min(1)]),
     classification_authority: text,
     owner: text,
     escalation: text,
@@ -163,6 +165,7 @@ export const registers = {
     .refine((rows) => new Set(rows.map((r) => r.control_id)).size === rows.length, 'Duplicate POA&M control ID')
     .optional(),
   itar: z.boolean().optional(),
+  mfa_coverage: z.enum(['none', 'remote_and_privileged_only', 'full', 'unknown']).optional(),
   cui_encryption: z.enum(['none', 'non_fips', 'validated', 'unknown']).optional(),
   cage_codes: z
     .array(text.regex(/^[A-Z0-9]{5}$/))

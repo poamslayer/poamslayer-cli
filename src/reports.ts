@@ -139,7 +139,7 @@ export function readiness(
   workspace: string,
   scorecard: boolean,
 ): DocumentContent {
-  const sprs = calculateSprs(controls, env.cui_encryption);
+  const sprs = calculateSprs(controls, env.cui_encryption, env.mfa_coverage);
   const rows = controls.flatMap(({ state }) => Object.entries(state.objectives));
   const evidence = rows.flatMap(([, r]) => evidenceIssues(r));
   const broken = rows.flatMap(([, r]) => r.evidence).filter((e) => !evidenceFile(workspace, e.path));

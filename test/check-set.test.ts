@@ -116,11 +116,13 @@ test('check warns about missing N/A narratives without interpreting directory or
   edit('3.1.1', ({ objectives }) => {
     objectives['3.1.1[a]'].narrative = 'The Active Directory user export is the list of users.';
     objectives['3.1.1[b]'].responsibility = 'na';
+    objectives['3.1.1[b]'].status = 'na';
   });
   edit('3.1.10', ({ objectives }) => {
     objectives['3.1.10[b]'].mechanism = 'Entra ID';
     objectives['3.1.10[c]'].mechanism = 'Entra ID and endpoint configuration through Intune';
     objectives['3.1.10[a]'].status = 'na';
+    objectives['3.1.10[a]'].responsibility = 'na';
   });
   const args = ['check', '--dir', workspace];
   expect(result(args).warnings).toEqual([

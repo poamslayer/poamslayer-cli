@@ -148,13 +148,16 @@ test('status and responsibility reject contradictions and handle N/A consistentl
     { status: 'na', responsibility: 'shared' },
     { status: 'inherited', responsibility: 'osc' },
     { status: 'shared', responsibility: 'osc' },
+    { status: 'inherited', responsibility: 'shared' },
+    { status: 'planned', responsibility: 'na' },
+    { status: 'na', responsibility: 'osc' },
   ]) {
     expect(objectiveStateSchema.safeParse({ ...sampleRow, ...bad }).success, JSON.stringify(bad)).toBe(false);
   }
 
-  // Mark 3.1.1[a] as responsibility: na (with status: planned) and narrative
+  // Mark 3.1.1[a] as responsibility: na and narrative
   setObjective(data, '3.1.1[a]', dir, {
-    status: 'planned',
+    status: 'na',
     responsibility: 'na',
     narrative: 'Not applicable to this test enclave.',
   }, false, false);
