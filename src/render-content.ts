@@ -97,7 +97,7 @@ function implementationStatement(record: ObjectiveState) {
 }
 
 export function ssp(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
-  const sprs = calculateSprs(controls,environment.cui_encryption);
+  const sprs = calculateSprs(controls, environment.cui_encryption, environment.mfa_coverage);
   const objectives = controls.reduce((total, { control }) => total + control.objectives.length, 0);
 
   const blocks: Block[] = [
@@ -174,7 +174,9 @@ function priority(control: WorkspaceControl['control']) {
   return control.poamEligible !== true ? 2 : 3;
 }
 
-export function* buildPlanGroups(controls: WorkspaceControl[]) {
+export function* buildPlanGroups(controls: WorkspaceControl[], environment: Environment) {
+  const score = calculateSprs(controls, environment.cui_encryption, environment.mfa_coverage);
+  const open = new Set([...score.poam_eligible, ...score.poam_ineligible].flatMap(c => c.open_objectives));
   const priorities = [
     '5-point controls', '3-point controls', 'Other controls with no or conditional POA&M eligibility', 'Remaining planned work',
   ];
@@ -189,7 +191,8 @@ export function* buildPlanGroups(controls: WorkspaceControl[]) {
           owner: record.owner.trim() ? record.owner : 'Unassigned',
         };
         const tasks = [];
-        if (record.status === 'planned') tasks.push({
+        if (isNotApplicable(record)) return [];
+        if (open.has(row.objective_id)) tasks.push({
           ...common, target: row.objective_id, work: row.objective_text, mechanism: record.mechanism,
           parameter: record.odp_required ? row.odp_parameter : '', value: record.odp_required ? record.odp_value : '',
         });
@@ -209,7 +212,7 @@ export function* buildPlanGroups(controls: WorkspaceControl[]) {
 export function buildPlan(environment: Environment, controls: WorkspaceControl[]): DocumentContent {
   const blocks: Block[] = [];
   let previousTier;
-  for (const { tier, family, tasks } of buildPlanGroups(controls)) {
+  for (const { tier, family, tasks } of buildPlanGroups(controls, environment)) {
     if (tier !== previousTier) blocks.push(heading(2, tier));
     previousTier = tier;
     blocks.push(heading(3, family), table(

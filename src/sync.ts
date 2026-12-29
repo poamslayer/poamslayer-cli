@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { statusResponsibilityError } from './domain.js';
 import { loadProfiles, type Dataset } from './data.js';
 import { controlFile, loadWorkspace } from './workspace-read.js';
 import { writeControls } from './control-write.js';
@@ -62,7 +63,8 @@ export function sync(data: Dataset, dir: string, dryRun: boolean) {
           target_assets: resolved.target_assets,
           exceptions,
           mechanism: !row.mechanism.trim() || row.mechanism === before?.mechanism ? resolved.mechanism : row.mechanism,
-          responsibility: !row.responsibility || row.responsibility === (before?.responsibility ?? 'osc')
+          responsibility: !statusResponsibilityError(row.status, resolved.responsibility)
+            && (!row.responsibility || row.responsibility === (before?.responsibility ?? 'osc'))
             ? resolved.responsibility : row.responsibility,
           auto_derived: { mechanism: resolved.mechanism, responsibility: resolved.responsibility },
         };

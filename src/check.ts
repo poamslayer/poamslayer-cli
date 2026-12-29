@@ -16,7 +16,7 @@ function unresolvedOdp(value: string) {
     || /^[-–—?]+$/.test(normalized);
 }
 
-export type Issue = { provider_ref?: string; objective_ids?: string[]; severity?: string; code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
+export type Issue = { control_id?: string; provider_ref?: string; objective_ids?: string[]; severity?: string; code: string; message: string; file?: string; objective_id?: string; asset_id?: string; path?: string };
 
 export function assetScopeIssues(environment: Environment, controls: WorkspaceControl[]): Issue[] {
   const ssp = controls.find(({ state }) => Object.hasOwn(state.objectives, sspBoundaryObjective));
@@ -69,6 +69,8 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       '3.7.5[a]', 'The remote access inventory includes methods used for nonlocal maintenance.',
     );
   }
+  if (environment?.assessment_type === 'l1_self' && environment.poams?.length)
+    errors.push({ code: 'poam_level', message: 'Level 1 assessments do not permit POA&Ms.' });
   if (environment && !level1) {
     const management: Issue[] = [...pendingContracts(environment), ...validationIssues(environment), ...flowIssues(environment)];
     if (externalAccess && !remoteMethods.length) management.push({
@@ -80,7 +82,11 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
     if (groupByStakeholder) agenda.Management.push(...management);
     for (const issue of poamIssues(environment)) (issue.error ? errors : warnings).push(issue);
     for (const p of environment.poams ?? []) {
-      if (!data.controls.some(c => c.id === p.control_id)) errors.push({code:'poam_control', message:'Unknown control ' + p.control_id});
+      const control = data.controls.find(c => c.id === p.control_id);
+      const exception = p.control_id === '3.13.11' && environment.cui_encryption === 'non_fips';
+      if (control && p.conditional_status_date && control.poamEligible !== true && !exception)
+        errors.push({ code: 'poam_ineligible', control_id: p.control_id, message: p.control_id + ' is ineligible for a conditional POA&M.' });
+      if (!control) errors.push({code:'poam_control', message:'Unknown control ' + p.control_id});
       for (const path of p.closure_evidence) if (!evidenceFile(workspace,path))
         errors.push({code:'closure_evidence',path,message:'Missing POA&M closure evidence for ' + p.control_id});
     }
@@ -104,6 +110,8 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         if (groupByStakeholder && addToAgenda) agenda[contact].push(entry);
       }
 
+      if (control.id === '3.13.11' && environment?.cui_encryption === 'none' && row.status === 'implemented')
+        errors.push({ ...base, code: 'encryption_conflict', message: 'Implemented 3.13.11 conflicts with cui_encryption: none.' });
       const notApplicable = isNotApplicable(row);
       const applicability = remoteAccessApplicability.get(id);
       if (applicability && notApplicable) gap({
@@ -200,7 +208,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
       expected_objectives: expected.reduce((total, control) => total + control.objectives.length, 0),
     },
     errors, warnings, gaps,
-    sprs: integrityErrors.length || level1 ? null : calculateSprs(controls, environment?.cui_encryption),
+    sprs: integrityErrors.length || level1 ? null : calculateSprs(controls, environment?.cui_encryption, environment?.mfa_coverage),
     ...(groupByStakeholder && { stakeholder_agenda: agenda }),
   };
 }

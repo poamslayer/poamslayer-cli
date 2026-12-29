@@ -138,8 +138,8 @@ test('audit flags N/A only when remote access facts indicate the Level 2 objecti
   save(dir, { ...remoteEnvironment, remote_access_methods: [{ ...sharepoint, audience: 'both', maintenance: true }] });
   expect(falseNa()).toEqual([]);
 
-  for (const [index, id] of ids.entries()) {
-    const patch = index % 2 ? { status: 'planned', responsibility: 'na' } : { status: 'na', responsibility: 'osc' };
+  for (const id of ids) {
+    const patch = { status: 'na', responsibility: 'na' };
     setObjective(data, id, dir, { ...patch, narrative: 'Recorded as N/A during discovery.' }, false, false);
   }
   expect(falseNa()).toEqual(ids);
@@ -341,7 +341,7 @@ test('intake keeps export controls independent of CUI, flags pending decisions a
   expect(readEnvironment(dir).contracts).toBeUndefined();
   updateRegister(dir, 'contracts', 'a', c, false, true);
   updateRegister(dir, 'contracts', 'b', { ...c, outcome: 'fci', export_control: 'none' }, false, true);
-  updateRegister(dir, 'contracts', 'c', { ...c, outcome: 'cui', cui_category: 'CTI' }, false, true);
+  updateRegister(dir, 'contracts', 'c', { ...c, outcome: 'cui', cui_category: ['CTI','EXPT'], export_control: ['ear','itar'] }, false, true);
   expect(pendingContracts(readEnvironment(dir))).toEqual([]);
   updateRegister(
     dir,
@@ -533,4 +533,31 @@ test('evidence ageing is read-only during an actual check', () => {
     expect.objectContaining({ code: 'stale', objective_id: '3.3.1[c]' }),
   );
   expect(readFileSync(result.file)).toEqual(before);
+});
+
+test('formal eligibility, Level 1 and closure dates are independent checks', () => {
+  const dir = sample('formal');
+  const ids = ['3.12.4','3.1.20','3.1.22','3.10.3','3.10.4','3.10.5','3.1.1','3.1.5','3.13.11'];
+  const poams = ids.map(control_id => ({ ...plan, control_id }));
+  save(dir, { ...mesa, poams, cui_encryption: 'none' });
+  const rejected = () => check(data, dir, false, false).errors.filter(e => e.code === 'poam_ineligible').map(e => e.control_id);
+  expect(rejected()).toEqual(ids);
+  save(dir, { ...mesa, poams, cui_encryption: 'non_fips' });
+  expect(rejected()).toEqual(ids.slice(0, -1));
+  save(dir, { ...mesa, assessment_type: 'l1_self', poams: [plan] });
+  expect(check(data, dir, false, false, true).errors.some(e => e.code === 'poam_level')).toBe(true);
+  const draft = { ...plan, conditional_status_date: undefined, closed_at: '2099-01-01', closure_evidence: ['proof'] };
+  expect(poamIssues({ ...mesa, poams: [draft] })[0].message).toMatch(/future/);
+});
+
+test('MFA partial credit, encryption conflict and dual-role facts', () => {
+  const mfa = controls.filter(c => c.control.id === '3.5.3');
+  expect(calculateSprs(mfa, undefined, 'remote_and_privileged_only').deductions).toBe(3);
+  expect(calculateSprs(mfa, undefined, 'none').deductions).toBe(5);
+  const dir = sample('encryption');
+  save(dir, { ...mesa, cui_encryption: 'none' });
+  setObjective(data, '3.13.11[a]', dir, { status: 'implemented', responsibility: 'osc' }, false, false);
+  expect(check(data, dir, false, false).errors.some(e => e.code === 'encryption_conflict')).toBe(true);
+  expect(environmentSchema.safeParse({ ...mesa, assets: [{ id: 'dual', type: 'service', provider_type: ['msp','csp'] }],
+    }).success).toBe(true);
 });

@@ -151,23 +151,17 @@ export function isClosedObjective(row: { status: ObjectiveStatus; responsibility
   return row.status === 'implemented' || row.status === 'inherited' || isNotApplicable(row);
 }
 
-export function statusResponsibilityError(
-  status: ObjectiveStatus,
-  responsibility: ObjectiveResponsibility,
-): string | undefined {
-  if (responsibility === 'na' && (status === 'implemented' || status === 'inherited' || status === 'shared')) {
-    return `status "${status}" conflicts with responsibility "na".`;
-  }
-  if (status === 'na' && (responsibility === 'inherited' || responsibility === 'shared')) {
-    return `status "na" conflicts with responsibility "${responsibility}".`;
-  }
-  if (status === 'inherited' && responsibility === 'osc') {
-    return 'status "inherited" conflicts with responsibility "osc"; set responsibility to "inherited".';
-  }
-  if (status === 'shared' && responsibility === 'osc') {
-    return 'status "shared" conflicts with responsibility "osc"; set responsibility to "shared".';
-  }
-  return undefined;
+export const responsibilities: Record<ObjectiveStatus, ObjectiveResponsibility[]> = {
+  implemented: ['osc', 'shared', ''],
+  planned: ['osc', 'shared', 'inherited', ''],
+  inherited: ['inherited'],
+  shared: ['shared'],
+  na: ['na', ''],
+};
+
+export function statusResponsibilityError(status: ObjectiveStatus, responsibility: ObjectiveResponsibility) {
+  if (!responsibilities[status].includes(responsibility))
+    return `status "${status}" conflicts with responsibility "${responsibility}".`;
 }
 
 export type Stakeholder = 'IT' | 'HR' | 'Physical' | 'Management';
@@ -185,19 +179,22 @@ export function calculateSprs(
     state: { objectives: Record<string, { status: ObjectiveStatus; responsibility: ObjectiveResponsibility }> };
   }[],
   encryption?: 'none' | 'non_fips' | 'validated' | 'unknown',
+  mfa?: 'none' | 'remote_and_privileged_only' | 'full' | 'unknown',
 ) {
   const open = controls.flatMap(({ control, state }) => {
     const exception = control.id === '3.13.11' && encryption === 'non_fips';
     const encryptionMiss = control.id === '3.13.11' && (exception || encryption === 'none');
+    const partialMfa = control.id === '3.5.3' && mfa === 'remote_and_privileged_only';
+    const absentMfa = control.id === '3.5.3' && mfa === 'none';
     const objectives = Object.entries(state.objectives)
-      .filter(([, objective]) => encryptionMiss || !isClosedObjective(objective))
+      .filter(([, objective]) => encryptionMiss || absentMfa || partialMfa || !isClosedObjective(objective))
       .map(([id]) => id);
     return objectives.length
       ? [{
           control_id: control.id,
           cmmc_id: control.cmmcId,
           title: control.title,
-          deduction: exception ? 3 : control.sprsPoints ?? 0,
+          deduction: exception || partialMfa ? 3 : control.sprsPoints ?? 0,
           eligibility: exception || control.poamEligible,
           open_objectives: objectives,
         }]

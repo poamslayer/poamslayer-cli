@@ -62,7 +62,7 @@ export function validationIssues(env: Environment) {
   for (const p of providers(env)) {
     const flag = (code: string, message: string) =>
       issues.push({ code, asset_id: p.id, message, severity: 'review' });
-    const cloud = p.provider_type === 'csp' || p.categories.includes('csp');
+    const cloud = (Array.isArray(p.provider_type) ? p.provider_type.includes('csp') : p.provider_type === 'csp') || p.categories.includes('csp');
     if (
       cloud &&
       (p.holds_cui || p.scope_category === 'cui' || env.flows?.some((f) => [f.from, f.to].includes(p.id)))
@@ -138,11 +138,12 @@ export function poamIssues(env: Environment, now = today()) {
     function flag(message: string, error = true) {
       result.push({ code: 'poam_date', control_id: p.control_id, message: p.control_id + ' ' + message, error });
     }
+    if (p.closed_at && p.closed_at > now) flag('has a future closure date.');
     if (start) {
       const age = days(start, p.closed_at ?? now);
       if (days(start, p.target_date) > 180 || age > 180) flag('exceeds the 180-day closeout window.');
       else if (!p.closed_at && age > 120) flag('is past day 120. Schedule closeout verification.', false);
-      if (start > now || (p.closed_at && p.closed_at > now)) flag('has a future status or closure date.');
+      if (start > now) flag('has a future status or closure date.');
       if (p.target_date < start || (p.closed_at && p.closed_at < start))
         flag('has dates before conditional status.');
     }

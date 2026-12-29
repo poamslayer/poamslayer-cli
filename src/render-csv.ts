@@ -29,7 +29,7 @@ export function renderCsv(target: string, env: Environment, controls: WorkspaceC
       return csv([
         'priority_tier', 'family', 'target', 'sprs_points', 'poam_eligible', 'owner',
         'work_required', 'target_mechanism', 'odp_parameter', 'odp_value',
-      ], Array.from(buildPlanGroups(controls)).flatMap(({ tier, family, tasks }) => tasks.map(task => [
+      ], Array.from(buildPlanGroups(controls, env)).flatMap(({ tier, family, tasks }) => tasks.map(task => [
         tier, family, task.target, task.points, task.eligibility, task.owner,
         task.work, task.mechanism, task.parameter, task.value,
       ])));
