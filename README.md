@@ -2,10 +2,6 @@
 
 **POAMSlayer is a local-first CMMC assessment and implementation engine designed for humans and AI agents.**
 
-<p align="center">
-  <img src="docs/evidence-dragon.png" width="560" alt="A knight with a clipboard asks a nervous dragon made of paperwork, “Cool. Can you show me the evidence?”">
-</p>
-
 POAMSlayer connects regulatory requirements and assessment objectives to the
 technology, people, processes, and evidence in an organization.
 
