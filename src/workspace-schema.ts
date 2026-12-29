@@ -5,12 +5,29 @@ import {
   categoriesByDependency,
   componentCategorySchema,
   dependencies,
+  responsibilities,
   statusResponsibilityError,
   type Dependency,
 } from './domain.js';
 import { scopeCategories, specializedTypes } from './scope.js';
 
 export { dependencies, type Dependency };
+
+// Publish the same local implications as the runtime diagnostics. Cross-record
+// identity and graph checks still require the complete workspace.
+function requires(key: string, field: string, ...values: string[]) {
+  return { [key]: { required: [field], properties: { [field]: { enum: values } } } };
+}
+const providerRules = {
+  ...requires('marketplace_id', 'fedramp_status', 'authorized'),
+  ...requires('boe_reviewed_at', 'fedramp_status', 'equivalency_boe'),
+  ...requires('boe_3pao', 'fedramp_status', 'equivalency_boe'),
+  ...requires('boe_parts', 'fedramp_status', 'equivalency_boe'),
+  cmvp_status: {
+    if: { properties: { cmvp_status: { enum: ['missing', 'historical'] } } },
+    then: { properties: { fips_mode_verified: { not: { const: true } } } },
+  },
+};
 
 const plane = z.strictObject({
   scope_category: z.enum(['spa', 'cui']).default('spa'),
@@ -19,7 +36,7 @@ const plane = z.strictObject({
   product: text,
   instance: text.optional(),
   categories: z.array(componentCategorySchema).min(1),
-});
+}).meta({ dependentSchemas: providerRules });
 
 const asset = z.strictObject({
   ...validationFields,
@@ -38,7 +55,16 @@ const asset = z.strictObject({
   logs_to: text.optional(),
   app_rbac: z.enum(['local', 'idp']).optional(),
   has_internal_storage: z.boolean().optional(),
-});
+}).meta({ dependentSchemas: {
+  ...providerRules,
+  ...requires('specialized_type', 'scope_category', 'specialized'),
+  ...requires('risk_policy', 'scope_category', 'specialized', 'crma'),
+  ...requires('separation', 'scope_category', 'out_of_scope'),
+  scope_category: {
+    if: { properties: { scope_category: { const: 'out_of_scope' } } },
+    then: { properties: Object.fromEntries([...Object.keys(dependencies), 'app_rbac'].map(k => [k, false])) },
+  },
+} });
 
 export const environmentSchema = z.strictObject({
   ...registers,
@@ -143,15 +169,23 @@ const objectiveStateBaseSchema = z.strictObject({
 });
 
 export const objectiveStateSchema = objectiveStateBaseSchema.superRefine((row, context) => {
+  if (!row.odp_required && row.odp_value !== '')
+    context.addIssue({ code: 'custom', path: ['odp_value'], message: 'odp_value must be empty when odp_required is false.' });
   const message = statusResponsibilityError(row.status, row.responsibility);
   if (message) {
     context.addIssue({ code: 'custom', path: ['status'], message });
   }
+ }).meta({
+  anyOf: Object.entries(responsibilities).map(([status, allowed]) => ({
+    properties: { status: { const: status }, responsibility: { enum: allowed } },
+  })),
+  if: { properties: { odp_required: { const: false } } },
+  then: { properties: { odp_value: { const: '' } } },
 });
 
 const objectiveStates = z.record(objectiveId, objectiveStateSchema).refine(
   objectives => Object.keys(objectives).length > 0, 'Expected at least one objective',
-);
+).meta({ minProperties: 1 });
 
 export const objectivePatchSchema = objectiveStateBaseSchema.omit({ pptdf: true, odp_required: true, auto_derived: true })
   .extend({ responsibility }).partial();
@@ -162,13 +196,13 @@ export const objectiveSetSchema = z.union([
 
 const batchUpdates = z.array(objectivePatchSchema.extend({
   objective_id: text.regex(/^(?:[A-Z]{2}\.L2-)?3\.\d+\.\d+\[[a-z]\]$/i),
-}).refine(update => Object.keys(update).length > 1, 'Provide at least one objective field to update')).min(1);
+}).refine(update => Object.keys(update).length > 1, 'Provide at least one objective field to update').meta({ minProperties: 2 })).min(1);
 
 export const objectiveSetBatchSchema = z.union([batchUpdates, z.strictObject({ updates: batchUpdates })]);
 
 export const controlSchema = z.strictObject({
   control_id: controlId,
-  cmmc_id: z.string().regex(/^[A-Z]{2}\.L2-3\.\d+\.\d+$/),
+  cmmc_id: z.string().regex(/^(?:AC|AT|AU|CM|IA|IR|MA|MP|PS|PE|RA|CA|SC|SI)\.L2-3\.\d+\.\d+$/),
   title: text,
   objectives: objectiveStates,
 }).refine(control => control.cmmc_id.endsWith('-' + control.control_id) &&

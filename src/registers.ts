@@ -36,7 +36,7 @@ export const validationFields = {
   holds_encryption_keys: answer.optional(),
   cui_leakage_controls: text.optional(),
 };
-export const contract = z
+const contractBase = z
   .strictObject({
     id: text,
     prime_or_agency: text,
@@ -51,8 +51,13 @@ export const contract = z
     classification_authority: text,
     owner: text,
     escalation: text,
-  })
-  .refine((c) => c.outcome !== 'cui' || !!c.cui_category, 'CUI requires a category');
+  });
+const cui = { outcome: z.literal('cui'), cui_category: contractBase.shape.cui_category.unwrap() };
+const other = { outcome: contractBase.shape.outcome.exclude(['cui']) };
+export const contract = z.union([contractBase.extend(cui), contractBase.extend(other)]);
+const input = contractBase.omit({ id: true });
+export const contractInput = z.union([input.extend(cui), input.extend(other)]);
+export const contractPatch = input.partial();
 export const flow = z.strictObject({
   from: text,
   to: text,
@@ -73,7 +78,7 @@ export const remoteAccessMethod = z.strictObject({
   encryption: text,
   maintenance: z.boolean(),
 });
-export const poam = z
+const plan = z
   .strictObject({
     control_id: controlId,
     root_cause: text,
@@ -84,8 +89,11 @@ export const poam = z
     conditional_status_date: date.optional(),
     closed_at: date.optional(),
     closure_evidence: z.array(text),
-  })
-  .refine((p) => !p.closed_at || p.closure_evidence.length > 0, 'Closure needs verification evidence');
+  });
+export const poam = z.union([
+  plan.extend({ closed_at: z.never().optional() }),
+  plan.extend({ closed_at: date, closure_evidence: z.array(text).min(1) }),
+]);
 const validationSchema = z.strictObject(validationFields);
 export type ValidationFields = z.infer<typeof validationSchema>;
 

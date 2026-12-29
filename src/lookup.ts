@@ -19,13 +19,10 @@ const schemas = new Map<string, z.ZodType>([
   ['dataset', dataset],
 ]);
 
-export function schema(type?: string) {
-  if (type === undefined) return { schemas: [...schemas.keys()] };
-  const selected = schemas.get(type);
-  if (!selected) throw new Error(`Unknown schema "${type}". Available schemas: ${[...schemas.keys()].join(', ')}.`);
-  if (type === 'environment') {
+export function schema(type?: string, metadata = false) {
+  if (metadata) {
+    if (type !== 'environment') throw new Error('--metadata requires schema environment.');
     return {
-      ...z.toJSONSchema(environmentSchema, { io: 'input' }),
       dependency_categories: Object.fromEntries(Object.entries(categoriesByDependency).map(([key, categories]) => {
         const dependency = key as keyof typeof dependencies;
         return [key, { categories, examples: dependencyExamples[dependency], exception_value: dependencies[dependency] }];
@@ -34,6 +31,14 @@ export function schema(type?: string) {
       component_categories: [...componentCategoryList],
       asset_kinds: assetKindAliases,
       scope_categories: scopeCategories,
+    };
+  }
+  if (type === undefined) return { schemas: [...schemas.keys()] };
+  const selected = schemas.get(type);
+  if (!selected) throw new Error(`Unknown schema "${type}". Available schemas: ${[...schemas.keys()].join(', ')}.`);
+  if (type === 'environment') {
+    return {
+      ...z.toJSONSchema(environmentSchema, { io: 'input' }),
       examples: [{
         schema_version:1, customer:{ name:'Sample', boundary:'Engineering' }, itar:true,
         control_planes:{ cloud:{ product:'Example cloud', categories:['csp'], scope_category:'cui',
