@@ -86,57 +86,25 @@ export const poam = z
     closure_evidence: z.array(text),
   })
   .refine((p) => !p.closed_at || p.closure_evidence.length > 0, 'Closure needs verification evidence');
-export type ValidationFields = {
-  fedramp_status?: 'authorized' | 'equivalency_boe' | 'none';
-  marketplace_id?: string;
-  boe_reviewed_at?: string;
-  boe_3pao?: string;
-  boe_parts?: Record<string, string | undefined>;
-  cmvp_status?: 'active' | 'historical' | 'missing';
-  fips_mode_verified?: boolean | 'unknown';
-};
+const validationSchema = z.strictObject(validationFields);
+export type ValidationFields = z.infer<typeof validationSchema>;
 
 export function validateProviderFields(
   fields: ValidationFields,
   basePath: (string | number)[],
   context: z.RefinementCtx,
 ) {
-  if (fields.fedramp_status === 'none') {
-    if (fields.marketplace_id !== undefined) {
-      context.addIssue({
-        code: 'custom',
-        path: [...basePath, 'marketplace_id'],
-        message: 'marketplace_id cannot be set when fedramp_status is none',
-      });
-    }
-    for (const key of ['boe_reviewed_at', 'boe_3pao', 'boe_parts'] as const) {
-      if (fields[key] !== undefined) {
-        context.addIssue({
-          code: 'custom',
-          path: [...basePath, key],
-          message: `${key} cannot be set when fedramp_status is none`,
-        });
-      }
-    }
+  function conflict(key: keyof ValidationFields, reason: string) {
+    context.addIssue({ code: 'custom', path: [...basePath, key], message: key + ' ' + reason });
   }
-  if (fields.fedramp_status === 'authorized') {
-    for (const key of ['boe_reviewed_at', 'boe_3pao', 'boe_parts'] as const) {
-      if (fields[key] !== undefined) {
-        context.addIssue({
-          code: 'custom',
-          path: [...basePath, key],
-          message: `${key} applies only when fedramp_status is equivalency_boe`,
-        });
-      }
-    }
+  if (fields.marketplace_id && fields.fedramp_status !== 'authorized')
+    conflict('marketplace_id', 'requires fedramp_status: authorized');
+  for (const key of ['boe_reviewed_at', 'boe_3pao', 'boe_parts'] as const) {
+    if (fields[key] !== undefined && fields.fedramp_status !== 'equivalency_boe')
+      conflict(key, 'requires fedramp_status: equivalency_boe');
   }
-  if (fields.cmvp_status === 'missing' && fields.fips_mode_verified === true) {
-    context.addIssue({
-      code: 'custom',
-      path: [...basePath, 'fips_mode_verified'],
-      message: 'fips_mode_verified cannot be true when cmvp_status is missing',
-    });
-  }
+  if (fields.fips_mode_verified === true && (fields.cmvp_status === 'missing' || fields.cmvp_status === 'historical'))
+    conflict('fips_mode_verified', 'cannot be true when cmvp_status is ' + fields.cmvp_status);
 }
 
 export const evidence = z.strictObject({

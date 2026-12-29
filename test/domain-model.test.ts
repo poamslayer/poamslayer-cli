@@ -42,6 +42,11 @@ test('environment schema enforces scope-category, asset-property, category, FedR
   const env = baseEnv();
 
   for (const invalidAsset of [
+    { id: 'idp', type: 'server' },
+    { id: 'a', type: 'server', auth_via: 'edr' },
+    { id: 'a', type: 'server', managed_by: 'idp' },
+    { id: 'a', type: 'server', protected_by: 'mdm' },
+    { id: 'a', type: 'server', logs_to: 'edr' },
     { id: 'a', type: 'workstation', scope_category: 'out_of_scope', auth_via: 'standalone' },
     { id: 'a', type: 'workstation', scope_category: 'out_of_scope', risk_policy: 'Policy' },
     { id: 'a', type: 'workstation', scope_category: 'crma', managed_by: 'unknown-plane' },
@@ -63,6 +68,9 @@ test('environment schema enforces scope-category, asset-property, category, FedR
 
   // FedRAMP and CMVP contradictions are rejected
   for (const badPlane of [
+    { product: 'Cloud', categories: ['csp'], fedramp_status: 'equivalency_boe', marketplace_id: 'FR' },
+    { product: 'Cloud', categories: ['csp'], marketplace_id: 'FR', boe_3pao: 'Reviewer' },
+    { product: 'Crypto', categories: ['disk_encryption'], cmvp_status: 'historical', fips_mode_verified: true },
     { product: 'Cloud', categories: ['csp'], fedramp_status: 'none', marketplace_id: 'FR1234' },
     { product: 'Cloud', categories: ['csp'], fedramp_status: 'none', boe_3pao: 'Assessor' },
     { product: 'Cloud', categories: ['csp'], fedramp_status: 'authorized', boe_3pao: 'Assessor' },

@@ -2,6 +2,7 @@ import { validationFields, validateProviderFields, evidence, registers } from '.
 import { z } from 'zod';
 import { controlId, objectiveId, pptdf, text } from './data.js';
 import {
+  categoriesByDependency,
   componentCategorySchema,
   dependencies,
   statusResponsibilityError,
@@ -56,6 +57,9 @@ export const environmentSchema = z.strictObject({
   const ids = new Set<string>();
   for (const [index, asset] of assets.entries()) {
     validateProviderFields(asset, ['assets', index], context);
+    if (Object.hasOwn(control_planes, asset.id)) {
+      context.addIssue({ code: 'custom', path: ['assets', index, 'id'], message: 'Asset ID conflicts with control plane ' + asset.id });
+    }
     if (ids.has(asset.id)) {
       context.addIssue({ code: 'custom', path: ['assets', index, 'id'], message: `Duplicate asset ID "${asset.id}"` });
     }
@@ -95,12 +99,16 @@ export const environmentSchema = z.strictObject({
         });
         continue;
       }
-      if (reference !== dependencies[dependency] && !Object.hasOwn(control_planes, reference)) {
+      if (reference === dependencies[dependency]) continue;
+      if (!Object.hasOwn(control_planes, reference)) {
         context.addIssue({
           code: 'custom',
           path: ['assets', index, dependency],
           message: `Unknown control plane "${reference}"`,
         });
+      } else if (!control_planes[reference].categories.some(category => categoriesByDependency[dependency].includes(category))) {
+        context.addIssue({ code: 'custom', path: ['assets', index, dependency],
+          message: `Plane "${reference}" has no category compatible with ${dependency}` });
       }
     }
   }
