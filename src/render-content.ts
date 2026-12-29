@@ -183,7 +183,9 @@ export function* buildPlanGroups(controls: WorkspaceControl[], environment: Envi
   for (const [index, tier] of priorities.entries()) {
     const entries = controls.filter(({ control }) => priority(control) === index);
     for (const [family, members] of families(entries)) {
-      const tasks = members.flatMap(({ control, state }) => control.objectives.flatMap(row => {
+      const tasks = members.flatMap(({ control, state }) => [...control.objectives]
+        .sort((a, b) => Number(b.pptdf.includes('Process')) - Number(a.pptdf.includes('Process')))
+        .flatMap(row => {
         const record = state.objectives[row.objective_id];
         const common = {
           points: control.sprsPoints ?? 0,
