@@ -41,9 +41,9 @@ export function assetScopeIssues(environment: Environment, controls: WorkspaceCo
   return issues;
 }
 
-export function check(data: Dataset, dir: string, strictEvidence: boolean, groupByStakeholder: boolean, level1 = false) {
+export function check(data: Dataset, dir: string, strictEvidence: boolean, groupByStakeholder: boolean, level1 = false, loaded = loadWorkspace(data, resolve(dir))) {
   const workspace = resolve(dir);
-  const { environment, controls: all, errors: integrityErrors } = loadWorkspace(data, workspace);
+  const { environment, controls: all, errors: integrityErrors } = loaded;
   const controls = level1 ? all.filter(c => c.control.level1) : all;
   const expected = level1 ? data.controls.filter(c => c.level1) : data.controls;
   const errors: Issue[] = [...integrityErrors];
@@ -88,7 +88,7 @@ export function check(data: Dataset, dir: string, strictEvidence: boolean, group
         errors.push({ code: 'poam_ineligible', control_id: p.control_id, message: p.control_id + ' is ineligible for a conditional POA&M.' });
       if (!control) errors.push({code:'poam_control', message:'Unknown control ' + p.control_id});
       for (const path of p.closure_evidence) if (!evidenceFile(workspace,path))
-        errors.push({code:'closure_evidence',path,message:'Missing POA&M closure evidence for ' + p.control_id});
+        errors.push({code:'closure_evidence',control_id:p.control_id,path,message:'Missing POA&M closure evidence for ' + p.control_id});
     }
   }
   const providerGaps = new Map<string, Issue & { objective_ids: string[] }>();

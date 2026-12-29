@@ -16,7 +16,7 @@ import { scopeGuide } from './scope.js';
 import { init, workspaceDirectory } from './workspace.js';
 import { sync } from './sync.js';
 import { setBatch, setObjective } from './set.js';
-import { check } from './check.js';
+import { verify } from './verification.js';
 import { render } from './render.js';
 import { status } from './output.js';
 
@@ -67,6 +67,8 @@ const finding = z.strictObject({
   file: str.optional(), path: str.optional(), asset_id: str.optional(), provider_ref: str.optional(),
   severity: str.optional(), error: z.boolean().optional(),
 });
+const verdict = z.enum(['red', 'green']);
+const unit = z.strictObject({ objective_id: objectiveId, artifact: str, verdict, blockers: z.array(finding) });
 const operationInfo = z.object({
   path: str, action: str, identifier: str.nullable(), summary: str, writes: z.boolean(), flags: strings, examples: strings,
 });
@@ -364,20 +366,35 @@ export const catalog: Operation[] = [
     run: (_, { dir }, dryRun) => sync(loadDataset(), workspaceDirectory(dir), dryRun),
   },
   {
+    path: 'next', args: [], summary: 'Find the first unresolved boundary or objective check',
+    examples: ['next'], writes: false, flags: [dir, level],
+    output: z.union([
+      z.strictObject({ kind:z.enum(['scope', 'workspace']), command:str, blockers:z.array(finding) }),
+      unit.extend({ kind:z.literal('objective'), objective_text:str, guidance:str, command:str }),
+      z.strictObject({ kind:z.literal('complete'), blockers:z.array(finding) }),
+    ]),
+    run: (_, options) => verify(loadDataset(), workspaceDirectory(options.dir), options, true),
+  },
+  {
     path: 'check', args: [], summary: 'Validate and audit a workspace',
     examples: ['check --group-by stakeholder'], writes: false,
     flags: [
-      dir, level,
+      dir, level, family,
+      { syntax: '--objective <id>', description: 'Limit the audit to one objective' },
+      { syntax: '--control <id>', description: 'Limit the audit to one control' },
+      { syntax: '--asset <id>', description: 'Limit the audit to objectives targeting this asset' },
+      { syntax: '--scope-only', description: 'Check the scope and asset graph' },
+      { syntax: '--gate', description: 'Fail on unresolved units or missing proof' },
       { syntax: '--group-by <group>', description: 'Include a grouped discovery agenda', choices: ['stakeholder'] },
       { syntax: '--strict-evidence', description: 'Treat invalid evidence links as errors' },
     ],
     output: z.object({ workspace: str, completeness: z.strictObject({ control_files:count, objectives:count, expected_control_files:count, expected_objectives:count }), errors: z.array(finding), warnings: z.array(finding),
-      gaps: z.array(finding), sprs: sprs.nullable(),
+      gaps: z.array(finding), sprs: sprs.nullable(), verdict:verdict.optional(), units:z.array(unit).optional(),
       stakeholder_agenda: z.strictObject({ IT:z.array(finding), HR:z.array(finding), Physical:z.array(finding), Management:z.array(finding) }).optional() }),
-    run: (_, { dir, groupBy, strictEvidence, level }) => {
-      const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder', level === '1');
-      if (result.errors.length) {
-        status(`error: Workspace audit found ${result.errors.length} error(s).`);
+    run: (_, options) => {
+      const result = verify(loadDataset(), workspaceDirectory(options.dir), options);
+      if ('errors' in result && (result.errors.length || ('verdict' in result && result.verdict === 'red'))) {
+        status(result.errors.length ? `error: Workspace audit found ${result.errors.length} error(s).` : 'error: Verification gate is red.');
         process.exitCode = 1;
       }
       return result;
@@ -419,7 +436,7 @@ export const catalog: Operation[] = [
       jsonSchema,
       z.strictObject({
         dependency_categories: z.record(str, z.strictObject({ categories: strings, examples: z.record(str, strings), exception_value: str })),
-        workspace_categories: strings, component_categories: strings, asset_kinds: z.record(str, z.unknown()),
+        workspace_categories: strings, component_categories: strings, asset_kinds: z.record(str, strings),
         scope_categories: z.record(str, category),
       }),
     ]),

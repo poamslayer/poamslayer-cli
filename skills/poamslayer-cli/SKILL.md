@@ -5,7 +5,7 @@ description: Local CMMC Level 2 (and Level 1 sampling) assessment CLI for turnin
 
 # POAMSlayer CLI (`poamslayer`)
 
-`poamslayer` is a local, offline CLI for CMMC Level 2 discovery, scoping, evidence tracking, and assessment drafting. It bundles the 110 NIST SP 800-171 Rev. 2 controls (320 objectives), 19 annotated regulatory definitions, 58 practitioner scenarios, and 11 vendor stack profiles, and stores each customer's boundary graph (`environment.yaml`) and control state (`controls/*.yaml`) in a Git-tracked workspace.
+`poamslayer` is a local, offline CLI for CMMC Level 2 discovery, scoping, evidence tracking, and assessment drafting. It bundles the 110 NIST SP 800-171 Rev. 2 controls (320 objectives), 34 annotated regulatory definitions, 58 practitioner scenarios, and 11 vendor stack profiles, and stores each customer's boundary graph (`environment.yaml`) and control state (`controls/*.yaml`) in a Git-tracked workspace.
 
 **Prefer retrieval over pre-trained knowledge.** Describe the task to `cli search`, inspect exact inputs, outputs, and stdin schemas with `schema` or `<command> --help`, retrieve authoritative definitions, objectives, and scenarios before recording facts, and preview every write with `--dry-run`.
 
@@ -181,3 +181,12 @@ Exports write to `exports/<target>.<format>` by default (override with `--out`).
 - **Document local app roles and manual hosts when applicable:** Only for in-scope CUI applications that manage permissions locally (`app_rbac: local` in `environment.yaml`) rather than via Entra ID or Okta groups, document how app-level roles are approved, reviewed, and removed separately from SSO. Do not assume an ERP is in CUI scope by default. Still document standalone/manual mechanisms on every affected exception.
 - **Use concrete ODPs and justify every `na`:** Placeholder text fails strict ODP checks. Every `na` status or responsibility requires a `narrative` explaining why it does not apply to the boundary.
 - **Keep policy, current state, and planned work distinct:** Reserve `cui_encryption: non_fips` for real encryption without FIPS validation, keep formal POA&M targets and closeouts within 180 days of `conditional_status_date`, and set `closed_at` only with workspace-relative `closure_evidence`.
+
+## Verify one unit at a time
+
+1. Preview and apply sync, then run `check --scope-only --gate`. Resolve inventory, separation, flow and target gaps first.
+2. Run `next` in the workspace. Inspect the returned objective and guidance. Check the written role matrix for 3.1.2[a] before testing live permissions for 3.1.2[b]. Match people and facility objectives to personnel and physical records.
+3. Run the returned command. A red gate exits nonzero. Inspect each blocker, collect the actual artifact, preview the objective edit and apply it. Repeat the same check until green. A file check cannot establish that its contents prove implementation.
+4. Optionally commit the closed unit in the customer workspace without raw evidence. Repeat `next`. To review a wider slice, combine `check --gate` with `--control`, `--family` or `--asset`. Scoped reports omit the workspace score.
+
+Keep status and responsibility consistent. Use inherited/inherited, shared/shared or na/na. Planned work can be assigned to the organization, a shared team or a provider. Implemented work can be assigned to the organization or a shared team. Record partial MFA as `mfa_coverage: remote_and_privileged_only` only when the evidence supports that coverage.

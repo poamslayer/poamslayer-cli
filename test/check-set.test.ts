@@ -346,3 +346,27 @@ test('check flags supporting-only technology mechanisms and clears them once enf
     objective_id: '3.1.17[b]',
   }));
 });
+
+test('scoped gate requires actual proof and next prioritizes boundary gaps', () => {
+  const args = ['check', '--dir', workspace, '--objective', '3.1.2[a]', '--gate'];
+  const red = run(args);
+  expect(red.status).toBe(1);
+  expect(JSON.parse(red.stdout)).toMatchObject({ verdict:'red', sprs:null, units:[
+    { objective_id:'3.1.2[a]', artifact:expect.stringMatching(/Written/), blockers:expect.arrayContaining([expect.objectContaining({code:'no_evidence'})]) },
+  ] });
+  edit('3.1.2', ({ objectives }) => Object.assign(objectives['3.1.2[a]'], {
+    status:'implemented', responsibility:'osc', odp_value:'Authorized operations per role matrix',
+    mechanism:'Approved role matrix', evidence:[{ path:'evidence/roles.txt', description:'Role matrix' }],
+  }));
+  expect(run(args).status).toBe(1);
+  writeFileSync(join(workspace, 'evidence/roles.txt'), 'Approved role matrix');
+  expect(result(args)).toMatchObject({ verdict:'green', units:[{ verdict:'green', blockers:[] }] });
+  expect(result(['check','--dir',workspace,'--control','3.1.2']).completeness.objectives).toBe(2);
+  expect(result(['check','--dir',workspace,'--family','AC']).completeness.objectives).toBeGreaterThan(2);
+  const file = join(workspace, 'environment.yaml');
+  const env = parse(readFileSync(file, 'utf8'));
+  env.assets.push({ id:'isolated', type:'pc', scope_category:'out_of_scope' });
+  writeFileSync(file, stringify(env));
+  expect(result(['next','--dir',workspace])).toMatchObject({kind:'scope', command:expect.stringContaining('--scope-only')});
+  expect(run(['check','--dir',workspace,'--scope-only','--gate']).status).toBe(1);
+}, 20000);

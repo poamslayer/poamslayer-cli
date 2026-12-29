@@ -166,3 +166,32 @@ against real architecture before deciding on reassessment.
 Preview `render poam`, `render scorecard` and `render readiness` with `--dry-run`.
 Each supports MD, HTML, DOCX and PDF. Quarterly review is a planning cadence.
 The scorecard does not perform the official [affirmation](https://www.law.cornell.edu/cfr/text/32/170.22).
+
+## Assessment inputs and migration
+
+Use an explicit status and a compatible responsibility in each objective.
+
+| Status | Allowed responsibility |
+| --- | --- |
+| implemented | osc, shared, empty |
+| planned | osc, shared, inherited, empty |
+| inherited | inherited |
+| shared | shared |
+| na | na, empty |
+
+Clear unused ODP values. Give assets IDs distinct from plane keys. Check each
+dependency against `schema environment --metadata`. A Marketplace ID requires
+authorized status and BOE fields require equivalency status. Keep incomplete
+records sparse until facts are confirmed.
+
+For dual roles, use `provider_type: [csp, msp]`. Contracts accept lists such
+as `export_control: [itar, ear]` and `cui_category: [CTI, EXPT]`. Single
+values remain valid. A CUI outcome requires a category.
+
+For [Level 2 scoring](https://www.law.cornell.edu/cfr/text/32/170.24),
+`mfa_coverage: remote_and_privileged_only` deducts three points for 3.5.3.
+Use `none` for no MFA, `full` for complete coverage or `unknown` during
+discovery. Full coverage alone never closes an objective. Record
+`cui_encryption: non_fips` only for existing encryption without validation.
+The [conditional POA&M rules](https://www.law.cornell.edu/cfr/text/32/170.21)
+apply to plans with a conditional status date. Level 1 prohibits POA&Ms.

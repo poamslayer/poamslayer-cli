@@ -1,85 +1,188 @@
-# poamslayer
+# POAMSlayer CLI
 
-`poamslayer` helps consultants and IT teams turn CMMC Level 2 discovery notes
-into a system security plan (SSP), an evidence matrix, and a list of work to
-finish. It ships the 110 NIST SP 800-171 Rev. 2 controls and 320 assessment
-objectives, keeps each customer's control records in YAML, and checks for
-missing organization-defined parameters (ODPs), unaddressed asset exceptions,
-and broken evidence links.
+**POAMSlayer is a local-first CMMC assessment and implementation engine designed for humans and AI agents.**
 
-The CLI runs locally after installation. It uses the facts, statuses, and
-evidence paths you record. Collect and review your own evidence and confirm
-applicability and responsibility against the customer's actual boundary.
+<p align="center">
+  <img src="docs/evidence-dragon.png" width="560" alt="A knight with a clipboard asks a nervous dragon made of paperwork, “Cool. Can you show me the evidence?”">
+</p>
 
-## Quickstart
+POAMSlayer connects regulatory requirements and assessment objectives to the
+technology, people, processes, and evidence in an organization.
 
-Use Node.js 22.12 or later. The npm quickstart applies once the package is published.
+Describe the environment, and POAMSlayer helps you answer seven questions.
 
-```bash
-npx poamslayer cli search "guidance"
-npx poamslayer schema objectives get
-npx poamslayer scope guide --pretty
-npx poamslayer schema environment
-npx poamslayer objectives search "session lock" --limit 3
-npx poamslayer init "Acme Precision Machining" --stack m365-gcch --dry-run
-npx poamslayer init "Acme Precision Machining" --stack m365-gcch
-cd acme-precision-machining
+- **What’s in scope, and why?** Trace where controlled unclassified information (CUI) travels and which systems protect it.
+- **What does the technology cover?** See which products can enforce a requirement, which support it, and where gaps remain.
+- **What should I ask next?** Get questions by stakeholder and examples of evidence that could substantiate each answer.
+- **What work remains?** Identify what needs to be implemented, configured, documented, or remediated.
+- **Who’s responsible?** Separate the customer’s work from responsibilities shared with or inherited from a provider.
+- **How ready are we for assessment?** Review evidence gaps, estimated SPRS scores, and POA&M eligibility.
+- **What needs to be reassessed?** Compare versions of the environment to find affected objectives and plan retests.
+
+AI agents can query the same offline knowledge base practitioners use, including
+cited regulatory definitions, assessment objectives, and real-world scenarios.
+They can inspect command schemas, preview changes, and show you exactly what
+they propose to record.
+
+POAMSlayer captures how a CMMC practitioner works through an environment,
+documents decisions, and revisits them as things change. The system security
+plan (SSP), evidence matrix, plan of action and milestones (POA&M), and other
+deliverables all come from those same records.
+
+[Try the sample](#try-the-sample) · [Assessment workflows](docs/assessment-workflows.md) · [Exports](#exports) · [Command reference](#command-reference) · [Agent guide](skills/poamslayer-cli/SKILL.md)
+
+## “Everyone signs in through Entra. What else do you need?”
+
+At [Acme Precision](examples/acme-precision/meeting-1.md), engineering signs in
+to the ERP through Microsoft Entra ID. The ERP itself decides who gets the
+Planner and Operator roles. A directory export alone leaves a question open.
+**Who can still use those roles after a job change?**
+
+Here’s how that split looks on the ERP asset in `environment.yaml`.
+
+```yaml
+auth_via: idp
+app_rbac: local
 ```
 
-`init` uses Git on your `PATH` to make a local repository when it creates the
-workspace directory, and scaffolds `AGENTS.md` and `CLAUDE.md` (`@AGENTS.md`)
-wired up for POAMSlayer. Use `init --dir <path> --git` to scaffold into an
-existing directory and initialize Git there. If the directory is already a Git
-repo, `init` reuses it. The generated `.gitignore` excludes raw evidence and
-`exports/`, while keeping `AGENTS.md`, `CLAUDE.md`, `environment.yaml`,
-`controls/`, and the evidence directory placeholders available to track.
-Existing `.gitignore`, `AGENTS.md`, and `CLAUDE.md` files are preserved. Stage
-and commit the workspace with Git when you're ready.
+POAMSlayer keeps local permissions visible as an exception when it maps
+objectives to assets. Run `poamslayer check --objective '3.1.2[b]'` to inspect
+gaps in the enforcement record. Compare the approved role matrix with a live
+ERP role export and a termination test. Link the evidence using `objectives edit`.
+Compare two Git commits with `workspace diff` to see which objectives, evidence,
+and SSP sections to revisit.
 
-Run `sync`, `objectives edit`, `check`, or `render` from anywhere inside a workspace. The
-CLI looks for the nearest parent directory containing both `environment.yaml`
-and `controls/`. Pass `--dir <path>` to select a workspace explicitly.
+## CMMC coverage
 
-The default `init` creates an empty asset inventory. Use `init --sample` for a
-worked machine-shop example. During Meeting 1, record the customer's actual
-boundary, asset categories, and dependencies in `environment.yaml`. Then preview
-and apply `sync` before updating objectives. This example uses a 15-minute
-timeout from the client's own policy.
+The offline reference includes **110 NIST SP 800-171 Rev. 2 controls and 320
+assessment objectives**, plus 58 practitioner scenarios and 34 cited terms. For a Level 1 review,
+use `objectives list --level 1` and `check --level 1` to focus on 17 requirements
+and 59 objectives without generating a Level 2 score.
+
+The CLI runs offline after installation. It reads local records and checks
+evidence references. You collect the evidence, inspect live configurations,
+and decide what the evidence proves. Scores and readiness reports are estimates.
+
+## Try the sample
+
+Build from source with Node.js 22.12 or later, npm, and Git on your PATH.
+`npm link` makes the local build available as `poamslayer`.
 
 ```bash
-npx poamslayer sync --dry-run
-npx poamslayer sync
-npx poamslayer objectives get '3.1.10[a]' --guidance
-npx poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2' --dry-run
-npx poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --mechanism 'Access Control Policy §4.2'
-npx poamslayer check --group-by stakeholder
+git clone https://github.com/poamslayer/poamslayer-cli.git
+cd poamslayer-cli
+npm ci
+npm run build
+npm link
+poamslayer --version
+cd ..
 ```
 
-Use the agenda for follow-up discovery. When you've recorded the answers and
-linked the evidence, run `npx poamslayer check --strict-evidence` and review the
-returned gaps, warnings, and score. Preview and generate the SSP with
-`npx poamslayer render ssp --format docx --dry-run`, then rerun without
-`--dry-run`. Exports go in `exports/` by default.
+Create a fictional machine shop in a new directory. Preview the files first,
+then inspect the ERP exception and the objectives tied to that application.
 
-To try the source checkout, run `npm ci` and `npm test`, then replace
-`npx poamslayer` with `node /path/to/poamslayer/dist/cli.js` in the examples.
+```bash
+poamslayer init "Acme Precision" --sample --dry-run
+poamslayer init "Acme Precision" --sample
+cd acme-precision
+poamslayer check --objective '3.1.2[b]' --pretty
+poamslayer objectives list --asset erp-app --pretty
+poamslayer check --group-by stakeholder --pretty
+```
 
-## Assessment workflows
+Suppose IT confirms the policy requires a session lock after 15 minutes.
+Record that organization-defined parameter (ODP) on the policy objective.
+You still need to verify that the endpoints enforce it.
 
-See the [workflow guide](docs/assessment-workflows.md) for contract intake,
-graph findings, evidence pairing, provider checks, POA&Ms and example records.
-Use `objectives list --level 1` and `check --level 1` to review the 17 requirements
-and 59 objectives without generating a Level 2 score. Filter objective lists
-and searches by family, stakeholder, workspace asset, PPTDF type, or ODP requirement.
+```bash
+poamslayer objectives get '3.1.10[a]' --guidance --pretty
+poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --dry-run
+poamslayer objectives edit '3.1.10[a]' --odp '15 minutes'
+poamslayer render ssp --format docx --dry-run
+poamslayer render ssp --format docx
+```
 
-## Commands
+Open the draft in `exports/`. For a fuller walkthrough, compare
+[the first interview](examples/acme-precision/meeting-1.md),
+[the follow-up](examples/acme-precision/meeting-2.md), and
+[Acme’s environment](examples/acme-precision/environment.yaml).
 
-This release replaces the flat lookup and edit commands with resource paths.
-Use `cli search` offline to find a command by name, flag, or example.
-`schema objectives edit` describes positional arguments and flags as a JSON
-object with kebab-case keys (omit the leading dashes). It also provides
-separate schemas for single and batch stdin payloads and the JSON result.
-Use `schema init` for a single-word operation.
+## Start a customer assessment
+
+Omit `--sample` for an empty inventory. The default stack is `m365-gcch`.
+Inspect the preset first and choose products that match the customer.
+
+```bash
+poamslayer scope guide --pretty
+poamslayer stack inspect --preset m365-gcch --gaps
+poamslayer init "Example Customer" --stack m365-gcch --dry-run
+```
+
+Review the preview, then repeat the last command without `--dry-run`.
+Follow these steps in the new workspace.
+
+1. **Map the boundary** in `environment.yaml`. Record assets, dependencies,
+   CUI flows, and providers. Use `poamslayer schema environment` for valid fields.
+2. **Run `poamslayer sync --dry-run` and then `poamslayer sync`** after each
+   boundary edit. This updates objective targets and exceptions in `controls/`
+   while preserving authored answers. Review both `target_assets` and `exceptions`.
+3. **Review the gaps** with `poamslayer check --group-by stakeholder`.
+   Record answers and link evidence in the relevant objectives. Run
+   `poamslayer check --strict-evidence` before handing off a draft.
+4. **Commit reviewed changes** with Git. After two commits, run
+   `poamslayer workspace diff HEAD~1 HEAD` to plan the next review.
+
+New workspaces have one YAML file per control and 14 evidence directories.
+The generated `.gitignore` excludes raw evidence and exports. Existing ignore
+files are preserved. Review staged files before committing, since the YAML
+itself can contain sensitive details.
+
+See the [assessment workflow guide](docs/assessment-workflows.md) for contract
+records, evidence freshness, provider validation, scoring, and POA&M closeout.
+
+## Verify a single objective
+
+Run `poamslayer check --scope-only --gate` after syncing the inventory.
+Then run `poamslayer next` from the workspace. It returns a boundary issue or
+the next objective, guidance, an artifact to inspect and a check command.
+For example, run `poamslayer check --objective '3.1.2[a]' --gate` to verify
+the role matrix before testing live enforcement in 3.1.2[b].
+
+A red gate exits with code 1. Address each blocker and repeat the same check.
+A green gate confirms the recorded state and file checks. Review evidence
+contents yourself. Use `--control 3.1.2`, `--family AC` or `--asset erp-app`
+for a wider review. Scoped checks return a null SPRS estimate.
+
+Run `poamslayer schema environment --metadata` for category and dependency tables.
+The default command returns a Draft 2020-12 schema. Run `check` to validate
+references across records and resolve paths against the workspace.
+
+## Exports
+
+Use `poamslayer render <target>`. The first format listed is the default.
+Use `--format` to choose another or `--out` to set the destination.
+
+| Target | Deliverable | Formats |
+| --- | --- | --- |
+| `ssp` | System security plan with asset categorization | `md`, HTML, DOCX, PDF |
+| `flows` | CUI data flow diagram source | Mermaid (`mmd`) |
+| `matrix` | Applicability matrix with one row per objective | HTML, CSV |
+| `evidence-matrix` | Evidence paths and review statuses | HTML, DOCX, PDF, CSV |
+| `build-plan` | Implementation work to schedule | `md`, HTML, CSV |
+| `poam` | Plan of action and milestones | `md`, HTML, DOCX, PDF, CSV |
+| `scorecard` | Score and deductions | `md`, HTML, DOCX, PDF |
+| `readiness` | Assessment readiness report | `md`, HTML, DOCX, PDF |
+
+## Command reference
+
+Search the local catalog with `poamslayer cli search "guidance"`. Use
+`--help` for flags and `poamslayer schema objectives edit` for machine-readable
+input, output, and stdin schemas. Workspace commands find the nearest parent
+with `environment.yaml` and `controls/`. Use `--dir` to select one explicitly.
+
+Results are JSON on stdout. Add `--pretty` for readability. Diagnostics go to
+stderr. **A successful `check` can still report gaps and warnings.**
+Read the result before treating a review as complete.
 
 | Command | Use it to |
 | --- | --- |
@@ -90,7 +193,6 @@ Use `schema init` for a single-word operation.
 | `definitions get <slug>` | Read the source, review date, interpretation, common mistake, questions and linked objective IDs. |
 | `scenarios list [--family MP] [--objective <id>]`, `scenarios search "<query>"`, `scenarios get <slug>` | Explore 58 offline scenarios, supporting proof and traps. |
 | `contracts list`, `contracts validate`, `contracts add <id> --stdin`, `contracts edit <id> --stdin` | Manage intake decisions. |
-| `findings list`, `findings resolve <id> --stdin` | Review advisory questions with evidence. |
 | `workspace diff <from> [to]` | Compare committed workspace revisions. |
 | `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT] [--pptdf Process] [--odp] [--guidance]` | Select a sample. |
 | `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
@@ -103,14 +205,14 @@ Use `schema init` for a single-word operation.
 | `objectives edit <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
 | `objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
 | `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
-| `render <target> [--format <format>] [--out <path>]` | Export the SSP, evidence matrix, applicability matrix, or build plan. |
+| `render <target> [--format <format>] [--out <path>]` | Generate any of the eight deliverables above. |
 
 ### Plan discovery before creating a workspace
 
 ```bash
 poamslayer stack inspect --preset m365-gcch --gaps
 poamslayer objectives list --poam-eligible false --sprs-points 5
-poamslayer objectives list --cadence quarterly --paired-evidence --guidance
+poamslayer objectives list --guidance
 poamslayer objectives search "access" --category app_rbac
 poamslayer scenarios list --family MP
 poamslayer scenarios list --objective '3.5.3[a]'
@@ -118,7 +220,6 @@ poamslayer scenarios list --objective '3.5.3[a]'
 
 - `--gaps` shows technology objectives without an E match in `uncovered_technology_details`, along with IDs, counts, and `required_odps` for objectives matched by any selected product (independently of technology gaps and `--role`).
 - Objective list and search filters combine. `--category` matches any role in that category. `--poam-eligible` matches explicit booleans only. The unfiltered list preserves conditional eligibility text and null SPRS weights.
-- `--cadence` uses the control default. For paired evidence, collect a distinct record from each group for the same scope. List with `--guidance` to read `overEngineering` and other advice once per control ID.
 - Scenario filters accept family codes or numbers and control or objective IDs. Combined filters must match the same linked objective.
 
 For example, run `poamslayer objectives get '3.1.12[a]'` to see why office
@@ -128,23 +229,7 @@ attendance alone cannot settle remote access applicability. Run
 requirements and discussion text. The brief, questions, practical guidance and
 common traps are editorial aids. They never set a workspace status.
 
-Use `--help` on a command to see its options. Results are compact JSON on
-stdout, with `--pretty` for indentation. Diagnostics go to stderr and failures
-exit nonzero. An audit can exit zero with open gaps. `init`, `objectives edit`, `sync`, and
-`render` support `--dry-run`.
-
-| Render target | Formats (first is default) |
-| --- | --- |
-| `ssp`, `scorecard`, `readiness` | `md`, `html`, `docx`, `pdf` |
-| `poam` | `md`, `html`, `docx`, `pdf`, `csv` |
-| `evidence-matrix` | `html`, `docx`, `pdf`, `csv` |
-| `matrix` | `html`, `csv` |
-| `build-plan` | `md`, `html`, `csv` |
-| `flows` | `mmd` (Mermaid) |
-
-Use `poamslayer render matrix --format csv` for one row per objective.
-CSV exports use UTF-8 with a header row. In the evidence matrix, paths and
-statuses appear in matching order on separate lines within their cells.
+### Update several objectives at once
 
 For several objectives, pipe a JSON array or an object with an `updates` array
 to `objectives edit --batch --stdin`. Each update includes `objective_id` and the fields to
