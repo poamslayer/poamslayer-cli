@@ -123,6 +123,8 @@ test('CLI publishes workspace and dataset schemas', () => {
   });
   expect(json('schema', 'environment')).toMatchObject({
     properties: { control_planes: expect.any(Object) },
+  });
+  expect(json('schema', 'environment', '--metadata')).toMatchObject({
     dependency_categories: {
       auth_via: { categories: ['idp_directory', 'mfa', 'pam_admin', 'app_rbac'], examples: { 'Active Directory + GPO': ['idp_directory'] } },
       managed_by: { categories: ['mdm_endpoint_cfg', 'patch_mgmt', 'disk_encryption', 'app_allowlist'], examples: { 'Active Directory + GPO': ['mdm_endpoint_cfg'] } },

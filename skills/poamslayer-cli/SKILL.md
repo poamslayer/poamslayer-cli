@@ -41,7 +41,7 @@ poamslayer objectives edit --help
 
 - `cli search "<query>"` searches the local command catalog by path, summary, flag, or example. Quote multi-word queries.
 - `schema <resource> <action>` prints JSON Schemas for command inputs (kebab-case flag names without leading dashes), outputs, and `--stdin` payloads (`single`, `batch`, or `record`). Use `schema init` for single-word commands.
-- `schema [type]` lists or prints data schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`). `schema environment` also prints valid `component_categories`, `asset_kinds` aliases, dependency category keys, scope categories, and a worked example; `schema control` and `schema objective-set` list valid `evidence_type` values.
+- `schema [type]` lists or prints data schemas (`environment`, `control`, `objective-set`, `objective-set-batch`, `dataset`). `schema environment --metadata` prints valid `component_categories`, `asset_kinds` aliases, dependency category keys, scope categories. The schema includes a worked example; `schema control` and `schema objective-set` list valid `evidence_type` values.
 - Use `<resource> --help` or `<resource> <action> --help` for flags, enum choices, and examples.
 
 | Command group | Purpose |

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { contract } from './registers.js';
+import { contract, contractInput, contractPatch } from './registers.js';
 import { pendingContracts, readEnvironment, updateRegister } from './discovery.js';
 import { impact } from './impact.js';
 import { componentCategoryList, stakeholder } from './domain.js';
@@ -50,11 +50,23 @@ const dir: Flag = { syntax: '--dir <path>', description: 'Workspace directory (a
 const str = z.string();
 const count = z.number().int().nonnegative();
 const strings = z.array(str);
-const record = z.looseObject({});
-const objects = z.array(record);
+const jsonSchema = z.object({ $schema: str }).catchall(z.unknown());
+const category = z.strictObject({ name: str, in_scope: z.boolean(), definition: str, documentation: strings, assessment: str });
+const scoreRow = z.strictObject({
+  control_id: controlId, cmmc_id: str, title: str, deduction: count,
+  eligibility: z.union([str, z.boolean()]), open_objectives: strings,
+});
+const sprs = z.strictObject({
+  score: z.int(), blocking_controls: strings, conditional_eligible: z.boolean(), below_threshold: z.boolean(),
+  deductions: count, poam_eligible: z.array(scoreRow), poam_ineligible: z.array(scoreRow),
+});
 const preview = { dry_run: z.boolean() };
 const guidance = control.shape.guidance.optional();
-const finding = z.looseObject({ message: str });
+const finding = z.strictObject({
+  code: str, message: str, control_id: str.optional(), objective_id: str.optional(), objective_ids: strings.optional(),
+  file: str.optional(), path: str.optional(), asset_id: str.optional(), provider_ref: str.optional(),
+  severity: str.optional(), error: z.boolean().optional(),
+});
 const operationInfo = z.object({
   path: str, action: str, identifier: str.nullable(), summary: str, writes: z.boolean(), flags: strings, examples: strings,
 });
@@ -162,7 +174,10 @@ const linked = { guidance, scenarios: z.array(reference).optional(), definitions
 export const catalog: Operation[] = [
   {
     path:'workspace diff', args:['<from>','[to]'], flags:[dir], summary:'Trace Git revisions to retests and SSP impact',
-    examples:['workspace diff HEAD~1 HEAD'], writes:false, output:z.looseObject({base:str,head:str,affected:objects}),
+    examples:['workspace diff HEAD~1 HEAD'], writes:false, output:z.strictObject({
+      base:str, head:str, asset_ids:strings, plane_ids:strings, classification:str, action:str,
+      affected:z.array(z.strictObject({objective_id:str,evidence:strings,ssp_statement:str,retest:str})),
+    }),
     run:([from,to],o) => impact(loadDataset(),workspaceDirectory(o.dir),from,to ?? 'HEAD'),
   },
   {
@@ -172,16 +187,15 @@ export const catalog: Operation[] = [
   },
   {
     path:'contracts validate', args:[], flags:[dir], summary:'Validate determinations and identify pending decisions',
-    examples:['contracts validate'], writes:false, output:z.object({pending:objects}),
+    examples:['contracts validate'], writes:false, output:z.object({pending:z.array(finding)}),
     run:(_,o) => ({pending:pendingContracts(readEnvironment(workspaceDirectory(o.dir)))}),
   },
   ...['contracts add','contracts edit'].map((path): Operation => ({
     path, args:['<id>'], flags:[dir,{syntax:'--stdin',description:'Read a JSON object from stdin'}],
     summary:'Write a contract determination',
     examples:[path + ' example --stdin --dry-run'], writes:true,
-    stdin:{ record:path === 'contracts add' ? z.strictObject(contract.shape).omit({id:true}) :
-        z.strictObject(contract.shape).omit({id:true}).partial() },
-    output:z.looseObject({ ...preview, after:record }),
+    stdin:{ record:path === 'contracts add' ? contractInput : contractPatch },
+    output:z.strictObject({ ...preview, before:contract.optional(), after:contract }),
     run:([id],o,dry) => {
       if (!o.stdin) throw new Error('Supply a JSON record with --stdin.');
       return updateRegister(workspaceDirectory(o.dir),'contracts',
@@ -299,7 +313,9 @@ export const catalog: Operation[] = [
     output: z.union([
       z.object({ ...preview, file: str, objective_id: str, before: objectiveStateSchema, after: objectiveStateSchema }),
       z.object({ ...preview, file: str, objective_id: str, bytes: count }),
-      z.object({ ...preview, updated_objectives: count, updated_files: count, files: objects.optional() }),
+      z.object({ ...preview, updated_objectives: count, updated_files: count, files: z.array(z.strictObject({
+        file: str, objectives: z.array(z.strictObject({ objective_id: str, before: objectiveStateSchema, after: objectiveStateSchema })),
+      })).optional() }),
     ]),
     run: edit,
   },
@@ -320,7 +336,7 @@ export const catalog: Operation[] = [
   {
     path: 'scope guide', args: [], summary: 'Show the CMMC Level 2 asset categorization guide',
     examples: ['scope guide'], writes: false, flags: [],
-    output: z.object({ title: str, authority: str, source: str, categories: record, specialized_types: record, discovery_questions: strings }),
+    output: z.object({ title: str, authority: str, source: str, categories: z.record(str, category), specialized_types: z.record(str, str), discovery_questions: strings }),
     run: () => scopeGuide,
   },
   {
@@ -355,8 +371,9 @@ export const catalog: Operation[] = [
       { syntax: '--group-by <group>', description: 'Include a grouped discovery agenda', choices: ['stakeholder'] },
       { syntax: '--strict-evidence', description: 'Treat invalid evidence links as errors' },
     ],
-    output: z.object({ workspace: str, completeness: record, errors: z.array(finding), warnings: z.array(finding),
-      gaps: z.array(finding), sprs: record.nullable(), stakeholder_agenda: record.optional() }),
+    output: z.object({ workspace: str, completeness: z.strictObject({ control_files:count, objectives:count, expected_control_files:count, expected_objectives:count }), errors: z.array(finding), warnings: z.array(finding),
+      gaps: z.array(finding), sprs: sprs.nullable(),
+      stakeholder_agenda: z.strictObject({ IT:z.array(finding), HR:z.array(finding), Physical:z.array(finding), Management:z.array(finding) }).optional() }),
     run: (_, { dir, groupBy, strictEvidence, level }) => {
       const result = check(loadDataset(), workspaceDirectory(dir), !!strictEvidence, groupBy === 'stakeholder', level === '1');
       if (result.errors.length) {
@@ -374,7 +391,10 @@ export const catalog: Operation[] = [
       { syntax: '--format <format>', description: 'Output format (md, html, docx, pdf, mmd, csv)' },
       { syntax: '--out <path>', description: 'Override the output file path' },
     ],
-    output: z.object({ ...preview, target: str, format: str, path: str, counts: record, bytes: count.optional() }),
+    output: z.object({ ...preview, target: str, format: str, path: str, counts: z.strictObject({
+      families:count, controls:count, objectives:count, assets:count, control_planes:count, evidence:count,
+      missing_evidence:count, exceptions:count, planned_objectives:count, planned_exceptions:count,
+    }), bytes: count.optional() }),
     run: ([target], options, dryRun) => render(loadDataset(), target, { ...options, dir: workspaceDirectory(options.dir), dryRun }),
   },
   {
@@ -392,18 +412,23 @@ export const catalog: Operation[] = [
   },
   {
     path: 'schema', args: ['[resource]', '[action]'], summary: 'Show a data schema or command input and output schemas',
-    examples: ['schema objectives get', 'schema environment'], writes: false, flags: [],
+    examples: ['schema objectives get', 'schema environment'], writes: false, flags: [{ syntax:'--metadata', description:'Show environment category and dependency tables' }],
     output: z.union([
-      operationInfo.extend({ input: record, output: record, stdin: record.optional() }),
+      operationInfo.extend({ input: jsonSchema, output: jsonSchema, stdin: z.record(str, jsonSchema).optional() }),
       z.object({ schemas: strings }),
-      z.looseObject({ $schema: str }),
+      jsonSchema,
+      z.strictObject({
+        dependency_categories: z.record(str, z.strictObject({ categories: strings, examples: z.record(str, strings), exception_value: str })),
+        workspace_categories: strings, component_categories: strings, asset_kinds: z.record(str, z.unknown()),
+        scope_categories: z.record(str, category),
+      }),
     ]),
-    run: ([resource, action]) => {
+    run: ([resource, action], options) => {
       const path = [resource, action].filter(Boolean).join(' ');
       const op = catalog.find(entry => entry.path === path);
       if (op) return operationSchema(op);
       if (action) throw new Error(`Unknown operation "${path}".`);
-      return schema(resource);
+      return schema(resource, options.metadata);
     },
   },
 ];

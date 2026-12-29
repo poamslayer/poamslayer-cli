@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { componentCategorySchema } from './domain.js';
 
-export const text = z.string().trim().min(1);
+export const text = z.string().trim().min(1).regex(/\S/);
 const list = z.array(text).min(1);
 export const controlId = z.string().regex(/^3\.\d+\.\d+$/);
 export const objectiveId = z.string().regex(/^3\.\d+\.\d+\[[a-z]\]$/);
@@ -23,8 +23,12 @@ export const objective = z.object({
   odp_required: z.boolean(),
   odp_parameter: z.string(),
   target_assets: list,
-  roles: z.partialRecord(componentCategorySchema, roleSchema).refine(r => Object.keys(r).length > 0),
-}).refine(o => o.odp_required ? !!o.odp_parameter.trim() : o.odp_parameter === '', 'Invalid ODP parameter');
+  roles: z.partialRecord(componentCategorySchema, roleSchema).refine(r => Object.keys(r).length > 0).meta({ minProperties: 1 }),
+}).refine(o => o.odp_required ? !!o.odp_parameter.trim() : o.odp_parameter === '', 'Invalid ODP parameter').meta({
+  if: { properties: { odp_required: { const: true } } },
+  then: { properties: { odp_parameter: { type: 'string', pattern: '\\S' } } },
+  else: { properties: { odp_parameter: { const: '' } } },
+});
 
 export const metadata = z.object({
   id: controlId,

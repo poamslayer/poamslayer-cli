@@ -1,3 +1,6 @@
+import { parse } from 'yaml';
+import { schema } from '../src/lookup.js';
+import { controlSchema, environmentSchema } from '../src/workspace-schema.js';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +10,10 @@ import { expect, test } from 'vitest';
 import { catalog, globals, operationSchema } from '../src/catalog.js';
 
 const cli = resolve('dist/cli.js');
-const ajv = new Ajv2020({ strict: false });
+const ajv = new Ajv2020({ strict: true, allowUnionTypes: true });
+ajv.addFormat('date', value => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString().startsWith(value));
+ajv.addFormat('uri', value => URL.canParse(value));
 
 test('operation paths and flags are unique and schemas compile', () => {
   const paths = catalog.map(op => op.path);
@@ -127,5 +133,33 @@ test('discovery flags are searchable and both stack shapes and all objectives va
         : op.run([], { guidance:enabled }, false);
       expect(validate(result), JSON.stringify(validate.errors)).toBe(true);
     }
+  }
+});
+
+test('strict data schemas and Zod agree on local constraints', () => {
+  for (const key of ['environment','control','objective-set','objective-set-batch','dataset']) ajv.compile(schema(key));
+  const env = { schema_version: 1, customer: { name: 'Test', boundary: 'Site' }, control_planes: {}, assets: [] };
+  const validate = ajv.compile(schema('environment'));
+  for (const [input, expected] of [
+    [env, true],
+    ...['examples/acme-precision/environment.yaml','test/fixtures/red-mesa.yaml'].map(path =>
+      [parse(readFileSync(path, 'utf8')), true] as const),
+    [{ ...env, customer: { ...env.customer, name: '   ' } }, false],
+    ...[{ separation: 'VLAN' }, { scope_category: 'out_of_scope', logs_to: 'none' },
+      { marketplace_id: 'FR' }, { cmvp_status: 'historical', fips_mode_verified: true },
+      { risk_policy: 'test' }, { specialized_type: 'ot' }, { fedramp_status: 'authorized', boe_parts: {} }]
+      .map(fields => [{ ...env, assets: [{ id: 'pc', type: 'pc', ...fields }] }, false] as const),
+  ] as const) {
+    expect(environmentSchema.safeParse(input).success).toBe(expected);
+    expect(validate(input), JSON.stringify(validate.errors)).toBe(expected);
+  }
+  const state = { control_id:'3.1.1', cmmc_id:'AC.L2-3.1.1', title:'Access' };
+  const row = { pptdf:['Process'], status:'planned', responsibility:'osc', odp_required:false, odp_value:'',
+    mechanism:'', owner:'', operator:'', target_assets:[], narrative:'', evidence:[], exceptions:[] };
+  const control = ajv.compile(schema('control'));
+  for (const patch of [{}, { responsibility:'na' }, { status:'inherited' }, { odp_value:'unexpected' }]) {
+    const input = { ...state, objectives:{ '3.1.1[a]':{ ...row, ...patch } } };
+    expect(control(input)).toBe(controlSchema.safeParse(input).success);
+    expect(control(input)).toBe(!Object.keys(patch).length);
   }
 });
