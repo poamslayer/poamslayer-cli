@@ -29,8 +29,8 @@ test('nobody works remotely does not establish N/A for any remote access objecti
 test('source text stays separate from guidance and can be looked up offline', () => {
   const entry = getDefinition('remote-access');
   expect(entry.official_definition).toMatchObject({
-    publication: 'NIST SP 800-171', revision: 'Rev. 2', section: '3.1.12, Discussion',
-    text: expect.stringContaining('communicating through external networks'),
+    publication: 'NIST SP 800-171', revision: 'Rev. 2', section: 'Appendix B, remote access',
+    text: expect.stringContaining('communicating through an external network'),
   });
   expect(entry.references.some(ref => ref.url.endsWith('/glossary/term/remote_access'))).toBe(true);
   expect(entry.in_practice).toContain('Microsoft 365');
@@ -75,4 +75,16 @@ test.each([
   expect(withDefinitions(get(data, id, false))).toMatchObject({
     definitions: expect.arrayContaining([expect.objectContaining({ slug })]),
   });
+});
+
+test('curated glossary covers high-frequency terms and preserves requirement references', () => {
+  for (const slug of ['remote-access','fips-validated-cryptography','least-privilege','incident','mobile-device',
+    'multifactor-authentication','nonlocal-maintenance','portable-storage-device','replay-resistance',
+    'sanitization','split-tunneling','system-security-plan']) {
+    expect(getDefinition(slug).official_definition.section).toMatch(/^Appendix B,/);
+  }
+  expect(getDefinition('remote-access').references.some(r => r.section.includes('3.1.12'))).toBe(true);
+  for (const query of ['ESP','CSP','SPA','FCI','out of scope','MFA','SSP']) {
+    expect(listDefinitions(query).results.length).toBeGreaterThan(0);
+  }
 });

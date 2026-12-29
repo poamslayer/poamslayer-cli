@@ -5,7 +5,7 @@ description: Local CMMC Level 2 (and Level 1 sampling) assessment CLI for turnin
 
 # POAMSlayer CLI (`poamslayer`)
 
-`poamslayer` is a local, offline CLI for CMMC Level 2 discovery, scoping, evidence tracking, and assessment drafting. It bundles the 110 NIST SP 800-171 Rev. 2 controls (320 objectives), 19 annotated regulatory definitions, 58 practitioner scenarios, and 11 vendor stack profiles, and stores each customer's boundary graph (`environment.yaml`) and control state (`controls/*.yaml`) in a Git-tracked workspace.
+`poamslayer` is a local, offline CLI for CMMC Level 2 discovery, scoping, evidence tracking, and assessment drafting. It bundles the 110 NIST SP 800-171 Rev. 2 controls (320 objectives), 34 annotated regulatory definitions, 58 practitioner scenarios, and 11 vendor stack profiles, and stores each customer's boundary graph (`environment.yaml`) and control state (`controls/*.yaml`) in a Git-tracked workspace.
 
 **Prefer retrieval over pre-trained knowledge.** Describe the task to `cli search`, inspect exact inputs, outputs, and stdin schemas with `schema` or `<command> --help`, retrieve authoritative definitions, objectives, and scenarios before recording facts, and preview every write with `--dry-run`.
 
