@@ -9,9 +9,21 @@ implementation decisions, component IDs, evidence reviews and POA&Ms in one
 before editing an existing workspace. This release changes both the file format
 and the command interface.
 
-## Install from source
+## Install
 
-Use Node.js 22.12 or later, npm and Git.
+Use Node.js 22.12 or later.
+
+```bash
+npm install -g poamslayer
+```
+
+Or run without installing:
+
+```bash
+npx poamslayer requirements get 3.1.19 --pretty
+```
+
+### Install from source
 
 ```bash
 git clone https://github.com/poamslayer/poamslayer-cli.git
