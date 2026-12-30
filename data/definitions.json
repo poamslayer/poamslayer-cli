@@ -1,1104 +1,690 @@
-{
-  "version": 1,
-  "entries": [
-    {
-      "slug": "remote-access",
-      "term": "Remote access",
-      "aliases": [
-        "VPN",
-        "vendor access",
-        "nobody works remotely",
-        "telework"
-      ],
-      "official_definition": {
-        "text": "Access to an organizational system by a user (or a process acting on behalf of a user) communicating through an external network (e.g., the Internet).",
-        "kind": "definition",
+[
+  {
+    "slug": "remote-access",
+    "term": "Remote access",
+    "aliases": [
+      "VPN",
+      "vendor access",
+      "nobody works remotely",
+      "telework"
+    ],
+    "text": "Access to an organizational system by a user (or a process acting on behalf of a user) communicating through an external network (e.g., the Internet).",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, remote access",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
         "publication": "NIST SP 800-171",
         "revision": "Rev. 2",
-        "section": "Appendix B, remote access",
+        "section": "3.1.12, Discussion",
         "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
         "reviewed_on": "2026-12-29"
       },
-      "references": [
-        {
-          "publication": "NIST SP 800-171",
-          "revision": "Rev. 2",
-          "section": "3.1.12, Discussion",
-          "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-          "reviewed_on": "2026-12-29"
-        },
-        {
-          "publication": "NIST CSRC Glossary",
-          "revision": "Online glossary",
-          "section": "remote access (NIST SP 800-128)",
-          "url": "https://csrc.nist.gov/glossary/term/remote_access",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "Access to an organizational system over an external network is remote access.",
-      "in_practice": "Trace the route from the device to the in-scope system. An office laptop reaching an in-scope Microsoft 365 tenant over the public Internet can qualify. Check permitted routes, session logs, encryption and approval of privileged actions.",
-      "common_trap": "“Nobody works remotely” and “no VPN” do not establish N/A. Check the network path.",
-      "questions": [
-        "Which in-scope cloud services do office users reach over the Internet?",
-        "Can anyone connect from home by VPN or another route?",
-        "How do vendors or support staff connect?"
-      ],
-      "objective_ids": [
-        "3.1.12[a]",
-        "3.1.12[b]",
-        "3.1.12[c]",
-        "3.1.12[d]",
-        "3.1.13[a]",
-        "3.1.13[b]",
-        "3.1.14[a]",
-        "3.1.14[b]",
-        "3.1.15[a]",
-        "3.1.15[b]",
-        "3.1.15[c]",
-        "3.1.15[d]"
-      ]
-    },
-    {
-      "slug": "local-access",
-      "term": "Local access",
-      "aliases": [
-        "console access"
-      ],
-      "official_definition": {
-        "text": "Access to an organizational system by a user (or process acting on behalf of a user) communicating through a direct connection without the use of a network.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, local access",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Local access uses a direct connection without a network.",
-      "in_practice": "Separate a technician signing in at a server console from one using Remote Desktop on the same floor.",
-      "common_trap": "A local account can still be used over a network.",
-      "questions": [
-        "Which privileged sign-ins use the physical console?"
-      ],
-      "objective_ids": [
-        "3.5.3[b]"
-      ]
-    },
-    {
-      "slug": "network-access",
-      "term": "Network access",
-      "aliases": [
-        "LAN",
-        "WAN"
-      ],
-      "official_definition": {
-        "text": "Access to a system by a user (or a process acting on behalf of a user) communicating through a network (e.g., local area network, wide area network, Internet).",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, network access",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Network access includes internal LAN connections and remote access over external networks.",
-      "in_practice": "Trace a workstation accessing a file server on the LAN separately from the person signing in at the keyboard.",
-      "common_trap": "A computer in the next room can still be reached through network access.",
-      "questions": [
-        "Which services accept network sign-ins, and from which clients?"
-      ],
-      "objective_ids": [
-        "3.5.3[c]",
-        "3.5.3[d]",
-        "3.5.4[a]"
-      ]
-    },
-    {
-      "slug": "privileged-account",
-      "term": "Privileged account",
-      "aliases": [
-        "admin account",
-        "privileged accounts"
-      ],
-      "official_definition": {
-        "text": "A system account with authorizations of a privileged user.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, privileged account",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "NIST SP 800-171",
-          "revision": "Rev. 2",
-          "section": "Appendix B, privileged user",
-          "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "A privileged account can perform security-sensitive actions reserved for trusted users.",
-      "in_practice": "Review effective permissions, including nested groups, service principals and temporary role elevation.",
-      "common_trap": "An account name alone cannot establish privilege.",
-      "questions": [
-        "Which human and service accounts can change security settings?"
-      ],
-      "objective_ids": [
-        "3.1.5[a]",
-        "3.1.5[b]",
-        "3.1.6[a]",
-        "3.1.6[b]",
-        "3.5.3[a]",
-        "3.5.3[b]",
-        "3.5.3[c]"
-      ]
-    },
-    {
-      "slug": "privileged-function",
-      "term": "Privileged function",
-      "aliases": [
-        "privileged commands",
-        "privileged functions"
-      ],
-      "official_definition": {
-        "text": "Privileged functions include establishing system accounts, performing system integrity checks, conducting patching operations, or administering cryptographic key management activities.",
-        "kind": "discussion",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "3.1.7, Discussion",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "A privileged function is a sensitive operation restricted to authorized users or processes.",
-      "in_practice": "Trace an account creation request from approval through execution to the corresponding audit event.",
-      "common_trap": "A list of administrators does not show which commands they may run.",
-      "questions": [
-        "Who can run each privileged operation, and where is it logged?"
-      ],
-      "objective_ids": [
-        "3.1.5[c]",
-        "3.1.5[d]",
-        "3.1.7[a]",
-        "3.1.7[c]",
-        "3.1.7[d]",
-        "3.1.15[a]",
-        "3.1.15[c]"
-      ]
-    },
-    {
-      "slug": "external-system",
-      "term": "External system",
-      "aliases": [
-        "external systems",
-        "external system component"
-      ],
-      "official_definition": {
-        "text": "A system or component of a system that is outside of the authorization boundary established by the organization and for which the organization typically has no direct control over the application of required security controls or the assessment of security control effectiveness.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, external system (or component)",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "An external system sits outside the authorization boundary and usually outside direct control over safeguards.",
-      "in_practice": "Compare a supplier portal with the documented system boundary. Verify approved connections and permitted uses separately.",
-      "common_trap": "Cloud hosting alone does not determine the authorization boundary.",
-      "questions": [
-        "Who controls and assesses the safeguards on the connected system?"
-      ],
-      "objective_ids": [
-        "3.1.20[a]",
-        "3.1.20[b]",
-        "3.1.20[c]",
-        "3.1.20[d]",
-        "3.1.20[e]",
-        "3.1.20[f]",
-        "3.12.4[f]"
-      ]
-    },
-    {
-      "slug": "external-network",
-      "term": "External network",
-      "aliases": [
-        "external networks",
-        "public internet"
-      ],
-      "official_definition": {
-        "text": "A network not controlled by the organization.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, external network",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "An external network is outside organizational control.",
-      "in_practice": "Trace the connection through the public Internet even when both endpoints belong to the organization.",
-      "common_trap": "A VPN protects traffic but does not change who controls the underlying network.",
-      "questions": [
-        "Who controls each network on this route?"
-      ],
-      "objective_ids": [
-        "3.1.12[a]",
-        "3.1.12[b]",
-        "3.1.14[b]",
-        "3.13.1[a]",
-        "3.13.1[c]",
-        "3.13.1[e]",
-        "3.13.1[g]"
-      ]
-    },
-    {
-      "slug": "authentication",
-      "term": "Authentication",
-      "aliases": [
-        "authn",
-        "identity verification"
-      ],
-      "official_definition": {
-        "text": "Verifying the identity of a user, process, or device, often as a prerequisite to allowing access to resources in a system.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, authentication",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Authentication verifies the claimed identity of a user, process or device.",
-      "in_practice": "Inspect an identity provider sign-in event and the factors used before the application accepted the session.",
-      "common_trap": "A successful sign-in does not establish approved permissions.",
-      "questions": [
-        "How does the system verify this identity?"
-      ],
-      "objective_ids": [
-        "3.5.2[a]",
-        "3.5.2[b]",
-        "3.5.2[c]",
-        "3.5.3[b]",
-        "3.5.3[c]",
-        "3.5.3[d]"
-      ]
-    },
-    {
-      "slug": "authorization",
-      "term": "Authorization",
-      "aliases": [
-        "authz",
-        "access rights",
-        "RBAC"
-      ],
-      "official_definition": {
-        "text": "Access privileges granted to a user, program, or process or the act of granting those privileges.",
-        "kind": "definition",
+      {
         "publication": "NIST CSRC Glossary",
         "revision": "Online glossary",
-        "section": "authorization (NIST SP 800-53 Rev. 5, CNSSI 4009-2022)",
-        "url": "https://csrc.nist.gov/glossary/term/authorization",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "NIST SP 800-171",
-          "revision": "Rev. 2",
-          "section": "3.1.2",
-          "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "Authorization determines which resources and actions an identity may use.",
-      "in_practice": "Compare approved access requests with the actual ERP roles and transactions available after single sign-on.",
-      "common_trap": "MFA does not establish who approved the role.",
-      "questions": [
-        "Which approval justifies these effective permissions?"
-      ],
-      "objective_ids": [
-        "3.1.1[a]",
-        "3.1.1[b]",
-        "3.1.1[c]",
-        "3.1.1[d]",
-        "3.1.1[e]",
-        "3.1.1[f]",
-        "3.1.2[a]",
-        "3.1.2[b]",
-        "3.1.5[b]",
-        "3.1.5[d]",
-        "3.1.15[a]",
-        "3.1.15[b]",
-        "3.1.15[c]",
-        "3.1.15[d]"
-      ]
+        "section": "remote access (NIST SP 800-128)",
+        "url": "https://csrc.nist.gov/glossary/term/remote_access",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "local-access",
+    "term": "Local access",
+    "aliases": [
+      "console access"
+    ],
+    "text": "Access to an organizational system by a user (or process acting on behalf of a user) communicating through a direct connection without the use of a network.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, local access",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "session-lock",
-      "term": "Session lock",
-      "aliases": [
-        "screen lock",
-        "idle lock"
-      ],
-      "official_definition": {
-        "text": "Use session lock with pattern-hiding displays to prevent access and viewing of data after a period of inactivity.",
-        "kind": "requirement",
+    "references": []
+  },
+  {
+    "slug": "network-access",
+    "term": "Network access",
+    "aliases": [
+      "LAN",
+      "WAN"
+    ],
+    "text": "Access to a system by a user (or a process acting on behalf of a user) communicating through a network (e.g., local area network, wide area network, Internet).",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, network access",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "privileged-account",
+    "term": "Privileged account",
+    "aliases": [
+      "admin account",
+      "privileged accounts"
+    ],
+    "text": "A system account with authorizations of a privileged user.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, privileged account",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
         "publication": "NIST SP 800-171",
         "revision": "Rev. 2",
-        "section": "3.1.10",
+        "section": "Appendix B, privileged user",
         "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "A lock hides the display and blocks access while preserving the session.",
-      "in_practice": "Compare the approved idle interval with effective device settings and observe what appears when the timer expires.",
-      "common_trap": "A screen going dark alone does not demonstrate a lock.",
-      "questions": [
-        "What prevents another person from resuming the idle session?"
-      ],
-      "objective_ids": [
-        "3.1.10[a]",
-        "3.1.10[b]",
-        "3.1.10[c]"
-      ]
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "privileged-function",
+    "term": "Privileged function",
+    "aliases": [
+      "privileged commands",
+      "privileged functions"
+    ],
+    "text": "Privileged functions include establishing system accounts, performing system integrity checks, conducting patching operations, or administering cryptographic key management activities.",
+    "kind": "discussion",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "3.1.7, Discussion",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "session-termination",
-      "term": "Session termination",
-      "aliases": [
-        "logout",
-        "logoff",
-        "session timeout"
-      ],
-      "official_definition": {
-        "text": "Terminate (automatically) a user session after a defined condition.",
-        "kind": "requirement",
+    "references": []
+  },
+  {
+    "slug": "external-system",
+    "term": "External system",
+    "aliases": [
+      "external systems",
+      "external system component"
+    ],
+    "text": "A system or component of a system that is outside of the authorization boundary established by the organization and for which the organization typically has no direct control over the application of required security controls or the assessment of security control effectiveness.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, external system (or component)",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "external-network",
+    "term": "External network",
+    "aliases": [
+      "external networks",
+      "public internet"
+    ],
+    "text": "A network not controlled by the organization.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, external network",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "authentication",
+    "term": "Authentication",
+    "aliases": [
+      "authn",
+      "identity verification"
+    ],
+    "text": "Verifying the identity of a user, process, or device, often as a prerequisite to allowing access to resources in a system.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, authentication",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "authorization",
+    "term": "Authorization",
+    "aliases": [
+      "authz",
+      "access rights",
+      "RBAC"
+    ],
+    "text": "Access privileges granted to a user, program, or process or the act of granting those privileges.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST CSRC Glossary",
+      "revision": "Online glossary",
+      "section": "authorization (NIST SP 800-53 Rev. 5, CNSSI 4009-2022)",
+      "url": "https://csrc.nist.gov/glossary/term/authorization",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
         "publication": "NIST SP 800-171",
         "revision": "Rev. 2",
-        "section": "3.1.11",
+        "section": "3.1.2",
         "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Termination ends a logical session when the defined condition occurs.",
-      "in_practice": "Test whether the old application session can still retrieve data after its timeout.",
-      "common_trap": "A locked workstation may leave a web session active.",
-      "questions": [
-        "What ends the session and how do you verify that the old session no longer works?"
-      ],
-      "objective_ids": [
-        "3.1.11[a]",
-        "3.1.11[b]"
-      ]
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "session-lock",
+    "term": "Session lock",
+    "aliases": [
+      "screen lock",
+      "idle lock"
+    ],
+    "text": "Use session lock with pattern-hiding displays to prevent access and viewing of data after a period of inactivity.",
+    "kind": "requirement",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "3.1.10",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "security-protection-data",
-      "term": "Security Protection Data",
-      "aliases": [
-        "SPD"
-      ],
-      "official_definition": {
-        "text": "Security Protection Data (SPD) means data stored or processed by Security Protection Assets (SPA) that are used to protect an OSC's assessed environment.",
-        "kind": "excerpt",
+    "references": []
+  },
+  {
+    "slug": "session-termination",
+    "term": "Session termination",
+    "aliases": [
+      "logout",
+      "logoff",
+      "session timeout"
+    ],
+    "text": "Terminate (automatically) a user session after a defined condition.",
+    "kind": "requirement",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "3.1.11",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "security-protection-data",
+    "term": "Security Protection Data",
+    "aliases": [
+      "SPD"
+    ],
+    "text": "Security Protection Data (SPD) means data stored or processed by Security Protection Assets (SPA) that are used to protect an OSC's assessed environment.",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR",
+      "revision": "eCFR, reviewed 2026-12-18",
+      "section": "§ 170.4(b), Security Protection Data (SPD)",
+      "url": "https://www.law.cornell.edu/cfr/text/32/170.4",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
         "publication": "32 CFR",
         "revision": "eCFR, reviewed 2026-12-18",
-        "section": "§ 170.4(b), Security Protection Data (SPD)",
+        "section": "§ 170.19(c)(2)(i), Table 4",
+        "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "cui",
+    "term": "Controlled Unclassified Information",
+    "aliases": [
+      "CUI"
+    ],
+    "text": "Controlled Unclassified Information (CUI) is information the Government creates or possesses, or that an entity creates or possesses for or on behalf of the Government, that a law, regulation, or Government-wide policy requires or permits an agency to handle using safeguarding or dissemination controls.",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR",
+      "revision": "eCFR, reviewed 2026-12-18",
+      "section": "§ 2002.4(h), Controlled Unclassified Information",
+      "url": "https://www.law.cornell.edu/cfr/text/32/2002.4",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
+        "publication": "32 CFR",
+        "revision": "eCFR, reviewed 2026-12-18",
+        "section": "§ 170.4(b), Controlled Unclassified Information",
         "url": "https://www.law.cornell.edu/cfr/text/32/170.4",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "fips-validated-cryptography",
+    "term": "FIPS-validated cryptography",
+    "aliases": [
+      "FIPS",
+      "FIPS validated encryption",
+      "cryptographic module validation",
+      "CMVP",
+      "FIPS 140-3"
+    ],
+    "text": "A cryptographic module validated by the Cryptographic Module Validation Program (CMVP) to meet requirements specified in FIPS Publication 140-2 (as amended). As a prerequisite to CMVP validation, the cryptographic module is required to employ a cryptographic algorithm implementation that has successfully passed validation testing by the Cryptographic Algorithm Validation Program (CAVP). See NSA-approved cryptography.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, FIPS-validated cryptography",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
+        "publication": "NIST SP 800-171",
+        "revision": "Rev. 2",
+        "section": "3.13.11",
+        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
         "reviewed_on": "2026-12-29"
       },
-      "references": [
-        {
-          "publication": "32 CFR",
-          "revision": "eCFR, reviewed 2026-12-18",
-          "section": "§ 170.19(c)(2)(i), Table 4",
-          "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "SPD is data used by security protection assets to protect the assessed environment.",
-      "in_practice": "Trace logs, configuration exports and vulnerability reports to their storage locations. Check separately for CUI in captured payloads.",
-      "common_trap": "A provider can handle SPD even when it receives no CUI.",
-      "questions": [
-        "Which security data reaches each service provider?"
-      ],
-      "objective_ids": [
-        "3.3.8[a]",
-        "3.3.8[b]",
-        "3.3.8[c]",
-        "3.12.4[b]",
-        "3.12.4[c]",
-        "3.12.4[f]"
-      ]
+      {
+        "publication": "NIST Cryptographic Module Validation Program",
+        "revision": "Online program guidance",
+        "section": "FIPS 140-2 and FIPS 140-3",
+        "url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "log-collection",
+    "term": "Log collection",
+    "aliases": [
+      "audit log",
+      "logging",
+      "audit records"
+    ],
+    "text": "A chronological record of system activities, including records of system accesses and operations performed in a given period.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, audit log",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "cui",
-      "term": "Controlled Unclassified Information",
-      "aliases": [
-        "CUI"
-      ],
-      "official_definition": {
-        "text": "Controlled Unclassified Information (CUI) is information the Government creates or possesses, or that an entity creates or possesses for or on behalf of the Government, that a law, regulation, or Government-wide policy requires or permits an agency to handle using safeguarding or dissemination controls.",
-        "kind": "excerpt",
+    "references": [
+      {
+        "publication": "NIST SP 800-171",
+        "revision": "Rev. 2",
+        "section": "3.3.1",
+        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "monitoring",
+    "term": "Monitoring",
+    "aliases": [
+      "log monitoring",
+      "system monitoring",
+      "security monitoring"
+    ],
+    "text": "Monitor organizational systems, including inbound and outbound communications traffic, to detect attacks and indicators of potential attacks.",
+    "kind": "requirement",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "3.14.6",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "contractor-risk-managed-assets",
+    "term": "Contractor Risk Managed Assets",
+    "aliases": [
+      "CRMA",
+      "risk managed asset"
+    ],
+    "text": "Assets that can, but are not intended to, process, store, or transmit CUI because of security policy, procedures, and practices in place",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR",
+      "revision": "eCFR, reviewed 2026-12-18",
+      "section": "§ 170.19(c)(1), Table 3, Contractor Risk Managed Assets",
+      "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "specialized-assets",
+    "term": "Specialized Assets",
+    "aliases": [
+      "specialized asset",
+      "OT",
+      "IoT",
+      "GFE",
+      "test equipment"
+    ],
+    "text": "Assets that can process, store, or transmit CUI but are unable to be fully secured, including: Internet of Things (IoT) devices, Industrial Internet of Things (IIoT) devices, Operational Technology (OT), Government Furnished Equipment (GFE), Restricted Information Systems, and Test Equipment",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR",
+      "revision": "eCFR, reviewed 2026-12-18",
+      "section": "§ 170.19(c)(1), Table 3, Specialized Assets",
+      "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": []
+  },
+  {
+    "slug": "cui-assets",
+    "term": "CUI Assets",
+    "aliases": [
+      "CUI asset",
+      "controlled unclassified information assets"
+    ],
+    "text": "Assets that process, store, or transmit CUI",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR",
+      "revision": "eCFR, reviewed 2026-12-18",
+      "section": "§ 170.19(c)(1), Table 3, Controlled Unclassified Information (CUI) Assets",
+      "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
+      "reviewed_on": "2026-12-29"
+    },
+    "references": [
+      {
         "publication": "32 CFR",
         "revision": "eCFR, reviewed 2026-12-18",
-        "section": "§ 2002.4(h), Controlled Unclassified Information",
-        "url": "https://www.law.cornell.edu/cfr/text/32/2002.4",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "32 CFR",
-          "revision": "eCFR, reviewed 2026-12-18",
-          "section": "§ 170.4(b), Controlled Unclassified Information",
-          "url": "https://www.law.cornell.edu/cfr/text/32/170.4",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "CUI involves a government information relationship and a legal or policy basis for controls.",
-      "in_practice": "Trace a drawing to its contract, applicable category and government instructions. Resolve uncertainty with the responsible agency.",
-      "common_trap": "Commercial sensitivity alone does not establish CUI.",
-      "questions": [
-        "What government authority and handling instructions apply to these records?"
-      ],
-      "objective_ids": [
-        "3.1.19[a]",
-        "3.1.19[b]",
-        "3.8.2[a]",
-        "3.12.4[b]",
-        "3.13.11[a]"
-      ]
+        "section": "§ 170.4(b), Controlled Unclassified Information (CUI) Assets",
+        "url": "https://www.law.cornell.edu/cfr/text/32/170.4",
+        "reviewed_on": "2026-12-18"
+      }
+    ]
+  },
+  {
+    "slug": "least-privilege",
+    "term": "Least privilege",
+    "aliases": [
+      "minimum permissions"
+    ],
+    "text": "The principle that a security architecture is designed so that each entity is granted the minimum system authorizations and resources that the entity needs to perform its function.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, least privilege",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "fips-validated-cryptography",
-      "term": "FIPS-validated cryptography",
-      "aliases": [
-        "FIPS",
-        "FIPS validated encryption",
-        "cryptographic module validation",
-        "CMVP",
-        "FIPS 140-3"
-      ],
-      "official_definition": {
-        "text": "A cryptographic module validated by the Cryptographic Module Validation Program (CMVP) to meet requirements specified in FIPS Publication 140-2 (as amended). As a prerequisite to CMVP validation, the cryptographic module is required to employ a cryptographic algorithm implementation that has successfully passed validation testing by the Cryptographic Algorithm Validation Program (CAVP). See NSA-approved cryptography.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, FIPS-validated cryptography",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "NIST SP 800-171",
-          "revision": "Rev. 2",
-          "section": "3.13.11",
-          "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-          "reviewed_on": "2026-12-29"
-        },
-        {
-          "publication": "NIST Cryptographic Module Validation Program",
-          "revision": "Online program guidance",
-          "section": "FIPS 140-2 and FIPS 140-3",
-          "url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "Validation applies to a cryptographic module in a specified configuration.",
-      "in_practice": "Match the deployed module, version, operating environment and approved mode to the CMVP certificate and security policy. Check current certificate status.",
-      "common_trap": "An AES label or an algorithm test alone does not prove module validation.",
-      "questions": [
-        "Which validated module actually protects this CUI and how is it configured?"
-      ],
-      "objective_ids": [
-        "3.13.11[a]",
-        "3.1.19[b]",
-        "3.8.6[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "incident",
+    "term": "Incident",
+    "aliases": [
+      "security incident"
+    ],
+    "text": "An occurrence that actually or imminently jeopardizes, without lawful authority, the confidentiality, integrity, or availability of information or an information system; or constitutes a violation or imminent threat of violation of law, security policies, security procedures, or acceptable use policies.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, incident",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "log-collection",
-      "term": "Log collection",
-      "aliases": [
-        "audit log",
-        "logging",
-        "audit records"
-      ],
-      "official_definition": {
-        "text": "A chronological record of system activities, including records of system accesses and operations performed in a given period.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, audit log",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "NIST SP 800-171",
-          "revision": "Rev. 2",
-          "section": "3.3.1",
-          "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "Collection captures audit events and retains records for later use.",
-      "in_practice": "Generate a test sign-in and trace its actor, timestamp and result from the source to the retained record.",
-      "common_trap": "Forwarding logs alone does not show that anyone detects or investigates attacks.",
-      "questions": [
-        "Which events arrive, how long are they kept and how do you detect collection failures?"
-      ],
-      "objective_ids": [
-        "3.3.1[a]",
-        "3.3.1[b]",
-        "3.3.1[c]",
-        "3.3.1[d]",
-        "3.3.1[e]",
-        "3.3.1[f]",
-        "3.3.4[a]",
-        "3.3.4[b]",
-        "3.3.4[c]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "mobile-device",
+    "term": "Mobile device",
+    "aliases": [
+      "smartphone",
+      "tablet"
+    ],
+    "text": "A portable computing device that has a small form factor such that it can easily be carried by a single individual; is designed to operate without a physical connection (e.g., wirelessly transmit or receive information); possesses local, non-removable/removable data storage; and includes a self-contained power source. Mobile devices may also include voice communication capabilities, on-board sensors that allow the devices to capture information, or built-in features that synchronize local data with remote locations. Examples include smartphones, tablets, and E-readers.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, mobile device",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "monitoring",
-      "term": "Monitoring",
-      "aliases": [
-        "log monitoring",
-        "system monitoring",
-        "security monitoring"
-      ],
-      "official_definition": {
-        "text": "Monitor organizational systems, including inbound and outbound communications traffic, to detect attacks and indicators of potential attacks.",
-        "kind": "requirement",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "3.14.6",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Monitoring examines system activity for indications of attacks or unexpected behavior.",
-      "in_practice": "Trace a detection rule through a recent alert, analyst review and the recorded disposition.",
-      "common_trap": "A searchable archive alone does not demonstrate active monitoring.",
-      "questions": [
-        "Who investigates alerts and what shows how the last one was handled?"
-      ],
-      "objective_ids": [
-        "3.1.12[d]",
-        "3.3.5[a]",
-        "3.3.5[b]",
-        "3.14.6[a]",
-        "3.14.6[b]",
-        "3.14.6[c]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "multifactor-authentication",
+    "term": "Multifactor authentication",
+    "aliases": [
+      "MFA",
+      "multi-factor authentication"
+    ],
+    "text": "Authentication using two or more different factors to achieve authentication. Factors include something you know (e.g., PIN, password); something you have (e.g., cryptographic identification device, token); or something you are (e.g., biometric). See authenticator.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, multifactor authentication",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "contractor-risk-managed-assets",
-      "term": "Contractor Risk Managed Assets",
-      "aliases": [
-        "CRMA",
-        "risk managed asset"
-      ],
-      "official_definition": {
-        "text": "Assets that can, but are not intended to, process, store, or transmit CUI because of security policy, procedures, and practices in place",
-        "kind": "excerpt",
-        "publication": "32 CFR",
-        "revision": "eCFR, reviewed 2026-12-18",
-        "section": "§ 170.19(c)(1), Table 3, Contractor Risk Managed Assets",
-        "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "These assets could handle CUI, but policy and actual practices keep CUI off them.",
-      "in_practice": "Check the inventory, SSP and network diagram against the procedures that keep CUI away from the asset.",
-      "common_trap": "A statement of intent alone does not establish risk management.",
-      "questions": [
-        "Which procedures keep CUI off the asset and how do you verify them?"
-      ],
-      "objective_ids": [
-        "3.4.1[d]",
-        "3.4.1[e]",
-        "3.4.1[f]",
-        "3.12.4[b]",
-        "3.12.4[c]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "nonlocal-maintenance",
+    "term": "Nonlocal maintenance",
+    "aliases": [
+      "network maintenance"
+    ],
+    "text": "Maintenance activities conducted by individuals communicating through a network, either an external network (e.g., the Internet) or an internal network.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, nonlocal maintenance",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "specialized-assets",
-      "term": "Specialized Assets",
-      "aliases": [
-        "specialized asset",
-        "OT",
-        "IoT",
-        "GFE",
-        "test equipment"
-      ],
-      "official_definition": {
-        "text": "Assets that can process, store, or transmit CUI but are unable to be fully secured, including: Internet of Things (IoT) devices, Industrial Internet of Things (IIoT) devices, Operational Technology (OT), Government Furnished Equipment (GFE), Restricted Information Systems, and Test Equipment",
-        "kind": "excerpt",
-        "publication": "32 CFR",
-        "revision": "eCFR, reviewed 2026-12-18",
-        "section": "§ 170.19(c)(1), Table 3, Specialized Assets",
-        "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Specialized assets fall within designated categories and cannot be fully secured.",
-      "in_practice": "Document why the relevant equipment cannot be fully secured and how the contractor manages its risks.",
-      "common_trap": "Age or an unsupported operating system alone does not qualify a device.",
-      "questions": [
-        "Which category, technical limits and risk procedures apply?"
-      ],
-      "objective_ids": [
-        "3.4.1[d]",
-        "3.4.1[e]",
-        "3.4.1[f]",
-        "3.12.4[b]",
-        "3.12.4[c]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "portable-storage-device",
+    "term": "Portable storage device",
+    "aliases": [
+      "USB drive",
+      "removable storage"
+    ],
+    "text": "A system component that can be inserted into and removed from a system, and that is used to store data or information (e.g., text, video, audio, and/or image data). Such components are typically implemented on magnetic, optical, or solid-state devices (e.g., floppy disks, compact/digital video disks, flash/thumb drives, external hard disk drives, and flash memory cards/drives that contain nonvolatile memory).",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, portable storage device",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "cui-assets",
-      "term": "CUI Assets",
-      "aliases": [
-        "CUI asset",
-        "controlled unclassified information assets"
-      ],
-      "official_definition": {
-        "text": "Assets that process, store, or transmit CUI",
-        "kind": "excerpt",
-        "publication": "32 CFR",
-        "revision": "eCFR, reviewed 2026-12-18",
-        "section": "§ 170.19(c)(1), Table 3, Controlled Unclassified Information (CUI) Assets",
-        "url": "https://www.law.cornell.edu/cfr/text/32/170.19",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [
-        {
-          "publication": "32 CFR",
-          "revision": "eCFR, reviewed 2026-12-18",
-          "section": "§ 170.4(b), Controlled Unclassified Information (CUI) Assets",
-          "url": "https://www.law.cornell.edu/cfr/text/32/170.4",
-          "reviewed_on": "2026-12-18"
-        }
-      ],
-      "brief": "CUI assets process, store or transmit CUI within the Level 2 assessment scope.",
-      "in_practice": "Follow a drawing from receipt through viewing, editing, transfer and backup. Compare each system with the Level 2 categories.",
-      "common_trap": "Looking only for stored files misses processing and transmission.",
-      "questions": [
-        "Where is CUI viewed, processed, stored or transmitted?"
-      ],
-      "objective_ids": [
-        "3.4.1[d]",
-        "3.4.1[e]",
-        "3.4.1[f]",
-        "3.12.4[b]",
-        "3.12.4[c]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "replay-resistance",
+    "term": "Replay resistance",
+    "aliases": [
+      "replay-resistant",
+      "replay resistant authentication"
+    ],
+    "text": "Protection against the capture of transmitted authentication or access control information and its subsequent retransmission with the intent of producing an unauthorized effect or gaining unauthorized access.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, replay resistance",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "least-privilege",
-      "term": "Least privilege",
-      "aliases": [
-        "minimum permissions"
-      ],
-      "official_definition": {
-        "text": "The principle that a security architecture is designed so that each entity is granted the minimum system authorizations and resources that the entity needs to perform its function.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, least privilege",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Limit access to what each role needs.",
-      "in_practice": "Compare assigned privileges to approved job functions.",
-      "common_trap": "A named admin account can still hold excessive rights.",
-      "questions": [
-        "Which job duty requires each elevated permission?"
-      ],
-      "objective_ids": [
-        "3.1.5[a]",
-        "3.1.5[b]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "sanitization",
+    "term": "Sanitization",
+    "aliases": [
+      "media sanitization"
+    ],
+    "text": "Actions taken to render data written on media unrecoverable by both ordinary and, for some forms of sanitization, extraordinary means. Process to remove information from media such that data recovery is not possible. It includes removing all classified labels, markings, and activity logs.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, sanitization",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "incident",
-      "term": "Incident",
-      "aliases": [
-        "security incident"
-      ],
-      "official_definition": {
-        "text": "An occurrence that actually or imminently jeopardizes, without lawful authority, the confidentiality, integrity, or availability of information or an information system; or constitutes a violation or imminent threat of violation of law, security policies, security procedures, or acceptable use policies.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, incident",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "An imminent threat or policy violation can count as an incident.",
-      "in_practice": "Walk a recent triage record through the response procedure.",
-      "common_trap": "Waiting for confirmed data loss can miss reportable events.",
-      "questions": [
-        "Who decides whether an alert is an incident?"
-      ],
-      "objective_ids": [
-        "3.6.1[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "split-tunneling",
+    "term": "Split tunneling",
+    "aliases": [
+      "split tunnel"
+    ],
+    "text": "The process of allowing a remote user or device to establish a non-remote connection with a system and simultaneously communicate via some other connection to a resource in an external network. This method of network access enables a user to access remote devices (e.g., a networked printer) at the same time as accessing uncontrolled networks.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, split tunneling",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "mobile-device",
-      "term": "Mobile device",
-      "aliases": [
-        "smartphone",
-        "tablet"
-      ],
-      "official_definition": {
-        "text": "A portable computing device that has a small form factor such that it can easily be carried by a single individual; is designed to operate without a physical connection (e.g., wirelessly transmit or receive information); possesses local, non-removable/removable data storage; and includes a self-contained power source. Mobile devices may also include voice communication capabilities, on-board sensors that allow the devices to capture information, or built-in features that synchronize local data with remote locations. Examples include smartphones, tablets, and E-readers.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, mobile device",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Identify portable computing devices that handle CUI.",
-      "in_practice": "Review mobile mail sync and offline storage.",
-      "common_trap": "A personally owned phone can retain work files.",
-      "questions": [
-        "Which devices can download attachments?"
-      ],
-      "objective_ids": [
-        "3.1.18[a]",
-        "3.1.19[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "system-security-plan",
+    "term": "System security plan",
+    "aliases": [
+      "SSP"
+    ],
+    "text": "A document that describes how an organization meets the security requirements for a system or how an organization plans to meet the requirements. In particular, the system security plan describes the system boundary; the environment in which the system operates; how the security requirements are implemented; and the relationships with or connections to other systems.",
+    "kind": "definition",
+    "citation": {
+      "publication": "NIST SP 800-171",
+      "revision": "Rev. 2",
+      "section": "Appendix B, system security plan",
+      "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "multifactor-authentication",
-      "term": "Multifactor authentication",
-      "aliases": [
-        "MFA",
-        "multi-factor authentication"
-      ],
-      "official_definition": {
-        "text": "Authentication using two or more different factors to achieve authentication. Factors include something you know (e.g., PIN, password); something you have (e.g., cryptographic identification device, token); or something you are (e.g., biometric). See authenticator.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, multifactor authentication",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Authentication uses distinct factor types.",
-      "in_practice": "Compare sign-in policy and actual prompts by access path.",
-      "common_trap": "Two passwords are one factor type.",
-      "questions": [
-        "Which factors are required for each account class?"
-      ],
-      "objective_ids": [
-        "3.5.3[b]",
-        "3.5.3[c]",
-        "3.5.3[d]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "security-protection-assets",
+    "term": "Security protection assets",
+    "aliases": [
+      "SPA"
+    ],
+    "text": "Assets that provide security functions or capabilities to the OSA's CMMC Assessment Scope",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR Part 170",
+      "revision": "eCFR",
+      "section": "§ 170.19(c)(1), Table 3, Security Protection Assets",
+      "url": "https://www.ecfr.gov/current/title-32/section-170.19",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "nonlocal-maintenance",
-      "term": "Nonlocal maintenance",
-      "aliases": [
-        "network maintenance"
-      ],
-      "official_definition": {
-        "text": "Maintenance activities conducted by individuals communicating through a network, either an external network (e.g., the Internet) or an internal network.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, nonlocal maintenance",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Network maintenance includes internal network sessions.",
-      "in_practice": "Trace the session from the technician to the device.",
-      "common_trap": "The glossary is broader than the external network condition in 3.7.5.",
-      "questions": [
-        "Which maintenance sessions cross an external network?"
-      ],
-      "objective_ids": [
-        "3.7.5[a]",
-        "3.7.5[b]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "out-of-scope-assets",
+    "term": "Out-of-scope assets",
+    "aliases": [
+      "out of scope"
+    ],
+    "text": "Assets that cannot process, store, or transmit CUI; and do not provide security protections for CUI Assets",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR Part 170",
+      "revision": "eCFR",
+      "section": "§ 170.19(c)(1), Table 3, Out-of-Scope Assets",
+      "url": "https://www.ecfr.gov/current/title-32/section-170.19",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "portable-storage-device",
-      "term": "Portable storage device",
-      "aliases": [
-        "USB drive",
-        "removable storage"
-      ],
-      "official_definition": {
-        "text": "A system component that can be inserted into and removed from a system, and that is used to store data or information (e.g., text, video, audio, and/or image data). Such components are typically implemented on magnetic, optical, or solid-state devices (e.g., floppy disks, compact/digital video disks, flash/thumb drives, external hard disk drives, and flash memory cards/drives that contain nonvolatile memory).",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, portable storage device",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Removable storage transfers data between systems.",
-      "in_practice": "Inspect device control rules and approved media records.",
-      "common_trap": "Blocking thumb drives alone can leave other media available.",
-      "questions": [
-        "Which removable media can users mount?"
-      ],
-      "objective_ids": [
-        "3.8.7[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "external-service-provider",
+    "term": "External service provider",
+    "aliases": [
+      "ESP"
+    ],
+    "text": "External Service Provider (ESP) means external people, technology, or facilities that an organization utilizes for provision and management of IT and/or cybersecurity services on behalf of the organization.",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR Part 170",
+      "revision": "eCFR",
+      "section": "§ 170.4(b), External Service Provider",
+      "url": "https://www.ecfr.gov/current/title-32/section-170.4",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "replay-resistance",
-      "term": "Replay resistance",
-      "aliases": [
-        "replay-resistant",
-        "replay resistant authentication"
-      ],
-      "official_definition": {
-        "text": "Protection against the capture of transmitted authentication or access control information and its subsequent retransmission with the intent of producing an unauthorized effect or gaining unauthorized access.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, replay resistance",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Captured authentication exchanges should fail on reuse.",
-      "in_practice": "Check protocol settings and freshness guarantees for each login path.",
-      "common_trap": "Encrypted transport alone does not establish replay resistance.",
-      "questions": [
-        "What makes a previously accepted exchange invalid on reuse?"
-      ],
-      "objective_ids": [
-        "3.5.4[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "cloud-service-provider",
+    "term": "Cloud service provider",
+    "aliases": [
+      "CSP"
+    ],
+    "text": "Cloud Service Provider (CSP) means an external company that provides cloud services based on cloud computing.",
+    "kind": "excerpt",
+    "citation": {
+      "publication": "32 CFR Part 170",
+      "revision": "eCFR",
+      "section": "§ 170.4(b), Cloud Service Provider",
+      "url": "https://www.ecfr.gov/current/title-32/section-170.4",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "sanitization",
-      "term": "Sanitization",
-      "aliases": [
-        "media sanitization"
-      ],
-      "official_definition": {
-        "text": "Actions taken to render data written on media unrecoverable by both ordinary and, for some forms of sanitization, extraordinary means. Process to remove information from media such that data recovery is not possible. It includes removing all classified labels, markings, and activity logs.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, sanitization",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Make the recorded information unrecoverable.",
-      "in_practice": "Match disposal records to media serial numbers and methods.",
-      "common_trap": "Deleting a directory can leave recoverable content.",
-      "questions": [
-        "How was the sanitization result verified?"
-      ],
-      "objective_ids": [
-        "3.8.3[a]"
-      ]
+    "references": []
+  },
+  {
+    "slug": "federal-contract-information",
+    "term": "Federal contract information",
+    "aliases": [
+      "FCI"
+    ],
+    "text": "Federal contract information means information, not intended for public release, that is provided by or generated for the Government under a contract to develop or deliver a product or service to the Government, but not including information provided by the Government to the public (such as that on public Web sites) or simple transactional information, such as that necessary to process payments.",
+    "kind": "definition",
+    "citation": {
+      "publication": "Federal Acquisition Regulation",
+      "revision": "FAR",
+      "section": "48 CFR 4.1901",
+      "url": "https://www.acquisition.gov/far/4.1901",
+      "reviewed_on": "2026-12-29"
     },
-    {
-      "slug": "split-tunneling",
-      "term": "Split tunneling",
-      "aliases": [
-        "split tunnel"
-      ],
-      "official_definition": {
-        "text": "The process of allowing a remote user or device to establish a non-remote connection with a system and simultaneously communicate via some other connection to a resource in an external network. This method of network access enables a user to access remote devices (e.g., a networked printer) at the same time as accessing uncontrolled networks.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, split tunneling",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "A remote connection can coexist with an independent external path.",
-      "in_practice": "Inspect client routing and allowed exceptions during a session.",
-      "common_trap": "An active VPN does not establish that all traffic follows it.",
-      "questions": [
-        "Which destinations bypass the managed tunnel?"
-      ],
-      "objective_ids": [
-        "3.13.7[a]"
-      ]
-    },
-    {
-      "slug": "system-security-plan",
-      "term": "System security plan",
-      "aliases": [
-        "SSP"
-      ],
-      "official_definition": {
-        "text": "A document that describes how an organization meets the security requirements for a system or how an organization plans to meet the requirements. In particular, the system security plan describes the system boundary; the environment in which the system operates; how the security requirements are implemented; and the relationships with or connections to other systems.",
-        "kind": "definition",
-        "publication": "NIST SP 800-171",
-        "revision": "Rev. 2",
-        "section": "Appendix B, system security plan",
-        "url": "https://doi.org/10.6028/NIST.SP.800-171r2",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Describe the boundary, connections and implementation of requirements.",
-      "in_practice": "Reconcile the plan with the diagram and inventory.",
-      "common_trap": "A generic policy does not describe the actual system.",
-      "questions": [
-        "Which connections changed since the last review?"
-      ],
-      "objective_ids": [
-        "3.12.4[a]",
-        "3.12.4[b]"
-      ]
-    },
-    {
-      "slug": "security-protection-assets",
-      "term": "Security protection assets",
-      "aliases": [
-        "SPA"
-      ],
-      "official_definition": {
-        "text": "Assets that provide security functions or capabilities to the OSA's CMMC Assessment Scope",
-        "kind": "excerpt",
-        "publication": "32 CFR Part 170",
-        "revision": "eCFR",
-        "section": "§ 170.19(c)(1), Table 3, Security Protection Assets",
-        "url": "https://www.ecfr.gov/current/title-32/section-170.19",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Include assets that secure the assessment scope.",
-      "in_practice": "Trace the identity, logging and monitoring dependencies.",
-      "common_trap": "An asset can protect CUI without storing it.",
-      "questions": [
-        "Which services enforce security controls for the boundary?"
-      ],
-      "objective_ids": [
-        "3.12.4[b]"
-      ]
-    },
-    {
-      "slug": "out-of-scope-assets",
-      "term": "Out-of-scope assets",
-      "aliases": [
-        "out of scope"
-      ],
-      "official_definition": {
-        "text": "Assets that cannot process, store, or transmit CUI; and do not provide security protections for CUI Assets",
-        "kind": "excerpt",
-        "publication": "32 CFR Part 170",
-        "revision": "eCFR",
-        "section": "§ 170.19(c)(1), Table 3, Out-of-Scope Assets",
-        "url": "https://www.ecfr.gov/current/title-32/section-170.19",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Verify inability to handle CUI, absence of protection duties and separation.",
-      "in_practice": "Inspect pathways and network segmentation.",
-      "common_trap": "An intention to avoid CUI is insufficient.",
-      "questions": [
-        "What prevents transfers in either direction?"
-      ],
-      "objective_ids": [
-        "3.12.4[b]"
-      ]
-    },
-    {
-      "slug": "external-service-provider",
-      "term": "External service provider",
-      "aliases": [
-        "ESP"
-      ],
-      "official_definition": {
-        "text": "External Service Provider (ESP) means external people, technology, or facilities that an organization utilizes for provision and management of IT and/or cybersecurity services on behalf of the organization.",
-        "kind": "excerpt",
-        "publication": "32 CFR Part 170",
-        "revision": "eCFR",
-        "section": "§ 170.4(b), External Service Provider",
-        "url": "https://www.ecfr.gov/current/title-32/section-170.4",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Assess external IT and security services that handle CUI or security protection data.",
-      "in_practice": "Trace log ingestion and support access to the provider.",
-      "common_trap": "An MSP may handle protection data without receiving drawings.",
-      "questions": [
-        "What CUI or protection data reaches the service?"
-      ],
-      "objective_ids": [
-        "3.12.4[b]",
-        "3.1.20[a]"
-      ]
-    },
-    {
-      "slug": "cloud-service-provider",
-      "term": "Cloud service provider",
-      "aliases": [
-        "CSP"
-      ],
-      "official_definition": {
-        "text": "Cloud Service Provider (CSP) means an external company that provides cloud services based on cloud computing.",
-        "kind": "excerpt",
-        "publication": "32 CFR Part 170",
-        "revision": "eCFR",
-        "section": "§ 170.4(b), Cloud Service Provider",
-        "url": "https://www.ecfr.gov/current/title-32/section-170.4",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Identify the external provider of a cloud service.",
-      "in_practice": "Match the subscribed offering to its service boundary.",
-      "common_trap": "A company name alone cannot identify the authorized offering.",
-      "questions": [
-        "Which tenant and service offering hold the data?"
-      ],
-      "objective_ids": [
-        "3.12.4[b]",
-        "3.1.20[a]"
-      ]
-    },
-    {
-      "slug": "federal-contract-information",
-      "term": "Federal contract information",
-      "aliases": [
-        "FCI"
-      ],
-      "official_definition": {
-        "text": "Federal contract information means information, not intended for public release, that is provided by or generated for the Government under a contract to develop or deliver a product or service to the Government, but not including information provided by the Government to the public (such as that on public Web sites) or simple transactional information, such as that necessary to process payments.",
-        "kind": "definition",
-        "publication": "Federal Acquisition Regulation",
-        "revision": "FAR",
-        "section": "48 CFR 4.1901",
-        "url": "https://www.acquisition.gov/far/4.1901",
-        "reviewed_on": "2026-12-29"
-      },
-      "references": [],
-      "brief": "Identify nonpublic information provided by or generated for the government under a contract.",
-      "in_practice": "Check the contract, deliverables and release decisions.",
-      "common_trap": "FCI is not automatically CUI.",
-      "questions": [
-        "What nonpublic information does the contract require?"
-      ],
-      "objective_ids": [
-        "3.8.3[a]",
-        "3.1.1[a]"
-      ]
-    }
-  ]
-}
+    "references": []
+  }
+]

@@ -1,288 +1,186 @@
-# POAMSlayer CLI guide
+# CLI reference
 
-## “Everyone signs in through Entra. What else do you need?”
+Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence`
+to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
+works offline after installation.
 
-At [Acme Precision](../examples/acme-precision/meeting-1.md), engineering signs in
-to the ERP through Microsoft Entra ID. The ERP itself decides who gets the
-Planner and Operator roles. A directory export alone leaves a question open.
-**Who can still use those roles after a job change?**
+## Catalog
 
-Here’s how that split looks on the ERP asset in `environment.yaml`.
-
-```yaml
-auth_via: idp
-app_rbac: local
-```
-
-POAMSlayer keeps local permissions visible as an exception when it maps
-objectives to assets. Run `poamslayer check --objective '3.1.2[b]'` to inspect
-gaps in the enforcement record. Compare the approved role matrix with a live
-ERP role export and a termination test. Link the evidence using `objectives edit`.
-Compare two Git commits with `workspace diff` to see which objectives, evidence,
-and SSP sections to revisit.
-
-## CMMC coverage
-
-The offline reference includes **110 NIST SP 800-171 Rev. 2 controls and 320
-assessment objectives**, plus 58 practitioner scenarios and 34 cited terms. For a Level 1 review,
-use `objectives list --level 1` and `check --level 1` to focus on 17 requirements
-and 59 objectives without generating a Level 2 score.
-
-The CLI runs offline after installation. It reads local records and checks
-evidence references. You collect the evidence, inspect live configurations,
-and decide what the evidence proves. Scores and readiness reports are estimates.
-
-## Try the sample
-
-Build from source with Node.js 22.12 or later, npm, and Git on your PATH.
-`npm link` makes the local build available as `poamslayer`.
+These commands read the bundled reference data. No workspace is required.
 
 ```bash
-git clone https://github.com/poamslayer/poamslayer-cli.git
-cd poamslayer-cli
-npm ci
-npm run build
-npm link
-poamslayer --version
-cd ..
+poamslayer requirements list
+poamslayer requirements get 3.1.1
+poamslayer objectives get '3.1.1[a]'
+poamslayer objectives list --requirement 3.1.1
+poamslayer objectives list --family 3.1 --pptdf Process
+poamslayer objectives list --category idp_directory
+poamslayer definitions list --query 'remote access'
+poamslayer definitions get remote-access
+poamslayer search 'session lock'
+poamslayer stack inspect 'Microsoft Entra ID' 'Microsoft Intune'
+poamslayer stack inspect --preset m365-gcch
 ```
 
-Create a fictional machine shop in a new directory. Preview the files first,
-then inspect the ERP exception and the objectives tied to that application.
+Quote lettered objective IDs in the shell. Brackets can trigger filename expansion.
+
+The Control Allocation Matrix (CAM) is a view of the objective catalog.
+`pptdf` classifies each objective using People, Process, Technology, Data or
+Facility. `component_categories` lists relevant capabilities. For example,
+`3.1.1[a]` has the Process classification and `3.1.1[f]` has Technology.
+Product profiles map product names to categories. A stack lookup returns
+candidate matches and leaves the workspace unchanged. The `m365-gcch` preset
+groups Entra ID, Intune, Microsoft 365 GCC High, Defender for Endpoint and
+the Policy & SOP Pack.
+
+## Workspace files
+
+`init <customer>` creates `workspace.yaml` in the current directory, or in the
+directory supplied with `--dir`. Other workspace commands search from the current
+directory up to the nearest workspace. Pass `--dir <directory>` to select one
+explicitly. Use `--pretty` to indent JSON output and `--dry-run` to preview writes.
+
+The following examples use a new directory and a POSIX shell.
 
 ```bash
-poamslayer init "Acme Precision" --sample --dry-run
-poamslayer init "Acme Precision" --sample
-cd acme-precision
-poamslayer check --objective '3.1.2[b]' --pretty
-poamslayer objectives list --asset erp-app --pretty
-poamslayer check --group-by stakeholder --pretty
+poamslayer init 'Example Engineering' --dir ./engineering-demo
+cd engineering-demo
+poamslayer workspace get --pretty
+poamslayer schema
+poamslayer schema workspace
 ```
 
-Suppose IT confirms the policy requires a session lock after 15 minutes.
-Record that organization-defined parameter (ODP) on the policy objective.
-You still need to verify that the endpoints enforce it.
+### Add a component and an evidence item
+
+Each `put` reads a complete YAML or JSON record from standard input. Reusing
+an ID replaces that record, including its optional fields.
 
 ```bash
-poamslayer objectives get '3.1.10[a]' --guidance --pretty
-poamslayer objectives edit '3.1.10[a]' --odp '15 minutes' --dry-run
-poamslayer objectives edit '3.1.10[a]' --odp '15 minutes'
-poamslayer render ssp --format docx --dry-run
-poamslayer render ssp --format docx
+poamslayer components put <<'YAML'
+component_id: intune
+name: Microsoft Intune
+type: service
+categories: [mdm_endpoint_cfg]
+scope_category: spa
+YAML
+
+poamslayer evidence put <<'YAML'
+evidence_id: inventory-note
+description: IT showed the approval column in the engineering device register.
+collected_at: 2026-06-30
+YAML
+
+poamslayer components list
+poamslayer components get intune
+poamslayer evidence list
+poamslayer evidence get inventory-note
 ```
 
-Open the draft in `exports/`. For a fuller walkthrough, compare
-[the first interview](../examples/acme-precision/meeting-1.md),
-[the follow-up](../examples/acme-precision/meeting-2.md), and
-[Acme’s environment](../examples/acme-precision/environment.yaml).
+For an attachment, copy the file into the workspace first and supply a relative
+`path`, such as `evidence/devices.csv`. The file must exist inside the workspace.
+A note can omit the path.
 
-## Start a customer assessment
+### Record an implementation
 
-Omit `--sample` for an empty inventory. The default stack is `m365-gcch`.
-Inspect the preset first and choose products that match the customer.
+`set` reads a partial implementation update from standard input. It merges
+fields into the record selected by the objective ID. Supplying an array
+replaces the entire array. Read the current record before changing its lists.
 
 ```bash
-poamslayer scope guide --pretty
-poamslayer stack inspect --preset m365-gcch --gaps
-poamslayer init "Example Customer" --stack m365-gcch --dry-run
+poamslayer set '3.1.1[c]' <<'YAML'
+applicability: applicable
+status: implemented
+responsibility: osc
+conformity_statement: IT identifies authorized devices in the engineering device register.
+component_ids: [intune]
+evidence:
+  - evidence_id: inventory-note
+    status: collected
+    scope: Engineering device register
+YAML
+
+poamslayer get '3.1.1[c]' --pretty
+echo '{"status":"not_assessed"}' | poamslayer set '3.1.1[c]' --dry-run
+poamslayer check
 ```
 
-Review the preview, then repeat the last command without `--dry-run`.
-Follow these steps in the new workspace.
-
-1. **Map the boundary** in `environment.yaml`. Record assets, dependencies,
-   CUI flows, and providers. Use `poamslayer schema environment` for valid fields.
-2. **Run `poamslayer sync --dry-run` and then `poamslayer sync`** after each
-   boundary edit. This updates objective targets and exceptions in `controls/`
-   while preserving authored answers. Review both `target_assets` and `exceptions`.
-3. **Review the gaps** with `poamslayer check --group-by stakeholder`.
-   Record answers and link evidence in the relevant objectives. Run
-   `poamslayer check --strict-evidence` before handing off a draft.
-4. **Commit reviewed changes** with Git. After two commits, run
-   `poamslayer workspace diff HEAD~1 HEAD` to plan the next review.
-
-New workspaces have one YAML file per control and 14 evidence directories.
-The generated `.gitignore` excludes raw evidence and exports. Existing ignore
-files are preserved. Review staged files before committing, since the YAML
-itself can contain sensitive details.
-
-See the [assessment workflow guide](assessment-workflows.md) for contract
-records, evidence freshness, provider validation, scoring, and POA&M closeout.
-
-## Verify a single objective
-
-Run `poamslayer check --scope-only --gate` after syncing the inventory.
-Then run `poamslayer next` from the workspace. It returns a boundary issue or
-the next objective, guidance, an artifact to inspect and a check command.
-For example, run `poamslayer check --objective '3.1.2[a]' --gate` to verify
-the role matrix before testing live enforcement in 3.1.2[b].
-
-A red gate exits with code 1. Address each blocker and repeat the same check.
-A green gate confirms the recorded state and file checks. Review evidence
-contents yourself. Use `--control 3.1.2`, `--family AC` or `--asset erp-app`
-for a wider review. Scoped checks return a null SPRS estimate.
-
-Run `poamslayer schema environment --metadata` for category and dependency tables.
-The default command returns a Draft 2020-12 schema. Run `check` to validate
-references across records and resolve paths against the workspace.
-
-## Exports
-
-Use `poamslayer render <target>`. The first format listed is the default.
-Use `--format` to choose another or `--out` to set the destination.
-
-| Target | Deliverable | Formats |
-| --- | --- | --- |
-| `ssp` | System security plan with asset categorization | `md`, HTML, DOCX, PDF |
-| `flows` | CUI data flow diagram source | Mermaid (`mmd`) |
-| `matrix` | Applicability matrix with one row per objective | HTML, CSV |
-| `evidence-matrix` | Evidence paths and review statuses | HTML, DOCX, PDF, CSV |
-| `build-plan` | Implementation work to schedule | `md`, HTML, CSV |
-| `poam` | Plan of action and milestones | `md`, HTML, DOCX, PDF, CSV |
-| `scorecard` | Score and deductions | `md`, HTML, DOCX, PDF |
-| `readiness` | Assessment readiness report | `md`, HTML, DOCX, PDF |
-
-## Command reference
-
-Search the local catalog with `poamslayer cli search "guidance"`. Use
-`--help` for flags and `poamslayer schema objectives edit` for machine-readable
-input, output, and stdin schemas. Workspace commands find the nearest parent
-with `environment.yaml` and `controls/`. Use `--dir` to select one explicitly.
-
-Results are JSON on stdout. Add `--pretty` for readability. Diagnostics go to
-stderr. **A successful `check` can still report gaps and warnings.**
-Read the result before treating a review as complete.
-
-| Command | Use it to |
+| Applicability | Fields |
 | --- | --- |
-| `cli search "<query>"` | Find operations and examples in the local command catalog. |
-| `schema <resource> <action>` | Inspect an operation’s inputs, output and write behavior. |
-| `definitions list` | List the bundled terms with their slugs and brief meanings. |
-| `definitions search "<query>"` | Search names, aliases, quoted text and guidance offline. |
-| `definitions get <slug>` | Read the source, review date, interpretation, common mistake, questions and linked objective IDs. |
-| `scenarios list [--family MP] [--objective <id>]`, `scenarios search "<query>"`, `scenarios get <slug>` | Explore 58 offline scenarios, supporting proof and traps. |
-| `contracts list`, `contracts validate`, `contracts add <id> --stdin`, `contracts edit <id> --stdin` | Manage intake decisions. |
-| `workspace diff <from> [to]` | Compare committed workspace revisions. |
-| `objectives list [--level 1] [--asset <id>] [--family AC] [--stakeholder IT] [--pptdf Process] [--odp] [--guidance]` | Select a sample. |
-| `objectives search "<query>" [--limit N]` | Rank relevant objectives and guidance. |
-| `objectives get <id> [--guidance]` | Retrieve a control or an objective, including its exact assessment text. |
-| `stack inspect [products...] [--preset m365-gcch] [--gaps] [--role E\|S\|T\|I]` | Explore product coverage by role, technology gaps, and required ODPs. |
-| `scope guide` | Review Level 2 asset categories, documentation, and discovery questions. |
-| `schema [type]` | List schemas or print one, such as `environment`, `objective-set`, or `objective-set-batch`. |
-| `init <client> [--stack <preset-or-products>] [--dir <path>] [--git] [--sample]` | Scaffold a graph, `AGENTS.md`/`CLAUDE.md`, 110 control YAML files, and 14 evidence folders. |
-| `sync [--dir <path>] [--dry-run]` | Reconcile targets, exceptions, and generated mechanisms and responsibilities with the current graph. |
-| `objectives edit <objective-id> [--stdin]` | Patch an objective from flags or a JSON object on stdin. |
-| `objectives edit --batch --stdin [--dir <path>] [--dry-run]` | Validate a batch and apply it with one write per affected control file. |
-| `check [--group-by stakeholder] [--strict-evidence]` | Review gaps, evidence paths, common pitfalls, the workspace SPRS estimate, and POA&M eligibility. |
-| `render <target> [--format <format>] [--out <path>]` | Generate any of the eight deliverables above. |
+| `undetermined` | Only the objective ID and applicability |
+| `applicable` | Include `status`, `component_ids` and `evidence`. Empty arrays are valid. |
+| `not_applicable` | Supply `applicability_rationale` and optionally evidence. Omit implementation fields. |
 
-### Plan discovery before creating a workspace
+When creating an applicable record with `set`, omitted lists default to empty.
+Changing applicability clears fields from the previous branch. Inspect a
+preview before switching. Implementation status is one of `not_assessed`,
+`planned` or `implemented`. Responsibility is recorded separately.
 
-```bash
-poamslayer stack inspect --preset m365-gcch --gaps
-poamslayer objectives list --poam-eligible false --sprs-points 5
-poamslayer objectives list --guidance
-poamslayer objectives search "access" --category app_rbac
-poamslayer scenarios list --family MP
-poamslayer scenarios list --objective '3.5.3[a]'
-```
+An evidence link is a review for one objective. For a missing item, provide
+`status: missing` and `needed`. Omit `evidence_id` and `assessment_method`.
+Other states reference a library item. A verified link requires an assessment
+method of `Examine`, `Interview` or `Test`. The optional `scope` describes the
+sample covered. The optional `reviewer` identifies the person who reviewed it.
 
-- `--gaps` shows technology objectives without an E match in `uncovered_technology_details`, along with IDs, counts, and `required_odps` for objectives matched by any selected product (independently of technology gaps and `--role`).
-- Objective list and search filters combine. `--category` matches any role in that category. `--poam-eligible` matches explicit booleans only. The unfiltered list preserves conditional eligibility text and null SPRS weights.
-- Scenario filters accept family codes or numbers and control or objective IDs. Combined filters must match the same linked objective.
+The [Acme workspace](../examples/acme-precision/workspace.yaml) uses one file
+for two different review results.
 
-For example, run `poamslayer objectives get '3.1.12[a]'` to see why office
-attendance alone cannot settle remote access applicability. Run
-`poamslayer definitions get remote-access` for the cited source. The
-`official_definition.kind` field distinguishes glossary definitions, excerpts,
-requirements and discussion text. The brief, questions, practical guidance and
-common traps are editorial aids. They never set a workspace status.
+### Record a plan of action and milestones
 
-### Update several objectives at once
-
-For several objectives, pipe a JSON array or an object with an `updates` array
-to `objectives edit --batch --stdin`. Each update includes `objective_id` and the fields to
-patch. The dry run includes each affected objective's before and after values.
+Store at most one plan per requirement. Linked objectives must belong to that
+requirement. Keep `poams` empty for a Level 1 self-assessment.
 
 ```bash
-poamslayer objectives edit --batch --stdin --dry-run <<'JSON'
-[
-  {"objective_id": "3.1.10[a]", "odp_value": "15 minutes", "owner": "IT"},
-  {"objective_id": "3.1.10[b]", "mechanism": "Intune Device Lock Profile"}
-]
-JSON
+poamslayer poams put <<'YAML'
+requirement_id: 3.1.10
+objective_ids: ['3.1.10[a]']
+root_cause: The workstation policy omits the inactivity period.
+milestones:
+  - Approve the revised policy.
+  - Review the published timeout.
+owner: IT operations
+resources: Endpoint administration team
+target_date: 2027-01-31
+closure_evidence: []
+YAML
+
+poamslayer poams list
+poamslayer poams get 3.1.10
 ```
 
-## Control-plane graph
+For closure, include `closed_at` and reference at least one evidence item
+with an attached file in `closure_evidence`.
 
-In `environment.yaml`, dependency keys point to named control planes or to
-explicit exceptions. This excerpt models centralized sign-in for the ERP with
-local ERP roles, and a CAD server with local accounts and manual configuration.
+### Replace or export a workspace
 
-```yaml
-schema_version: 1
-customer:
-  name: Acme Precision Machining
-  boundary: Engineering CUI enclave
-control_planes:
-  idp:
-    product: Microsoft Entra ID
-    scope_category: spa
-    categories: [idp_directory, mfa, pam_admin]
-assets:
-  - id: erp-app
-    scope_category: cui
-    type: cui_application
-    name: JobBOSS2 Cloud ERP
-    auth_via: idp
-    app_rbac: local
-  - id: cad-server
-    scope_category: cui
-    type: server
-    name: On-premises SolidWorks PDM CAD server
-    auth_via: standalone
-    managed_by: manual
-  - id: cnc-machines
-    scope_category: specialized
-    type: cnc
-    specialized_type: ot
-    risk_policy: OT Network Segmentation & Shop Floor Security Procedure
-  - id: guest-wifi
-    scope_category: out_of_scope
-    type: wireless_network
-    separation: Dedicated guest VLAN with no routing to the CUI network
+`workspace put` replaces the complete workspace. Use a separate file for edits.
+Redirecting output directly to `workspace.yaml` can truncate it before the CLI
+reads it.
+
+```bash
+poamslayer workspace get --pretty > candidate.json
+poamslayer workspace put --dry-run < candidate.json
+poamslayer export yaml > snapshot.yaml
+poamslayer export json > snapshot.json
+poamslayer export markdown > report.md
+poamslayer export csv > report.csv
 ```
 
-Use explicit `scope_category` values for new assets. Legacy assets default to
-`cui`, control planes default to `spa`, and `init` marks Microsoft 365 GCC High
-and Google Workspace as `cui`. The Google Workspace profile assumes Enterprise
-Plus with Assured Controls Plus. Endpoint management, EDR, and SIEM are separate
-products. Record the applicable contractor risk policy for
-`crma` and `specialized` assets, and the boundary separation for `out_of_scope`
-assets. Every SSP format includes the asset categorization table. After graph
-edits, run `sync` to clear stale references while preserving authored objective
-fields and applicable exception documentation.
+Run `poamslayer workspace put < candidate.json` to apply a reviewed replacement.
+JSON and YAML export the complete workspace. Markdown and CSV summarize
+recorded implementations. All formats write to standard output. Copy attached
+files separately when moving a workspace. Store reports and exports with the
+same care as the source data.
 
-See the [Acme discovery example](../examples/acme-precision/) for the full graph
-and two synthetic meetings. A stack match helps identify possible mechanisms.
-Use the actual configuration and evidence to substantiate implementation.
+## Schemas
 
-## Use with an agent
+`poamslayer schema <name>` emits JSON Schema. Use the full implementation schema
+to inspect a stored record. A `set` patch can supply a subset of its fields.
 
-The canonical guide is [`skills/poamslayer-cli/SKILL.md`](../skills/poamslayer-cli/SKILL.md).
-After `npm ci` and `npm run build`, run `npm link` from the checkout and verify
-`poamslayer --version`. Point your agent at the guide or copy its directory into
-the agent's skills directory. On upgrade, rebuild and refresh any copied guide
-from the same revision. CI executes the examples against the built CLI.
+| Area | Schema names |
+| --- | --- |
+| Reference | `requirement`, `objective`, `definition`, `citation` |
+| Customer data | `workspace`, `component`, `implementation`, `evidence`, `evidence-link`, `poam` |
 
-Provide the discovery transcript and the customer workspace path through your
-approved workflow.
-The skill walks the agent through retrieving objective text, previewing
-updates, building a stakeholder agenda, and rendering deliverables after
-follow-up.
-
-See [ARCHITECTURE.md](../ARCHITECTURE.md) for the data and resolver design and
-[CONTRIBUTING.md](../CONTRIBUTING.md) for adding vendor profiles. The checked-in
-data bundle is sufficient to build and test the CLI.
-
-[MIT License](../LICENSE)
+Run `check` for workspace-level validation, including references and local file
+checks. A successful check establishes record integrity. The reviewer still
+decides what the evidence supports.

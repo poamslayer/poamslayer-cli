@@ -1,0 +1,51 @@
+schema_version: 1
+customer_name: Acme Precision
+boundary: Engineering laptops and the services that manage their access.
+assessment_type: l2_self
+components:
+  - component_id: laptops
+    name: Engineering laptops
+    type: workstation
+    scope_category: cui
+    categories: []
+  - component_id: entra
+    name: Microsoft Entra ID
+    type: service
+    scope_category: spa
+    categories: [idp_directory]
+  - component_id: intune
+    name: Microsoft Intune
+    type: service
+    scope_category: spa
+    categories: [mdm_endpoint_cfg]
+evidence:
+  - evidence_id: device-register
+    description: Engineering device register with approval decisions
+    path: evidence/devices.csv
+    collected_at: 2026-06-30
+implementations:
+  - objective_id: '3.1.1[c]'
+    applicability: applicable
+    status: implemented
+    responsibility: osc
+    conformity_statement: IT identifies authorized devices in the engineering device register.
+    component_ids: [intune]
+    evidence:
+      - evidence_id: device-register
+        status: verified
+        assessment_method: Examine
+        scope: All three engineering laptops
+        reviewer: Alex Morgan
+  - objective_id: '3.1.1[f]'
+    applicability: applicable
+    status: planned
+    conformity_statement: IT plans to use the Intune compliance signal in Entra ID access policies.
+    component_ids: [entra, intune]
+    evidence:
+      - evidence_id: device-register
+        status: partial
+        assessment_method: Examine
+        scope: Device approvals only
+      - status: missing
+        needed: Sign-in test showing that an unapproved engineering laptop is denied access.
+poams: []

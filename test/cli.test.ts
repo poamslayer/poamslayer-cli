@@ -10,7 +10,7 @@ test('version and help use stdout', () => {
   expect(run('--version')).toMatchObject({ status: 0, stderr: '', stdout: expect.stringMatching(/^\d+\.\d+\.\d+\n$/) });
   const help = run('--help');
   expect(help).toMatchObject({ status: 0, stderr: '' });
-  for (const name of ['cli', 'objectives', 'stack', 'scope', 'schema', 'init', 'check', 'render', '--pretty', '--dry-run']) {
+  for (const name of ['cli', 'objectives', 'stack', 'components', 'schema', 'init', 'check', 'export', '--pretty', '--dry-run']) {
     expect(help.stdout).toContain(name);
   }
 });

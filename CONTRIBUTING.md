@@ -1,65 +1,50 @@
-# Contributing to poamslayer
+# Contributing
 
-Use Node.js 22.12 or later. Run `npm ci` and `npm test` from a clean checkout
-before changing code or data. Use synthetic configurations and evidence in
-examples and tests.
+Use Node.js 22.12 or later and synthetic workspaces. Keep customer data and
+private evidence out of commits. Install dependencies and run the baseline
+checks from a clean checkout.
 
-## Add a vendor stack profile
+```bash
+npm ci
+npm run build:data
+npm test
+npm pack --dry-run
+```
 
-Profiles map a product's technical capabilities to existing vendor-neutral
-categories. The 320 objective rows in `data/cmmc-l2.json` already map those
-categories to enforcer, supporting, target, and inherited roles. For a new
-vendor profile, add an entry to [`data/stack-profiles.json`](data/stack-profiles.json)
-and leave the objective rows intact.
+## Updating the catalog
 
-1. Pick a specific product or service. For Okta, Jamf, or AWS
-   GovCloud, name the edition or service when its capabilities depend on that
-   choice. AWS GovCloud generally needs service-level entries because the region
-   itself covers many distinct services.
-2. Choose existing categories that the product can support in a documented
-   configuration. Find category names in the existing profiles or the
-   objective `roles` maps. For example, an Okta identity profile could start
-   with `idp_directory` and `mfa` if both are supported by the named offering.
-3. Run the full test suite and inspect the product on its own. Review which
-   objectives match by role and which technology objectives remain uncovered.
-   If the profile is relevant to a graph dependency, preview a scaffold with
-   that product and check that the resulting plane and asset references make sense.
+`npm run build:data` validates the checked-in JSON offline. To rebuild the
+requirement and objective catalog from source, pass the directory containing
+`cam-320.json` and the directory of requirement Markdown files.
 
-   ```bash
-   npm test
-   node dist/cli.js stack inspect "Okta Workforce Identity" --role E
-   node dist/cli.js init "Profile review" --stack "Okta Workforce Identity" --dry-run
-   npm pack --dry-run
-   ```
+```bash
+npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements
+```
 
-4. In the PR, list the product and categories, link vendor documentation for
-   each capability, and describe any configuration, licensing, or service
-   conditions. Include a small excerpt from `stack inspect` showing a representative
-   objective match. Keep assessment responsibility and inheritance tied to the
-   customer's evidence and agreements.
+Inspect the diff for changed wording, parent IDs, classifications and category
+links. The importer takes the category keys from the upstream role mapping.
+The generated catalog contains 110 requirements and 320 objectives. If a
+mapping changes, document the rationale and update regression tests.
 
-The checked-in data is sufficient for profile PRs. Maintainers can regenerate
-the objective bundle with
-`npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements`
-when updating the underlying assessment data. See
-[ARCHITECTURE.md](ARCHITECTURE.md) for the input model and role definitions.
+For glossary updates, edit `data/definitions.json`. Keep a stable slug, cite
+the exact edition and section, and record the review date. Choose the source
+kind that describes the quoted passage. Keep interpretation outside source text.
 
-## Review a definition
+For a product profile, add a specific offering to `data/stack-profiles.json`
+with existing category names. Include vendor references and edition or
+configuration limitations in the pull request. Inspect the resulting matches.
 
-Edit `data/definitions.json` directly. Use one stable slug per concept and add
-aliases for common search terms. Keep the version at 1 for additions that use
-the current format.
+```bash
+npm run build
+node dist/cli.js stack inspect 'Microsoft Entra ID'
+node dist/cli.js definitions get remote-access
+node dist/cli.js objectives get '3.1.1[f]'
+```
 
-1. Compare `official_definition.text` with the cited edition and section. Keep
-   the wording verbatim. Label a partial quotation as an excerpt and distinguish
-   requirements and discussion from glossary definitions. Record the review
-   date on each source. Use `references` for related authorities.
-2. Write the brief, practical example, misconception and discovery questions
-   in your own words. Keep the default objective context short. A definition
-   can prompt investigation but cannot decide a customer's applicability.
-3. Verify each linked objective against its assessment text. Use
-   `node dist/cli.js definitions get remote-access` and
-   `node dist/cli.js objectives get '3.1.12[a]'` as examples after building.
-4. Run `npm test` to check source metadata, objective IDs, search ranking
-   and the agent walkthrough. Tests run offline, so reviewers still need to
-   compare quotations and the meaning of each link with the source.
+## Changing the CLI
+
+Keep the runtime schemas, emitted JSON Schema, command help, tests and
+[agent skill](skills/poamslayer-cli/SKILL.md) aligned. Test a valid example,
+invalid input and write safety. Document any breaking change in the
+[migration guide](docs/migration.md). Run the baseline checks again before
+opening the pull request.

@@ -1,13 +1,17 @@
 # POAMSlayer CLI
 
-POAMSlayer is a headless GRC system for AI agents.
+POAMSlayer is a local CLI for people and AI agents working with CMMC assessment
+data. Search 110 requirements and 320 assessment objectives offline. Record
+implementation decisions, component IDs, evidence reviews and POA&Ms in one
+`workspace.yaml`.
 
-Your agent uses the CLI to map CMMC requirements to systems, track evidence,
-find gaps, and generate an SSP and POA&M from local files.
+**Upgrading from the multi-file format?** Read the [migration guide](docs/migration.md)
+before editing an existing workspace. This release changes both the file format
+and the command interface.
 
-## Set up your agent
+## Install from source
 
-Install the CLI with Node.js 22.12 or later, npm, and Git.
+Use Node.js 22.12 or later, npm and Git.
 
 ```bash
 git clone https://github.com/poamslayer/poamslayer-cli.git
@@ -15,18 +19,32 @@ cd poamslayer-cli
 npm ci
 npm run build
 npm link
-cd ..
 ```
 
-Install the full [POAMSlayer skills](https://github.com/poamslayer/skills)
-collection alongside the CLI. From your project directory, run these commands
-with a GitHub account that has access to the private repository.
+## Try the synthetic workspace
+
+Run these commands from the repository root.
 
 ```bash
-git clone https://github.com/poamslayer/skills.git "$HOME/poamslayer-skills"
-npx skills add "$HOME/poamslayer-skills"
+poamslayer objectives get '3.1.1[f]' --pretty
+poamslayer --dir examples/acme-precision get '3.1.1[f]' --pretty
+poamslayer --dir examples/acme-precision check
 ```
 
-Then ask your agent to run `setup-poamslayer` to verify the CLI and set up your workspace.
+The first command returns the shared objective and its component categories.
+The second returns Acme's plan and evidence links. The [device register](examples/acme-precision/evidence/devices.csv)
+shows which devices are approved. A separate sign-in test is still missing.
 
-[Agent guide](skills/poamslayer-cli/SKILL.md) · [CLI guide](docs/cli-guide.md) · [Assessment workflows](docs/assessment-workflows.md)
+## Start a workspace
+
+```bash
+poamslayer init "Example Engineering" --dir ./example-engineering
+cd example-engineering
+poamslayer workspace get --pretty
+poamslayer cli search evidence
+```
+
+The CLI stores explicit decisions. A category match doesn't establish applicability,
+verify evidence or determine a score.
+
+[Command guide](docs/cli-guide.md) · [Agent skill](skills/poamslayer-cli/SKILL.md) · [Example workspace](examples/acme-precision/workspace.yaml)

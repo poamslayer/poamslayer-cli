@@ -1,7 +1,7 @@
 {
   "name": "poamslayer",
   "version": "0.2.0",
-  "description": "Local CLI for CMMC Level 2 discovery, evidence tracking, and SSP drafting",
+  "description": "Offline CMMC reference catalog and customer workspace CLI",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -10,8 +10,10 @@
   "files": [
     "dist",
     "data",
-    "skills",
-    "docs/assessment-workflows.md",
+    "skills/poamslayer-cli",
+    "docs/cli-guide.md",
+    "docs/migration.md",
+    "examples/acme-precision",
     "README.md",
     "LICENSE"
   ],
@@ -20,20 +22,17 @@
   },
   "scripts": {
     "build:data": "tsx scripts/build-data.ts",
-    "build": "tsc && tsc -p tsconfig.check.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && tsc -p tsconfig.check.json",
     "prepack": "npm run build",
     "test": "npm run build && vitest run"
   },
   "dependencies": {
     "commander": "^14.0.3",
-    "docx": "^9.17.0",
-    "pdfkit": "^0.21.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
-    "@types/pdfkit": "^0.17.7",
     "ajv": "^8.20.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
