@@ -1,56 +1,127 @@
 #!/usr/bin/env node
-import { Command, InvalidArgumentError, Option } from 'commander';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { catalog, globals } from './catalog.js';
+import { Command } from 'commander';
+import { parse } from 'yaml';
+import { z } from 'zod';
+import { schema, schemas } from './catalog.js';
+import { requirements } from './data.js';
+import { getDefinition, listDefinitions } from './definitions.js';
+import { get, listObjectives, search } from './lookup.js';
 import { output, status } from './output.js';
+import { render } from './render.js';
+import { stack } from './stack.js';
+import { validateFiles, type Workspace } from './workspace-schema.js';
+import { directory, init, readWorkspace, setImplementation, update, upsert } from './workspace.js';
 
 const { version } = createRequire(import.meta.url)('../package.json');
-const program = new Command()
-  .name('poamslayer')
-  .description('CMMC Level 2 assessment tools')
+const cli = new Command('poamslayer')
+  .description('Query the CMMC catalog and manage explicit customer records.')
   .version(version)
-  .addHelpText('after', '\nFind commands with poamslayer cli search "<query>" or use <resource> --help.')
-  .showSuggestionAfterError()
-  .configureHelp({ showGlobalOptions: true });
+  .option('--dir <directory>', 'Use this workspace directory')
+  .option('--pretty', 'Indent JSON output')
+  .option('--dry-run', 'Validate writes without saving changes')
+  .configureHelp({ showGlobalOptions: true })
+  .showSuggestionAfterError();
 
-for (const { syntax, description } of globals) program.option(syntax, description);
-
-for (const op of catalog) {
-  const names = op.path.split(' ');
-  const action = names.pop()!;
-  let parent = program;
-  for (const name of names) {
-    parent = parent.commands.find(command => command.name() === name) ?? parent.command(name);
-  }
-  const command = parent.command(action).description(op.summary);
-  for (const arg of op.args) command.argument(arg);
-  for (const flag of op.flags) {
-    const option = new Option(flag.syntax, flag.description);
-    if (flag.choices) {
-      option.choices(flag.choices);
-      if (flag.caseInsensitive) {
-        const choices = flag.choices;
-        option.argParser(value => {
-          const matched = choices.find(choice => choice.toLowerCase() === value.toLowerCase());
-          if (!matched) throw new InvalidArgumentError(`Allowed choices are ${choices.join(', ')}.`);
-          return matched;
-        });
-      }
-    }
-    if (flag.fallback !== undefined) option.default(flag.fallback);
-    if (flag.repeat) option.argParser((value, previous: string[] = []) => [...previous, value]);
-    command.addOption(option);
-  }
-  command.addHelpText('after', '\nExamples:\n' + op.examples.map(example => '  poamslayer ' + example).join('\n'));
-  command.action(async () => {
-    const { pretty, dryRun } = program.opts();
-    output(await op.run(command.args, command.opts(), !!dryRun), pretty);
-  });
+const options = () => cli.opts<{ dir?: string; pretty?: boolean; dryRun?: boolean }>();
+const dir = () => directory(options().dir);
+const workspace = () => readWorkspace(dir());
+const send = (data: unknown) => output(data, options().pretty);
+function stdin(): unknown {
+  if (process.stdin.isTTY) throw new Error('Pipe a YAML or JSON record to stdin.');
+  return parse(readFileSync(0, 'utf8'));
 }
 
+function find<T>(rows: readonly T[], key: keyof T, id: string) {
+  const match = rows.find(row => row[key] === id);
+  if (!match) throw new Error(`No record with ${String(key)}=${id}`);
+  return match;
+}
+
+function lookup(id: string, kind: 'objective' | 'requirement') {
+  const row = get(id);
+  if (('objective_id' in row) !== (kind === 'objective')) throw new Error('Expected a ' + kind + ' ID.');
+  send(row);
+}
+
+const req = cli.command('requirements').description('Security requirement catalog');
+req.command('list').description('List all security requirements').action(() => send(requirements));
+req.command('get <id>').description('Read a requirement').action(id => lookup(id, 'requirement'));
+
+const obj = cli.command('objectives').description('Assessment objectives and control allocation matrix');
+obj.command('list').description('Filter objective classifications and categories')
+  .option('--requirement <id>', 'Parent requirement ID')
+  .option('--family <id>', 'Family prefix, e.g. 3.1')
+  .option('--category <category>', 'Component capability, e.g. idp_directory')
+  .option('--pptdf <value>', 'People, Process, Technology, Data or Facility')
+  .action(flags => send(listObjectives(flags)));
+obj.command('get <id>').description('Read one objective').action(id => lookup(id, 'objective'));
+cli.command('search <query>').description('Search requirements and objectives').action(query => send(search(query)));
+const glossary = cli.command('definitions').description('Sourced terms and citations');
+glossary.command('list').description('List or filter glossary entries').option('--query <text>').action(flags => send(listDefinitions(flags.query)));
+glossary.command('get <slug>').description('Read a glossary entry').action(slug => send(getDefinition(slug)));
+cli.command('stack').description('Product profile lookup').command('inspect [products...]')
+  .option('--preset <name>', 'Include a product preset, e.g. m365-gcch')
+  .description('Match product capabilities to objective categories').action((products, flags) => send(stack(products, flags.preset)));
+cli.command('schema [name]').description('List record types or print a JSON Schema').action(name => send(schema(name)));
+
+cli.command('init <customer>').description('Create workspace.yaml in --dir or the current directory')
+  .action(customer => send(init(customer, options().dir, !!options().dryRun)));
+const ws = cli.command('workspace').description('Full workspace records');
+ws.command('get').description('Read the workspace').action(() => send(workspace()));
+ws.command('put').description('Replace the entire workspace from stdin').action(() => {
+  const input = stdin();
+  send(update(dir(), !!options().dryRun, () => input));
+});
+cli.command('check').description('Validate records, references and evidence files').action(() => {
+  const root = dir();
+  const data = readWorkspace(root);
+  validateFiles(data, root);
+  send({ valid: true, components: data.components.length, implementations: data.implementations.length,
+    evidence: data.evidence.length, poams: data.poams.length });
+});
+cli.command('get <objective-id>').description('Read a recorded objective implementation')
+  .action(id => send(find(workspace().implementations, 'objective_id', id)));
+cli.command('set <objective-id>').description('Merge a YAML or JSON implementation patch from stdin').action(id => {
+  const input = stdin();
+  const result = update(dir(), !!options().dryRun, current => setImplementation(current, id, input));
+  send(find(result.implementations, 'objective_id', id));
+});
+
+function collection<T>(
+  name: 'components' | 'evidence' | 'poams', key: keyof T, record: z.ZodType<T>, rows: (workspace: Workspace) => T[],
+) {
+  const resource = cli.command(name).description('Workspace ' + name);
+  resource.command('list').description('List records').action(() => send(rows(workspace())));
+  resource.command('get <id>').description('Read by ' + String(key)).action(id => send(find(rows(workspace()), key, id)));
+  resource.command('put').description('Insert or replace a complete record from stdin').action(() => {
+    const row = record.parse(stdin());
+    update(dir(), !!options().dryRun, current => ({ ...current, [name]: upsert(rows(current), row, key) }));
+    send(row);
+  });
+}
+collection('components', 'component_id', schemas.component, w => w.components);
+collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+collection('poams', 'requirement_id', schemas.poam, w => w.poams);
+cli.command('export <format>').description('Write json, yaml, markdown or csv to stdout')
+  .action(format => { process.stdout.write(render(workspace(), format)); });
+
+function commands(parent: Command, prefix = ''): { path: string; summary: string; flags: string[] }[] {
+  return parent.commands.flatMap(command => {
+    const path = prefix + command.name();
+    return command.commands.length ? commands(command, path + ' ') :
+      [{ path, summary: command.description(), flags: command.options.map(option => option.flags) }];
+  });
+}
+const discover = cli.command('cli').description('Command discovery');
+discover.command('list').description('List commands').action(() => send(commands(cli)));
+discover.command('search <query>').description('Search command names, flags and descriptions').action(query =>
+  send(commands(cli).filter(c => [c.path, c.summary, ...c.flags].join(' ').toLowerCase().includes(query.toLowerCase()))));
+
 try {
-  await program.parseAsync();
+  await cli.parseAsync();
 } catch (error) {
-  status(`error: ${error instanceof Error ? error.message : String(error)}`);
+  status('error: ' + (error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;
 }

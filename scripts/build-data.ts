@@ -1,48 +1,40 @@
-import { buildScenarios } from './scenarios.js';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
-import { dataset, matrix, metadata, profiles } from '../src/data.js';
+import { z } from 'zod';
+import { catalogSchema, glossarySchema, profilesSchema } from '../src/domain.js';
 
-const [, , cam = '/home/arnold/working/cmmc-cam',
-  guides = '/home/arnold/cmmccomplianceconsultant/src/content/requirements'] = process.argv;
-const read = (dir: string, name: string) => readFileSync(join(dir, name), 'utf8').replaceAll('\r\n', '\n');
-const rows = matrix.parse(JSON.parse(read(cam, 'cam-320.json')));
-const stacks = profiles.parse(JSON.parse(read(cam, 'stack-profiles.json')));
-const categories = new Set(rows.flatMap(row => Object.keys(row.roles)));
-for (const category of Object.values(stacks).flat()) {
-  if (!categories.has(category)) throw new Error(`Unknown stack category: ${category}`);
+const read = (file: string) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+const json = (file: string): unknown => JSON.parse(read(file));
+
+function importCatalog(cam: string, guides: string) {
+  // The source spreadsheet export still encodes categories as keys of a role map.
+  const rows = z.array(z.object({
+    objective_id: z.string(), control_id: z.string(), objective_text: z.string(),
+    pptdf: z.array(z.string()), roles: z.record(z.string(), z.string()),
+  })).parse(json(join(cam, 'cam-320.json')));
+  const objectives = rows.map(row => ({
+    objective_id: row.objective_id, requirement_id: row.control_id, objective_text: row.objective_text,
+    pptdf: row.pptdf, component_categories: Object.keys(row.roles),
+  }));
+  const requirements = readdirSync(guides).filter(name => /^3-\d+-\d+\.md$/.test(name))
+    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(name => {
+      const match = /^---\n([\s\S]*?)\n---\n/.exec(read(join(guides, name)));
+      if (!match) throw new Error('Missing frontmatter in ' + name);
+      const { id, family, title, description, sprsPoints, poamEligible } = parse(match[1]);
+      return { requirement_id: id, family, title, description, sprs_points: sprsPoints, poam_eligible: poamEligible };
+    });
+  return catalogSchema.parse({ requirements, objectives });
 }
 
-function loadGuide(name: string) {
-  const match = /^---\n([\s\S]*?)\n---\n/.exec(read(guides, name));
-  if (!match) throw new Error(`Missing frontmatter in ${name}`);
-  const fields = metadata.parse(parse(match[1]));
-  const body = match.input.split(/^## Practitioner Guidance\s*$/m)[1];
-  if (!body) throw new Error(`Missing guidance in ${name}`);
-  const sections = new Map<string, string[]>();
-  for (const block of body.split(/^### /m).slice(1)) {
-    const [heading, ...lines] = block.split('\n');
-    sections.set(heading.trim(), lines.join('\n').trim().split(/\n{2,}/).filter(Boolean));
-  }
-  return {
-    ...fields,
-    guidance: {
-      howToMeetIt: sections.get('How to meet it'),
-      whatFallsShort: sections.get('What falls short') ?? [],
-      edgeCases: sections.get('Edge cases') ?? [],
-      overEngineering: sections.get('Over-engineering'),
-    },
-    objectives: rows.filter(row => row.control_id === fields.id).map(row => fields.level1 ? { ...row, level1: fields.level1 } : row),
-  };
+const args = process.argv.slice(2);
+if (args.length !== 0 && args.length !== 2) {
+  throw new Error('Usage: npm run build:data [-- <cam-directory> <requirements-directory>]');
 }
-
-const controls = readdirSync(guides).filter(f => /^3-\d+-\d+\.md$/.test(f))
-  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(loadGuide);
-const bundle = dataset.parse({ controls });
-const scenarios = buildScenarios(process.argv[4] ?? join(guides, '..', 'scenarios'), bundle);
-mkdirSync('data', { recursive: true });
-for (const [file, data] of Object.entries({ 'cmmc-l2': bundle, 'stack-profiles': stacks, scenarios })) {
-  writeFileSync(`data/${file}.json`, JSON.stringify(data, null, 2) + '\n');
-}
-console.error(`Validated ${controls.length} controls, ${rows.length} objectives, 14 domains and ${Object.keys(stacks).length} profiles.`);
+const file = 'data/cmmc-l2.json';
+const catalog = args.length ? importCatalog(args[0], args[1]) : catalogSchema.parse(json(file));
+const definitions = glossarySchema.parse(json('data/definitions.json'));
+const profiles = profilesSchema.parse(json('data/stack-profiles.json'));
+if (args.length) writeFileSync(file, JSON.stringify(catalog, null, 2) + '\n');
+console.error('Validated %d requirements, %d objectives, %d terms and %d product profiles.',
+  catalog.requirements.length, catalog.objectives.length, definitions.length, Object.keys(profiles).length);

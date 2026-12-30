@@ -1,0 +1,4 @@
+device_id,department,approved
+lab-01,Engineering,true
+lab-02,Engineering,true
+lab-03,Engineering,false

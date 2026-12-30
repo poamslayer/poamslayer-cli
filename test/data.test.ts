@@ -1,42 +1,28 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { dataset, profiles } from '../src/data.js';
+import { catalogSchema, componentCategories, objectives, profiles, requirements } from '../src/data.js';
 
-const read = (file: string) => JSON.parse(readFileSync('data/' + file + '.json', 'utf8'));
-const { controls } = dataset.parse(read('cmmc-l2'));
-const rows = controls.flatMap(c => c.objectives);
-
-test('complete assessment and practitioner guidance', () => {
-  expect(controls).toHaveLength(110);
-  expect(new Set(controls.map(c => c.family)).size).toBe(14);
-  expect(rows).toHaveLength(320);
-  expect(controls.filter(c => c.guidance.whatFallsShort.length)).toHaveLength(86);
-  expect(controls.filter(c => c.guidance.edgeCases.length)).toHaveLength(89);
-  expect(controls.find(c => c.id === '3.12.4')?.sprsPoints).toBeNull();
-  expect(controls.find(c => c.id === '3.13.11')?.poamEligible).toMatch(/FIPS/);
+test('the catalog retains 110 requirements across 14 families and 320 objectives', () => {
+  expect(requirements).toHaveLength(110);
+  expect(new Set(requirements.map(r => r.family)).size).toBe(14);
+  expect(objectives).toHaveLength(320);
+  expect(requirements.find(r => r.requirement_id === '3.12.4')?.sprs_points).toBeNull();
+  expect(requirements.find(r => r.requirement_id === '3.13.11')?.poam_eligible).toMatch(/FIPS/);
 });
 
-test('rejects missing metadata and duplicate objectives', () => {
-  const copy = structuredClone(controls);
-  copy[0].objectives[1] = copy[0].objectives[0];
-  expect(dataset.safeParse({ controls: copy }).success).toBe(false);
-  expect(dataset.safeParse({ controls: controls.map(c => ({ ...c, level1: undefined })) }).success).toBe(false);
+test('each category is represented in the 1,371 curated links', () => {
+  const links = objectives.flatMap(o => o.component_categories);
+  expect(links).toHaveLength(1371);
+  expect(componentCategories).toHaveLength(28);
+  expect(new Set(links)).toEqual(new Set(componentCategories));
+  expect(Object.keys(profiles)).toHaveLength(11);
+  expect(profiles['Microsoft Defender for Endpoint']).toEqual(['edr_av', 'vuln_mgmt', 'dns_web_filter']);
 });
 
-test('only parameter definitions are flagged', () => {
-  expect(rows.filter(o => o.odp_required)).toHaveLength(57);
-  for (const id of ['3.1.1[a]', '3.1.1[b]', '3.1.1[c]', '3.1.8[b]', '3.1.10[b]', '3.5.7[c]']) {
-    expect(rows.find(o => o.objective_id === id)).toMatchObject({ odp_required: false, odp_parameter: '' });
-  }
-  for (const id of ['3.1.2[a]', '3.1.8[a]', '3.1.10[a]', '3.5.7[a]', '3.14.1[c]']) {
-    expect(rows.find(o => o.objective_id === id)).toMatchObject({
-      odp_required: true, odp_parameter: expect.stringMatching(/\S/),
-    });
-  }
-});
-
-test('stack profiles include Defender for Endpoint', () => {
-  const stacks = profiles.parse(read('stack-profiles'));
-  expect(Object.keys(stacks)).toHaveLength(11);
-  expect(stacks['Microsoft Defender for Endpoint']).toEqual(['edr_av', 'vuln_mgmt', 'dns_web_filter']);
+test('catalog rejects duplicate IDs and broken references even when counts are correct', () => {
+  const rows = structuredClone(objectives);
+  rows[1] = rows[0];
+  expect(catalogSchema.safeParse({ requirements, objectives: rows }).success).toBe(false);
+  rows[1] = { ...rows[0], objective_id: '3.1.999[b]', requirement_id: '3.1.999' };
+  expect(catalogSchema.safeParse({ requirements, objectives: rows }).success).toBe(false);
+  expect(catalogSchema.safeParse({ requirements: [...requirements.slice(1), requirements[1]], objectives }).success).toBe(false);
 });

@@ -1,5 +1,4 @@
-import { stakeholder } from './domain.js';
-import { roleSchema, type Dataset, type Objective, type Profiles, type Role } from './data.js';
+import { objectives, profiles } from './data.js';
 
 const presets = new Map([
   ['m365-gcch', [
@@ -27,11 +26,7 @@ function normalizeProduct(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-export function isStackPreset(name: string) {
-  return presets.has(name);
-}
-
-export function matchProducts(profiles: Profiles, inputs: string[], preset?: string) {
+function matchProducts(inputs: string[], preset?: string) {
   const names = new Map<string, string>();
   for (const name of Object.keys(profiles)) {
     for (const alias of [name.replace(/^Microsoft /, ''), ...aliases[name] ?? [], name]) {
@@ -65,47 +60,13 @@ export function matchProducts(profiles: Profiles, inputs: string[], preset?: str
   });
 }
 
-export type MatchedProducts = ReturnType<typeof matchProducts>;
-
-export function stack(data: Dataset, products: MatchedProducts, filter?: Role) {
-  const covered = { E: [], S: [], T: [], I: [] } as Record<Role, string[]>;
-  const gaps: {
-    objective_id: string; control_title: string; objective_text: string; stakeholder: ReturnType<typeof stakeholder>;
-    pptdf: Objective['pptdf']; sprs_points: number | null; poam_eligible: boolean | string;
-  }[] = [];
-  const requiredOdps: { objective_id: string; odp_parameter: string }[] = [];
-  const objectives = data.controls.flatMap(control => control.objectives.flatMap(objective => {
-    const { objective_id, control_title, pptdf, roles, odp_required, odp_parameter } = objective;
-    const matches = products.flatMap(({ product, categories }) => categories.flatMap(category => {
-      const role = roles[category];
-      return role ? [{ product, category, role }] : [];
-    }));
-    const row = { objective_id, control_title, objective_text: objective.objective_text, stakeholder: stakeholder(objective), pptdf };
-    if (pptdf.includes('Technology') && !matches.some(match => match.role === 'E')) {
-      gaps.push({ ...row, sprs_points: control.sprsPoints, poam_eligible: control.poamEligible });
-    }
-    if (matches.length && odp_required) requiredOdps.push({ objective_id, odp_parameter });
-
-    const visible = filter ? matches.filter(match => match.role === filter) : matches;
-    if (!visible.length) return [];
-    for (const role of new Set(visible.map(match => match.role))) covered[role].push(objective_id);
-    return [{ ...row, matches: visible }];
-  }));
-
-  return {
-    products,
-    covered: filter ? { [filter]: covered[filter] } : covered,
-    objectives,
-    uncovered_technology: gaps.map(row => row.objective_id),
-    uncovered_technology_details: gaps,
-    required_odps: requiredOdps,
-    summary: {
-      products: products.length,
-      covered_objectives: objectives.length,
-      by_role: Object.fromEntries(roleSchema.options.filter(role => !filter || role === filter)
-        .map(role => [role, covered[role].length])),
-      uncovered_technology: gaps.length,
-      required_odps: requiredOdps.length,
-    },
-  };
+export function stack(inputs: string[], preset?: string) {
+  const products = matchProducts(inputs, preset);
+  const rows = objectives.flatMap(objective => {
+    const matches = products.flatMap(({ product, categories }) =>
+      categories.filter(category => objective.component_categories.includes(category))
+        .map(category => ({ product, category })));
+    return matches.length ? [{ ...objective, matches }] : [];
+  });
+  return { products, objectives: rows };
 }
