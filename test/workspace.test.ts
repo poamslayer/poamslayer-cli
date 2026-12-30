@@ -88,7 +88,7 @@ test('CLI init scaffolds a validated graph, 110 controls, 320 objectives and all
 
   const agents = readFileSync(join(workspace, 'AGENTS.md'), 'utf8');
   expect(agents).toContain('## POAMSlayer');
-  expect(agents).toContain('`poamslayer` skill');
+  expect(agents).toContain('`ask-poamslayer` skill');
   expect(agents).toContain('`poamslayer` CLI');
   expect(agents).not.toContain('Acme Precision Machining');
   expect(readFileSync(join(workspace, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');

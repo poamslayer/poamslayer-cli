@@ -136,7 +136,7 @@ const workspaceIgnore = ['/exports/', '/evidence/**', '!/evidence/*/', '!/eviden
 const workspaceAgents = [
   '## POAMSlayer',
   '',
-  'For CMMC, NIST SP 800-171, DFARS, CUI, or export-control work in this workspace, load the `poamslayer` skill first and use the `poamslayer` CLI as the system of record for scope rules, controls, objectives, definitions, and scenarios.',
+  'For CMMC, NIST SP 800-171, DFARS, CUI, or export-control work in this workspace, load the `ask-poamslayer` skill first and use the `poamslayer` CLI as the system of record for scope rules, controls, objectives, definitions, and scenarios.',
   '',
   '- Establish scope, data classification, and asset categorization before assessing controls or recommending remediation, and ask clarifying questions whenever missing facts would change the answer.',
   '- Preview workspace mutations with `--dry-run`, run `poamslayer sync` after editing `environment.yaml`, and never fabricate ODPs, statuses, or determinations.',
