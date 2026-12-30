@@ -27,7 +27,8 @@ export function get(id: string) {
   const key = canonicalId(id);
   const record = requirements.find(r => r.requirement_id === key) ?? objectives.find(o => o.objective_id === key);
   if (!record) throw new Error('Unknown requirement or objective: ' + id);
-  return record;
+  if ('objective_id' in record) return record;
+  return { ...record, objectives: listObjectives({ requirement: key }) };
 }
 
 type ObjectiveFilter = {

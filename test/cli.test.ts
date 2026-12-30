@@ -50,7 +50,8 @@ test('dry run reports on stderr and skips the write', () => {
 test('requirement lists stay compact while lookups include sourced guidance', () => {
   const rows = JSON.parse(run('requirements', 'list').stdout);
   expect(rows).toHaveLength(110);
-  const { guidance, ...summary } = JSON.parse(run('requirements', 'get', '3.1.19').stdout);
+  const { guidance, objectives, ...summary } = JSON.parse(run('requirements', 'get', 'AC.L2-3.1.19').stdout);
+  expect(objectives).toEqual(JSON.parse(run('objectives', 'list', '--requirement', '3.1.19').stdout));
   expect(rows).toContainEqual(summary);
   expect(guidance[0].citation.section).toBe('3.1.19');
 });

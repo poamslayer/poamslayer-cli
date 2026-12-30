@@ -12,7 +12,7 @@ use `--help`. For record shapes use `poamslayer schema` and
 
 ## Read the catalog
 
-Before recommending an implementation, read the cited `guidance` from `requirements get` for options and check them against the applicable objectives.
+Before recommending an implementation, run `poamslayer requirements get <id>`. Use `objectives` to determine what must be demonstrated and `guidance` to find options. Examples are illustrative.
 
 ```bash
 poamslayer requirements get 3.1.1

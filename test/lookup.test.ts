@@ -4,7 +4,11 @@ import { get, listObjectives, search } from '../src/lookup.js';
 import { stack } from '../src/stack.js';
 
 test('get resolves exact ID and CMMC aliases without leaking fields across record types', () => {
-  expect(get('3.1.1')).toEqual(requirements[0]);
+  for (const row of requirements) {
+    expect(get(row.requirement_id)).toEqual({
+      ...row, objectives: objectives.filter(o => o.requirement_id === row.requirement_id),
+    });
+  }
   expect(get('ac.l2-3.1.1[A]')).toEqual(objectives[0]);
   expect(get('3.1.1[a]')).toEqual({
     objective_id: '3.1.1[a]', requirement_id: '3.1.1', objective_text: 'authorized users are identified;',

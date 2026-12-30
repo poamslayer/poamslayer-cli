@@ -22,7 +22,8 @@ poamslayer stack inspect 'Microsoft Entra ID' 'Microsoft Intune'
 poamslayer stack inspect --preset m365-gcch
 ```
 
-`requirements get` includes informative `guidance` entries with section, text and
+`requirements get` includes all matching `objectives` and informative
+`guidance` entries with section, text and
 citation. These discussions, examples and assessment considerations do not add
 requirements. `requirements list` stays compact. Search returns direct matches
 first, then matching guidance sections when space remains. Try

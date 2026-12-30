@@ -5,7 +5,7 @@ import {
 } from './workspace-schema.js';
 
 export const schemas = {
-  requirement: requirementSchema,
+  requirement: requirementSchema.safeExtend({ objectives: z.array(objectiveSchema).optional() }),
   objective: objectiveSchema,
   definition: definitionSchema,
   citation: citationSchema,
