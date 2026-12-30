@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "bin": {
-    "poamslayer": "./dist/cli.js"
+    "poamslayer": "dist/cli.js"
   },
   "files": [
     "dist",
