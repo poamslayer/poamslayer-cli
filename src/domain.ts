@@ -18,6 +18,14 @@ export function uniqueList<T extends z.ZodType>(item: T, min = 1) {
     .meta({ uniqueItems: true });
 }
 
+export const citationSchema = z.strictObject({
+  publication: text,
+  revision: text,
+  section: text,
+  url: z.url({ protocol: /^https$/ }),
+  reviewed_on: z.iso.date(),
+});
+
 export const requirementSchema = z.strictObject({
   requirement_id: requirementId,
   family: z.string().regex(/^3\.\d+$/),
@@ -25,6 +33,11 @@ export const requirementSchema = z.strictObject({
   description: text,
   sprs_points: z.literal([1, 3, 5]).nullable(),
   poam_eligible: z.union([z.boolean(), text]),
+  guidance: z.array(z.strictObject({
+    section: z.enum(['discussion', 'further_discussion', 'example', 'assessment_considerations']),
+    text,
+    citation: citationSchema,
+  })).optional(),
 }).refine(r => r.requirement_id.startsWith(r.family + '.'), 'Requirement ID must match family');
 
 export const objectiveSchema = z.strictObject({
@@ -34,14 +47,6 @@ export const objectiveSchema = z.strictObject({
   pptdf: uniqueList(pptdfType),
   component_categories: uniqueList(componentCategorySchema),
 }).refine(o => o.objective_id.startsWith(o.requirement_id + '['), 'Objective ID must match requirement ID');
-
-export const citationSchema = z.strictObject({
-  publication: text,
-  revision: text,
-  section: text,
-  url: z.url({ protocol: /^https$/ }),
-  reviewed_on: z.iso.date(),
-});
 
 export const definitionSchema = z.strictObject({
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),

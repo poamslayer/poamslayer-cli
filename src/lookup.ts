@@ -1,4 +1,4 @@
-import { componentCategorySchema, objectives, pptdfType, requirements } from './data.js';
+import { type Requirement, type Objective, componentCategorySchema, objectives, pptdfType, requirements } from './data.js';
 
 // Numeric family IDs are stored on requirements. Short codes are lookup aliases only.
 const familyCodes = ['AC', 'AT', 'AU', 'CM', 'IA', 'IR', 'MA', 'MP', 'PS', 'PE', 'RA', 'CA', 'SC', 'SI'];
@@ -16,6 +16,12 @@ function canonicalId(value: string) {
   if (match && familyId(match[1]) === match[2]) return match[2] + match[3];
   return key;
 }
+
+function summary({ guidance, ...fields }: Requirement) {
+  return fields;
+}
+
+export const requirementSummaries = requirements.map(summary);
 
 export function get(id: string) {
   const key = canonicalId(id);
@@ -60,15 +66,20 @@ export function search(query: string, limit = 10) {
   if (!phrase) throw new Error('Enter a search query containing letters or numbers.');
   const words = phrase.split(' ');
 
-  return [...requirements, ...objectives].flatMap(record => {
+  const matches = (body: string) => words.every(word => body.includes(' ' + word + ' '));
+  return [...requirements, ...objectives].flatMap<{ record: Requirement | Objective; score: number }>(record => {
     const isObjective = 'objective_id' in record;
     const id = isObjective ? record.objective_id : record.requirement_id;
     const text = isObjective ? record.objective_text : record.title;
     const details = isObjective ? [...record.pptdf, ...record.component_categories].join(' ') : record.description;
     const body = ' ' + normalize([id, text, details].join(' ')) + ' ';
-    if (!words.every(word => body.includes(' ' + word + ' '))) return [];
+    if (!matches(body)) {
+      if (isObjective) return [];
+      const guidance = record.guidance?.filter(entry => matches(' ' + normalize(entry.text) + ' '));
+      return guidance?.length ? [{ record: { ...record, guidance }, score: 0 }] : [];
+    }
     const score = key === id ? 4 : normalize(text) === phrase ? 3 :
       body.includes(' ' + phrase + ' ') ? 2 : 1;
-    return [{ record, score }];
+    return [{ record: isObjective ? record : summary(record), score }];
   }).sort((a, b) => b.score - a.score).slice(0, limit).map(match => match.record);
 }

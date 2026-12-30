@@ -5,7 +5,7 @@ import {
 } from '../src/data.js';
 
 test('reference records have the exact shared field sets', () => {
-  expect(Object.keys(requirements[0])).toEqual(['requirement_id', 'family', 'title', 'description', 'sprs_points', 'poam_eligible']);
+  expect(Object.keys(requirements[0])).toEqual(['requirement_id', 'family', 'title', 'description', 'sprs_points', 'poam_eligible', 'guidance']);
   expect(Object.keys(objectives[0])).toEqual(['objective_id', 'requirement_id', 'objective_text', 'pptdf', 'component_categories']);
   expect(z.toJSONSchema(objectiveSchema).properties?.component_categories).toMatchObject({
     minItems: 1, uniqueItems: true,

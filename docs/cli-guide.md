@@ -22,6 +22,12 @@ poamslayer stack inspect 'Microsoft Entra ID' 'Microsoft Intune'
 poamslayer stack inspect --preset m365-gcch
 ```
 
+`requirements get` includes informative `guidance` entries with section, text and
+citation. These discussions, examples and assessment considerations do not add
+requirements. `requirements list` stays compact. Search returns direct matches
+first, then matching guidance sections when space remains. Try
+`poamslayer search 'container-based'` and `poamslayer requirements get 3.1.19`.
+
 Quote lettered objective IDs in the shell. Brackets can trigger filename expansion.
 
 The Control Allocation Matrix (CAM) is a view of the objective catalog.

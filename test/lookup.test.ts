@@ -20,7 +20,8 @@ test('get resolves exact ID and CMMC aliases without leaking fields across recor
 test('search returns direct matches first, including aliases, and searches PPTDF and categories', () => {
   expect(search('AC.L2-3.1.10[b]', 1)).toEqual([get('3.1.10[b]')]);
   expect(search('session lock', 3)).toHaveLength(3);
-  expect(search('session lock')[0]).toEqual(get('3.1.10'));
+  const { guidance, ...summary } = requirements.find(r => r.requirement_id === '3.1.10')!;
+  expect(search('session lock')[0]).toEqual(summary);
   expect(search('idp_directory Technology', 320)).toEqual(listObjectives({ category: 'idp_directory', pptdf: 'Technology' }));
   expect(search('zxqv')).toEqual([]);
   expect(() => search('!')).toThrow(/query/);
@@ -61,4 +62,20 @@ test('product aliases, presets and duplicate inputs resolve deterministically', 
   expect(stack(['Intune,SIEM'], 'm365-gcch').products).toHaveLength(6);
   expect(() => stack(['unknown'])).toThrow(/Unknown product/);
   expect(() => stack([], 'unknown')).toThrow(/Unknown preset/);
+});
+
+test('offline guidance is attributed, searchable by section and separate from direct hits', () => {
+  const record = get('AC.L2-3.1.19');
+  expect(record).toMatchObject({ guidance: [
+    { section: 'discussion', text: expect.stringMatching(/full-device encryption or container-based encryption/),
+      citation: { publication: 'NIST SP 800-171', section: '3.1.19' } },
+    { section: 'further_discussion', citation: { section: 'AC.L2-3.1.19' } },
+    { section: 'example' },
+    { section: 'assessment_considerations' },
+  ] });
+  expect(search('container-based', 1)).toMatchObject([
+    { requirement_id: '3.1.19', guidance: [{ section: 'discussion' }] },
+  ]);
+  expect(search('3.1.19')[0]).not.toHaveProperty('guidance');
+  expect(search('3.1.19').filter(hit => !('objective_id' in hit) && hit.requirement_id === '3.1.19')).toHaveLength(1);
 });

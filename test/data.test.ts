@@ -26,3 +26,11 @@ test('catalog rejects duplicate IDs and broken references even when counts are c
   expect(catalogSchema.safeParse({ requirements, objectives: rows }).success).toBe(false);
   expect(catalogSchema.safeParse({ requirements: [...requirements.slice(1), requirements[1]], objectives }).success).toBe(false);
 });
+
+test('every bundled requirement has the four guidance sections from the Level 2 guide', () => {
+  for (const row of requirements) {
+    expect(new Set(row.guidance?.map(entry => entry.section))).toEqual(
+      new Set(['discussion', 'further_discussion', 'example', 'assessment_considerations']));
+    for (const entry of row.guidance!) expect(entry.citation.section.endsWith(row.requirement_id)).toBe(true);
+  }
+});

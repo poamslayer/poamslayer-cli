@@ -5,9 +5,8 @@ import { Command } from 'commander';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { schema, schemas } from './catalog.js';
-import { requirements } from './data.js';
 import { getDefinition, listDefinitions } from './definitions.js';
-import { get, listObjectives, search } from './lookup.js';
+import { get, listObjectives, requirementSummaries, search } from './lookup.js';
 import { output, status } from './output.js';
 import { render } from './render.js';
 import { stack } from './stack.js';
@@ -46,7 +45,7 @@ function lookup(id: string, kind: 'objective' | 'requirement') {
 }
 
 const req = cli.command('requirements').description('Security requirement catalog');
-req.command('list').description('List all security requirements').action(() => send(requirements));
+req.command('list').description('List all security requirements').action(() => send(requirementSummaries));
 req.command('get <id>').description('Read a requirement').action(id => lookup(id, 'requirement'));
 
 const obj = cli.command('objectives').description('Assessment objectives and control allocation matrix');

@@ -21,6 +21,11 @@ requirement and objective catalog from source, pass the directory containing
 npm run build:data -- /path/to/cmmc-cam /path/to/src/content/requirements
 ```
 
+The import preserves reviewed guidance from the checked-in catalog by requirement ID.
+Maintain it there using the [DoD Level 2 Assessment Guide](https://dodcio.defense.gov/Portals/0/Documents/CMMC/AssessmentGuideL2v2.pdf)
+version 2.13, including its reproduction of the NIST Rev. 2 discussion. Keep each
+example separate and cite the edition and section for every passage.
+
 Inspect the diff for changed wording, parent IDs, classifications and category
 links. The importer takes the category keys from the upstream role mapping.
 The generated catalog contains 110 requirements and 320 objectives. If a

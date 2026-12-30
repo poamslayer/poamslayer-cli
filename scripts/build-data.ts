@@ -17,12 +17,14 @@ function importCatalog(cam: string, guides: string) {
     objective_id: row.objective_id, requirement_id: row.control_id, objective_text: row.objective_text,
     pptdf: row.pptdf, component_categories: Object.keys(row.roles),
   }));
+  // The upstream Markdown supplies metadata only. Keep the reviewed guidance by ID.
+  const guidance = new Map(catalogSchema.parse(json(file)).requirements.map(r => [r.requirement_id, r.guidance]));
   const requirements = readdirSync(guides).filter(name => /^3-\d+-\d+\.md$/.test(name))
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).map(name => {
       const match = /^---\n([\s\S]*?)\n---\n/.exec(read(join(guides, name)));
       if (!match) throw new Error('Missing frontmatter in ' + name);
       const { id, family, title, description, sprsPoints, poamEligible } = parse(match[1]);
-      return { requirement_id: id, family, title, description, sprs_points: sprsPoints, poam_eligible: poamEligible };
+      return { requirement_id: id, family, title, description, sprs_points: sprsPoints, poam_eligible: poamEligible, guidance: guidance.get(id) };
     });
   return catalogSchema.parse({ requirements, objectives });
 }

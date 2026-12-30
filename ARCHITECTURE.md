@@ -13,7 +13,8 @@ evidence. A lookup never changes a customer's implementation.
 | [stack-profiles.json](data/stack-profiles.json) | Product names and component categories |
 
 A requirement carries the family, title, description, scoring weight and
-POA&M eligibility. Each objective references one requirement. The Control
+POA&M eligibility. Optional `guidance` entries contain cited, informative text
+for lookup and search only. Each objective references one requirement. The Control
 Allocation Matrix is a projection of each objective's identifier, PPTDF
 classifications and component categories. Product profiles and workspace
 components use that same category vocabulary.
