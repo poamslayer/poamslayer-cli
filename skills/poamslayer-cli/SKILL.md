@@ -12,6 +12,8 @@ use `--help`. For record shapes use `poamslayer schema` and
 
 ## Read the catalog
 
+Before recommending an implementation, read the cited `guidance` from `requirements get` for options and check them against the applicable objectives.
+
 ```bash
 poamslayer requirements get 3.1.1
 poamslayer objectives get '3.1.1[f]'
