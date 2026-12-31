@@ -465,3 +465,53 @@ to inspect a stored record. A `set` patch can supply a subset of its fields.
 Run `check` for workspace-level validation, including references and local file
 checks. A successful check establishes record integrity. The reviewer still
 decides what the evidence supports.
+
+## Remediation and proposed POA&M entries
+
+Start with a disposable copy. Review works before any findings exist.
+
+```bash
+demo=$(mktemp -d)
+cp -R examples/acme-precision/. "$demo/"
+poamslayer --dir "$demo" assessments put < "$demo/assessment.yaml"
+poamslayer schema remediation
+poamslayer --dir "$demo" remediation review engineering-review
+poamslayer --dir "$demo" remediation put --dry-run < "$demo/remediation.yaml"
+poamslayer --dir "$demo" remediation put < "$demo/remediation.yaml"
+poamslayer --dir "$demo" remediation get engineering-review
+poamslayer --dir "$demo" remediation review engineering-review
+```
+
+Acme's unapproved laptop reached the application. The first review shows
+3.1.1[f] without a plan. The second shows an assigned fix. Requirement
+3.1.1 remains excluded from conditional consideration. Leave entries empty
+for internal work. A missing entry on an excluded requirement calls for
+remediation before pursuing conditional status.
+
+- Use the assessment ID, scope and optional boundary revision from the draft.
+  Reference a NOT_MET objective and its observation by exact reference.
+  Use distinct references for distinct observations. Start history at open.
+- Assignment requires a plan. List milestones with owners, due dates, actions
+  and verification criteria. Record completed_on for each before reporting.
+  Follow assigned → remediation_reported → verification_pending. A reviewer
+  can close with rationale and file-backed evidence IDs or reopen with a
+  reason. A closed finding can reopen. Resume at assigned.
+- For a proposed entry, use one record per requirement in entries, for example
+  `{requirement_id: '3.13.11', finding_ids: [crypto-gap]}` when that finding
+  exists with a plan. Cover every finding on every failed objective.
+  Legacy workspace poams lack assessment IDs and never count automatically.
+- Read status alongside assessment, blockers and review. Stale observations
+  can remove an objective from scoring. Exceptions expire after the stated UTC
+  date and never change scores. A candidate still needs qualified review.
+- Supply conditional_status_date only from an actual status record. The
+  [180-day window](https://www.law.cornell.edu/cfr/text/32/170.21) starts
+  there. Check the [self](https://www.law.cornell.edu/cfr/text/32/170.16)
+  or [C3PAO](https://www.law.cornell.edu/cfr/text/32/170.17) closeout and
+  reporting rules. Dates use UTC calendar days. This CLI never confirms
+  formal closeout or submits results.
+
+Back up before writing. Older readers may reject the optional remediation
+field. Each put replaces the entire remediation draft for one assessment,
+including its history. Names and decisions are user assertions. File checks
+establish presence only. Preserve original assessments under separate IDs
+when reassessing. Local drafts provide no tamper protection.

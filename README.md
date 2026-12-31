@@ -42,6 +42,10 @@ poamslayer --dir examples/acme-precision assessments preview < examples/acme-pre
 The [draft workflow](docs/cli-guide.md#level-2-assessment-readiness) explains
 proposed findings and withholds a total while evidence or decisions are pending.
 
+## Track remediation
+
+[Trace a failed sign-in test](docs/cli-guide.md#remediation-and-proposed-poam-entries) to a risk owner, milestones and a proposed POA&M review.
+
 ## Validate evidence
 
 The [screening example](docs/cli-guide.md#try-a-screening-check) compares

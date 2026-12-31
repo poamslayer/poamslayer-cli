@@ -1,3 +1,4 @@
+import { remediationSchema } from './remediation.js';
 import { assessmentSchema } from './assessment.js';
 import { artifactSchema, requestSchema, runSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
@@ -28,6 +29,7 @@ export const schemas = {
   artifact: artifactSchema,
   validation: runSchema,
   assessment: assessmentSchema,
+  remediation: remediationSchema,
 };
 
 export function schema(name?: string) {
