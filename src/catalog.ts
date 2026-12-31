@@ -1,3 +1,4 @@
+import { assessmentSchema } from './assessment.js';
 import { artifactSchema, requestSchema, runSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
 import { capabilitySchema, elementTypeSchema } from './capabilities.js';
@@ -26,6 +27,7 @@ export const schemas = {
   'evidence-requirement': requestSchema,
   artifact: artifactSchema,
   validation: runSchema,
+  assessment: assessmentSchema,
 };
 
 export function schema(name?: string) {

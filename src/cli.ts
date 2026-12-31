@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { isatty } from 'node:tty';
 import { isDeepStrictEqual } from 'node:util';
+import { registerAssessments } from './assessment-cli.js';
 import { registerAssurance } from './assurance-cli.js';
 import { assurance, verifyArtifacts } from './assurance.js';
 import { readFileSync } from 'node:fs';
@@ -35,7 +37,7 @@ const dir = () => directory(options().dir);
 const workspace = () => readWorkspace(dir());
 const send = (data: unknown) => output(data, options().pretty);
 function stdin(): unknown {
-  if (process.stdin.isTTY) throw new Error('Pipe a YAML or JSON record to stdin.');
+  if (isatty(0)) throw new Error('Pipe a YAML or JSON record to stdin.');
   return parse(readFileSync(0, 'utf8'));
 }
 
@@ -189,6 +191,7 @@ function collection<T>(
 }
 collection('components', 'component_id', schemas.component, w => w.components);
 const evidence = collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+registerAssessments(cli, dir, () => !!options().dryRun, stdin, send);
 registerAssurance(cli, evidence, dir, () => !!options().dryRun, stdin, send);
 collection('poams', 'requirement_id', schemas.poam, w => w.poams);
 cli.command('export <format>').description('Write json, yaml, markdown or csv to stdout')

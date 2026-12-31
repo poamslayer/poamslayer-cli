@@ -1,0 +1,24 @@
+assessment_id: engineering-review
+methodology: cmmc-l2-v1
+assessment_type: l2_self
+scope: Engineering laptops and the services that manage their access.
+ssp_status: unknown
+decisions:
+  - objective_id: '3.1.1[c]'
+    proposed: MET
+    reviewer: Alex Morgan
+    rationale: The approved device register identifies the authorized engineering laptops.
+    observations:
+      - method: Examine
+        reference: Engineering register, approved copy
+        note: The register identifies each device and records its authorization.
+        final: true
+  - objective_id: '3.1.1[f]'
+    proposed: NOT_MET
+    reviewer: Alex Morgan
+    rationale: The synthetic test allowed an unauthorized laptop to sign in.
+    observations:
+      - method: Test
+        reference: Synthetic sign-in exercise
+        note: The unapproved test device reached the application.
+        final: true

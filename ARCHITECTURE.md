@@ -107,3 +107,17 @@ A direct filesystem writer can still change the files and metadata together.
 reporting full coverage. Multiple grants for one subject remain independent.
 Collection, validation, evidence reviews and assessment decisions remain
 separate. There is no automatic conversion of old review links into snapshots.
+
+## Readiness estimates
+
+The optional workspace `assessments` array stores mutable drafts. The
+`cmmc-l2-v1` module owns objective aggregation, scoring and conditional plan
+screening for Level 2. The CLI resolves cited Phase 4 runs against current
+inputs before calculation. A disputed observation removes its objective
+from the effective decisions used for both aggregation and scoring.
+No stored status or evidence review changes when a report runs.
+
+The engine takes the supplied scope, reviewer identity and implementation
+facts as assertions. This phase has no formal finalization, authenticated
+signatures or frozen assessment cycles. The application uses the installed
+catalog and current workspace. See the [rule guide](docs/cli-guide.md#level-2-assessment-readiness).
