@@ -1,3 +1,4 @@
+import { policySchema, writerSchema } from './authority-schema.js';
 import { remediationSchema } from './remediation.js';
 import { assessmentSchema } from './assessment.js';
 import { artifactSchema, requestSchema, runSchema } from './assurance-schema.js';
@@ -30,6 +31,8 @@ export const schemas = {
   validation: runSchema,
   assessment: assessmentSchema,
   remediation: remediationSchema,
+  policy: policySchema,
+  writer: writerSchema,
 };
 
 export function schema(name?: string) {

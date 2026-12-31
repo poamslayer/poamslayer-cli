@@ -139,3 +139,17 @@ Evaluation checks current inputs. Assessment reporting compares each run to
 the chosen boundary, and checks manual decisions separately. An inheritance
 agreement describes duties only. Unscoped historical runs remain readable.
 A trusted writer still controls review assertions and raw files.
+
+## Protected writer pilot
+
+One private workspace, one structured boundary and one target assessment form
+the authorization scope. The operator fixes the invocation and provisions
+credentials outside the request. Each writer command reloads policy and state
+under the workspace staging lock. The audit length is the write revision.
+A proposal ID selects an immutable decision payload. Its dependency digest
+covers the workspace outside the authority ledger plus source file contents.
+Approvals recheck linked runs and grants. A single rename publishes ledger,
+receipt and domain changes. Capture can leave an unreferenced content-addressed
+snapshot after a failed publication. Owner-controlled storage and source-file
+stability are deployment assumptions. The process does not authenticate a
+person beyond possession of a credential assigned by the operator.

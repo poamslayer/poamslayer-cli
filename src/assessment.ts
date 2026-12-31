@@ -16,7 +16,7 @@ export const methodology = {
 } as const;
 
 const objectiveIds = new Set(objectives.map(o => o.objective_id));
-const decision = z.strictObject({
+export const decision = z.strictObject({
   objective_id: objectiveId.refine(id => objectiveIds.has(id), 'Unknown objective'),
   proposed: z.enum(['MET', 'NOT_MET', 'N_A']),
   population_review: populationSchema.optional(),

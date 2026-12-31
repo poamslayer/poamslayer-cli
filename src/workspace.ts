@@ -49,13 +49,14 @@ export function readWorkspace(dir: string): Workspace {
 
 // A single exclusive staging file serializes read-modify-write operations.
 // Creation uses a hard link so a concurrent init cannot replace another file.
-function commit(dir: string, create: boolean, prepare: () => Workspace) {
+function commit(dir: string, create: boolean, prepare: () => Workspace | undefined) {
   const dest = join(dir, filename);
   const stage = dest + '.tmp';
   const fd = openSync(stage, 'wx', 0o600);
   let published = false;
   try {
     const next = prepare();
+    if (!next) return;
     writeFileSync(fd, yaml(next));
     if (create) linkSync(stage, dest);
     else {
@@ -78,14 +79,16 @@ export function init(customer: string, dir: string | undefined, dryRun: boolean)
   });
   return mutate(dryRun, initial, () => {
     mkdirSync(target, { recursive: true });
-    return commit(target, true, () => initial);
+    return commit(target, true, () => initial)!;
   });
 }
 
 export function update(dir: string, dryRun: boolean, edit: (current: Workspace) => unknown) {
   const prepare = () => {
     const current = readWorkspace(dir);
+    if (current.authority || fileIn(dir, '.authority.json')) throw new Error('Protected workspace requires writer');
     const next = workspaceSchema.parse(edit(current));
+    if (next.authority) throw new Error('Cannot import writer history');
     checkRevisions(current.topology, next.topology);
     validateFiles(next, dir);
     return next;
@@ -94,7 +97,7 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
     status('Dry run. No changes written.');
     return prepare();
   }
-  return commit(dir, false, prepare);
+  return commit(dir, false, prepare)!;
 }
 
 export function setImplementation(current: Workspace, id: string, input: unknown) {
@@ -116,4 +119,9 @@ export function upsert<T, K extends keyof T>(rows: readonly T[], item: T, key: K
   if (index < 0) result.push(item);
   else result[index] = item;
   return result;
+}
+
+export function writerTransaction(dir: string, dry: boolean, prepare: () => Workspace | undefined) {
+  if (dry) prepare();
+  else commit(dir, false, prepare);
 }

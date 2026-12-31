@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { Refusal, writer } from './writer.js';
 import { isatty } from 'node:tty';
 import { isDeepStrictEqual } from 'node:util';
 import { registerAssessments } from './assessment-cli.js';
@@ -147,6 +148,17 @@ boundaries.command('explain <id>').description('Resolve inherited services, owne
 });
 
 const ws = cli.command('workspace').description('Full workspace records');
+cli.command('writer').description('Handle one authenticated JSON request on stdin for a protected workspace').action(() => {
+  try {
+    if (!options().dir) throw new Refusal(2, 'explicit_directory_required');
+    send(writer(dir(), JSON.parse(readFileSync(0, 'utf8')), !!options().dryRun));
+  } catch (e) {
+    const invalid = e instanceof SyntaxError || e instanceof z.ZodError;
+    const error = e instanceof Refusal ? e : invalid ? new Refusal(2, 'invalid_input') : new Refusal(5, 'operation_failed');
+    process.exitCode = error.code;
+    status(JSON.stringify({ error: error.message, retry: error.code === 4 ? 'read_current_state' : 'check_with_operator' }));
+  }
+});
 ws.command('get').description('Read the workspace').action(() => send(workspace()));
 ws.command('put').description('Replace the entire workspace from stdin').action(() => {
   const input = stdin();

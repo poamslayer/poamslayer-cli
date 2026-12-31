@@ -33,6 +33,12 @@ npm run build
 npm link
 ```
 
+## Try the protected writer
+
+Run `node examples/acme-precision/writer-demo.mjs` after building. See the
+[offline pilot](docs/cli-guide.md#protected-writer-pilot) for permissions,
+review and required host isolation.
+
 ## Preview Level 2 readiness
 
 ```bash
