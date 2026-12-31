@@ -4,6 +4,32 @@ Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence
 to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
 works offline after installation.
 
+## Capability library
+
+These queries work offline without a workspace.
+
+```bash
+poamslayer capabilities list
+poamslayer capabilities list --objective '3.5.3[b]' --element component
+poamslayer capabilities get personnel-screening
+poamslayer element-types list
+poamslayer element-types get procedure
+poamslayer schema capability
+poamslayer schema element-type
+```
+
+Filters combine by intersection. Unknown IDs and types fail. A valid query
+with no library matches returns an empty array. The pilot covers MFA, personnel
+screening, device identification, device access enforcement and visitor
+management. Empty results say nothing about applicability or compliance.
+
+Each capability describes an outcome independently of a vendor. Element types
+describe possible participants. They do not change workspace component types
+or dictate which participants a customer must use. An objective mapping names
+a contribution and gives a rationale. A direct contribution targets the outcome.
+A supporting contribution helps another activity deliver it. Neither establishes
+implementation, assignment or sufficiency of evidence.
+
 ## Workspace control allocation matrix
 
 Run these read-only queries inside a workspace or pass `--dir` before `cam`.
@@ -20,7 +46,9 @@ poamslayer schema cam-row
 
 `list` returns one row per catalog objective in catalog order. `get` returns
 one row. `explain` returns the same `row`, the matching categories for each
-candidate in `matches`, and the recorded `implementation` or null.
+candidate in `matches`, the recorded `implementation` or null, and
+`suggested_capabilities` from the pilot library. For 3.1.1[f], identification
+supports enforcement. A device register alone cannot show that access was denied.
 
 | Field | Meaning |
 | --- | --- |

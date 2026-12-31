@@ -41,6 +41,14 @@ looks for the nearest `workspace.yaml`. Use `init <customer> --dir <directory>`
 for a new workspace. Preserve legacy multi-file workspaces and follow the
 [migration guide](../../docs/migration.md) in a separate directory.
 
+## Look up candidate capabilities
+
+Use `capabilities list --objective <objective-id>` and `capabilities get <id>`.
+Use `element-types list` before filtering by `--element <type>`.
+The pilot library is incomplete. Read the relationship and rationale in
+`cam explain`. Never turn a direct or supporting suggestion into a customer
+decision without independent evidence and authority.
+
 ## Inspect allocations
 
 Use `cam list` for all objectives, `cam get <objective-id>` for one row and
