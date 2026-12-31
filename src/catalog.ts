@@ -1,3 +1,4 @@
+import { artifactSchema, requestSchema, runSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
 import { capabilitySchema, elementTypeSchema } from './capabilities.js';
 import { camRowSchema } from './cam.js';
@@ -22,6 +23,9 @@ export const schemas = {
   capability: capabilitySchema,
   'element-type': elementTypeSchema,
   topology: topologySchema,
+  'evidence-requirement': requestSchema,
+  artifact: artifactSchema,
+  validation: runSchema,
 };
 
 export function schema(name?: string) {

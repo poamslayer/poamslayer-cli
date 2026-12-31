@@ -98,3 +98,14 @@ from ownership or treat a named owner as proof of approval. Read `topology get`
 before editing. Preview the full replacement with `topology put --dry-run`.
 Bump changed service and boundary revisions together. Preserve unrelated
 entries. Do not infer CAM assignments or compliance from inheritance.
+
+## Validate captured evidence
+
+Use `validators list` and `schema evidence-requirement`. Register attachments
+with `evidence put`, define questions with `evidence requirements put` and
+capture each input with `artifacts capture <evidence-id>`. Use
+`validators run <request-id>` and inspect the JSON result and reasons even
+when exit status is zero. Review `validations list --request <request-id>`
+and `artifacts list` for provenance. Run `check` before relying on old evidence.
+Preserve incomplete observations alongside failures. Never treat a validation
+pass as an assessment determination. Keep subject identifiers private.

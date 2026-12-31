@@ -8,6 +8,7 @@ test('publish the reference, workspace and CAM schemas', () => {
   expect(schema()).toEqual({ schemas: [
     'requirement', 'objective', 'definition', 'citation', 'workspace',
     'component', 'implementation', 'evidence', 'evidence-link', 'poam', 'cam-row', 'capability', 'element-type', 'topology',
+    'evidence-requirement', 'artifact', 'validation',
   ] });
   for (const name of ['scenario', 'environment', 'contract', 'constructor']) {
     expect(() => schema(name)).toThrow('Unknown schema');

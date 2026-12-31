@@ -93,3 +93,17 @@ The CLI compares retained revisions under the workspace writer lock. It stores
 only current records. Program names, scope descriptions and owner attestations
 remain declarations. No assessment snapshot, identity verification, history
 or scope inference is implied. See the [example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries).
+
+## Local assurance
+
+The optional `assurance` field holds current requirements, append-only artifact
+metadata and run history. Each run embeds its question, objective, input roles,
+scope, validator version, evaluation time and snapshot IDs. Snapshot bytes
+live outside YAML. The CLI verifies their SHA-256 digest when reading them.
+The writer lock serializes capture and evaluation with workspace writes.
+A direct filesystem writer can still change the files and metadata together.
+
+`screening-order` compares the independent roster with grant events before
+reporting full coverage. Multiple grants for one subject remain independent.
+Collection, validation, evidence reviews and assessment decisions remain
+separate. There is no automatic conversion of old review links into snapshots.

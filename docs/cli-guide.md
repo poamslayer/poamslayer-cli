@@ -4,6 +4,89 @@ Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence
 to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
 works offline after installation.
 
+## Evidence snapshots and validation
+
+A requirement names a question, objective, scope, validator and evidence IDs.
+Use `evidence put` to register source files first. Capture copies the bytes into
+the workspace. A run checks the latest snapshot for each input and records the
+request as it existed at that time. Changed requests never rewrite older runs.
+
+### Try a screening check
+
+Run this example from the repository root. Use a disposable copy because it
+adds evidence, snapshots and history. The records contain synthetic subject IDs.
+
+```bash
+demo=$(mktemp -d)
+cp -R examples/acme-precision/. "$demo/"
+cd "$demo"
+poamslayer validators list
+for id in roster grants screenings; do
+  printf 'evidence_id: %s\ndescription: %s\npath: screening/%s.json\n' "$id" "$id" "$id" | poamslayer evidence put
+  poamslayer artifacts capture "$id"
+done
+poamslayer evidence requirements put < screening/request.yaml
+poamslayer evidence requirements list
+poamslayer artifacts list
+poamslayer validators run screening --dry-run
+poamslayer validators run screening
+poamslayer validations list --request screening
+poamslayer check
+```
+
+Expect a failed rule with incomplete coverage. A passed the timing check.
+B completed screening late. C lacks screening evidence. D has same-day dates
+without times. E appears in the independent roster but has no grant record.
+
+Use `validations get <run-id>` to read a historical result and `artifacts list`
+to resolve its input IDs. A completed run exits zero even for a failed test.
+Read the JSON `result`. Malformed input files produce an `error` run.
+Invalid workspace references, inaccessible attachments or snapshot integrity
+errors stop the command with a nonzero exit and no new run.
+
+### Rule inputs
+
+- `nonempty` expects `inputs: { file: device-register }`. Pass means the file
+  contains at least one byte. It says nothing about the document's meaning.
+- `screening-order` targets 3.9.1[a]. Supply three distinct evidence IDs.
+  The roster is a nonempty JSON array of unique subject strings. Grants
+  contain objects with `subject` and `authorized_at`. Screenings contain
+  `subject` and `screened_at`. Use at most one applicable screening record
+  per subject. Provide every grant, including earlier grants still active.
+  Use UTC calendar dates or UTC timestamps with seconds and optional
+  three-digit milliseconds. Equal precise timestamps fail strict precedence.
+  Equal days with unknown time are inconclusive. The validator checks each
+  grant. Extra grants outside the roster prevent a pass. A confirmed late
+  screening still fails when other records are missing.
+
+An optional positive `max_age_days` sets an inclusive limit in UTC calendar
+days from the evidence record's `collected_at`. Missing or future dates under
+this rule, expired evidence, changed sources and uncaptured inputs produce
+`inconclusive`. Without this option there is no age test. A roster still needs
+independent review for completeness. The CLI cannot establish real-world scope.
+
+Use `schema evidence-requirement`, `schema artifact` and `schema validation`
+to inspect record shapes. A dry run can read evidence and return preview IDs.
+Those IDs are not saved. Each actual capture and run adds a new record.
+
+### Protect the workspace
+
+Use pseudonymous subject IDs. History includes them and appears in JSON and YAML
+exports. The files are local and unencrypted. Protect the directory and its backups.
+Snapshot files use the hidden name `.poamslayer-<sha256>.artifact`. The CLI writes
+new files exclusively and reuses identical bytes. A failed metadata write can
+leave an unreferenced snapshot. Avoid storing sensitive workspaces in source control.
+
+Back up the complete directory, including hidden files and original attachments.
+A JSON export alone cannot restore the snapshot bytes. `workspace put` rejects
+adding, removing or rewriting history. Older strict clients reject the optional
+`assurance` field. Keep a backup before first use.
+
+`check` verifies every stored snapshot and compares each latest capture to
+the source path, collection date and bytes. It cannot detect changes before
+the first capture. Recapture a changed source and rerun the affected rules.
+Historical reviews stay as recorded. No validator assigns an assessment result.
+
 ## Stack ownership and assessment boundaries
 
 `stack inspect` looks up product profiles. The plural `stacks` commands read

@@ -1,0 +1,9 @@
+request_id: screening
+objective_id: '3.9.1[a]'
+scope: Engineering employees with enclave access
+question: Did each person complete screening before access authorization?
+validator: screening-order
+inputs:
+  roster: roster
+  grants: grants
+  screenings: screenings
