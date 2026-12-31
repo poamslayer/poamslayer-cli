@@ -15,6 +15,7 @@ test('retain failures on earlier grants and flag unknown subjects', () => {
   const earlier = { ...grant, authorized_at: '2026-05-01' };
   const outcome = screeningOrder(['A'], [earlier, grant, { ...grant, subject: 'B' }], [screen]);
   expect(outcome.result).toBe('fail');
+  expect(outcome.reasons).toEqual(['late', 'incomplete_coverage']);
   expect(outcome.observations.map(o => o.outcome)).toEqual(['late', 'before', 'outside_roster']);
 });
 

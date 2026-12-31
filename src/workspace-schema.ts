@@ -129,6 +129,16 @@ export const workspaceSchema = z.strictObject({
   });
   const evidence = indexBy('evidence', workspace.evidence, 'evidence_id');
   workspace.assurance?.requirements.forEach((request, i) => {
+    if (request.coverage) {
+      const inputs = new Set<string>(Object.values(request.inputs));
+      for (const id of request.coverage.artifact_ids) {
+        const item = workspace.assurance?.artifacts.find(a => a.artifact_id === id);
+        if (!item || !inputs.delete(item.evidence_id)) {
+          error(['assurance', 'requirements', i, 'coverage'], 'Unexpected coverage artifact: ' + id);
+        }
+      }
+      if (inputs.size) error(['assurance', 'requirements', i, 'coverage'], 'Review every input artifact');
+    }
     for (const [role, id] of Object.entries(request.inputs)) {
       if (!evidence.has(id)) error(['assurance', 'requirements', i, 'inputs', role], 'Unknown evidence ID: ' + id);
     }

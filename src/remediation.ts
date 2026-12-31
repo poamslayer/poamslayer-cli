@@ -94,7 +94,7 @@ export function reviewPlans(result: ReturnType<typeof readiness>, book: Book, to
       return !matches.length || !matches.every(covers);
     });
     const missing_plans = uncovered(f => !!f.plan);
-    const missing_entries = uncovered(f => !!entry?.finding_ids.includes(f.finding_id));
+    const missing_entries = r.poam === 'excluded' ? [] : uncovered(f => !!entry?.finding_ids.includes(f.finding_id));
     return { requirement_id: r.requirement_id, poam: r.poam, missing_plans, missing_entries };
   });
   const findings = book.findings.map(f => {

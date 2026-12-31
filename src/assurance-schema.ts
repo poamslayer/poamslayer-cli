@@ -1,8 +1,9 @@
+import { coverageSchema } from './coverage.js';
 import { z } from 'zod';
 import { objectiveId, objectives, text, uniqueList } from './data.js';
 
 const request = {
-  request_id: text, question: text, scope: text,
+  coverage: coverageSchema.optional(), request_id: text, question: text, scope: text,
   max_age_days: z.number().int().positive().optional(),
 };
 export const requestSchema = z.discriminatedUnion('validator', [

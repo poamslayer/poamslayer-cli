@@ -1,3 +1,4 @@
+import { covers, sameCaptures } from './coverage.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -77,6 +78,12 @@ export function evaluate(dir: string, ws: Workspace, id: string): Run {
         if (days < 0 || days > request.max_age_days) reasons.push('outside_window:' + role);
       }
     }
+  }
+  const coverage = request.coverage;
+  if (coverage) {
+    const boundary = ws.topology?.boundaries.find(b => b.boundary_id === coverage.boundary_id);
+    if (!covers(coverage, boundary)) reasons.push('boundary_mismatch');
+    if (!sameCaptures(coverage.artifact_ids, artifact_ids)) reasons.push('coverage_changed');
   }
   const meta = { run_id: randomUUID(), evaluated_at: time.toISOString(), validator_version: 1 as const, request, artifact_ids };
   if (reasons.length) return { ...meta, result: 'inconclusive', reasons, observations: [] };

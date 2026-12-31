@@ -127,3 +127,9 @@ missing entries and evidence review flags. Read `remediation get <assessment-id>
 before editing. Preserve all findings and history in the replacement. Preview
 with `remediation put --dry-run`. Never infer formal closeout from a closed
 finding or change a decision to reflect risk acceptance.
+
+For structured boundaries, inspect `boundaries explain <id>`. Require a real
+population review before supplying request coverage or manual population_review.
+Never copy another boundary's decision. Use distinct reviewed requests and
+runs per boundary. Inspect `assessments report` after saving. Workspace validity
+alone says nothing about readiness. An unsupplied SSP has unknown status.
