@@ -69,6 +69,18 @@ test.each(['MET', 'NOT_MET'])('Juniper keeps enclave %s out of Research', propos
     draft.boundary!.boundary_id = 'enclave';
     expect(row()).toMatchObject({ proposed, deduction: proposed === 'MET' ? 0 : 3 });
 
+    if (proposed === 'NOT_MET') {
+      const manual = structuredClone(draft);
+      const d = manual.decisions[0];
+      d.population_review = target;
+      d.proposed = 'MET';
+      delete d.observations[0].run_id;
+      expect(report(dir, ws, manual).review[d.objective_id]).toBe('conflicting_run');
+      manual.boundary!.boundary_id = 'research';
+      d.population_review = { ...target, boundary_id: 'research', population: shared.population };
+      expect(report(dir, ws, manual).review).toEqual({});
+    }
+
     draft.boundary!.revision = ws.topology!.boundaries[0].revision = 2;
     expect(reason()).toBe('boundary_mismatch');
     draft.boundary!.revision = ws.topology!.boundaries[0].revision = 1;
@@ -89,6 +101,26 @@ test.each(['MET', 'NOT_MET'])('Juniper keeps enclave %s out of Research', propos
     expect(row()?.proposed).toBe(proposed);
     draft.boundary!.boundary_id = 'research';
     expect(reason()).toBe('review_population');
+
+    if (proposed === 'NOT_MET') {
+      const put = (name: string, rows: unknown) =>
+        writeFileSync(join(dir, 'screening', name + '.json'), JSON.stringify(rows));
+      put('grants', ['A', 'B', 'C', 'D', 'E'].map(subject => ({ subject, authorized_at: '2026-07-01' })));
+      put('screenings', ['A', 'B', 'C', 'D', 'E'].map(subject => ({ subject, screened_at: '2026-06-30' })));
+      const captures = ids.map(id => capture(dir, ws, id, false));
+      data.artifacts.push(...captures);
+      data.requirements[0] = { ...data.requirements[0], coverage: {
+        ...coverage, artifact_ids: captures.map(c => c.artifact_id),
+      } };
+      draft.boundary!.boundary_id = 'enclave';
+      decision.proposed = 'MET';
+      expect(reason()).toBe('conflicting_run');
+      const retest = evaluate(dir, ws, request.request_id);
+      expect(retest.result).toBe('pass');
+      data.runs.push(retest);
+      decision.observations[0].run_id = retest.run_id;
+      expect(row()?.proposed).toBe('MET');
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

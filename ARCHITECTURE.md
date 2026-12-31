@@ -89,10 +89,9 @@ capability definitions. The customer name identifies the owning organization.
 Validation resolves capability versions, service revisions, workspace components
 and owner names. Each boundary has an independent acyclic dependency graph.
 
-The CLI compares retained revisions under the workspace writer lock. It stores
-only current records. Program names, scope descriptions and owner attestations
-remain declarations. No assessment snapshot, identity verification, history
-or scope inference is implied. See the [example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries).
+The writer checks both current and archived topology revisions. A superseded
+record goes into a numbered history entry. An inherited objective allocation
+pins its agreement and service revision. Owner statements remain declarations. See the [example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries).
 
 ## Local assurance
 
@@ -147,7 +146,9 @@ the authorization scope. The operator fixes the invocation and provisions
 credentials outside the request. Each writer command reloads policy and state
 under the workspace staging lock. The audit length is the write revision.
 A proposal ID selects an immutable decision payload. Its dependency digest
-covers the workspace outside the authority ledger plus source file contents.
+includes the current requirement’s decisions and prior approvals, workspace
+configuration, assurance data, remediation and source file contents. Other
+requirements’ decisions and archived snapshots are excluded.
 Approvals recheck linked runs and grants. A single rename publishes ledger,
 receipt and domain changes. Capture can leave an unreferenced content-addressed
 snapshot after a failed publication. Owner-controlled storage and source-file

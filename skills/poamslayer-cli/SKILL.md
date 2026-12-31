@@ -141,3 +141,9 @@ Discover requests through `schema writer`. Read the revision before mutation.
 Preserve the request ID on retries. Submit proposed objective decisions
 without a reviewer field. Leave coverage review and approval to authorized
 people. Never use an owner command as a fallback for a denied request.
+
+Inspect review_inheritance before relying on a shared service. Resolve
+conflicting_run by reviewing fresh evidence and rerunning the same check.
+Preserve historical findings and use a distinct ID for a new failure.
+Consult workspace history for origin_revision. Refresh the writer revision
+between approvals even when reviewing independent requirements.

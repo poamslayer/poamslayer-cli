@@ -5,7 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { policySchema, writerSchema, type Authority } from './authority-schema.js';
 import { assessmentSchema } from './assessment.js';
-import { report } from './assessment-cli.js';
+import { revise } from './revisions.js';
+import { conflicts, report } from './assessment-cli.js';
 import { assurance, capture, evaluate } from './assurance.js';
 import { covers, sameCaptures } from './coverage.js';
 import { validateFiles, workspaceSchema, type Workspace } from './workspace-schema.js';
@@ -21,10 +22,18 @@ export class Refusal extends Error {
 function deny(): never { throw new Refusal(3, 'access_denied'); }
 function stale(): never { throw new Refusal(4, 'refresh_and_retry'); }
 
-function dependencies(root: string, ws: Workspace) {
-  const { authority, ...records } = ws;
+function dependencies(root: string, ws: Workspace, objective?: string) {
+  const { authority, history, ...records } = ws;
+  if (objective) {
+    const requirement = objective.split('[')[0] + '[';
+    records.assessments = ws.assessments?.map(a => ({ ...a,
+      decisions: a.decisions.filter(d => d.objective_id.startsWith(requirement)),
+    }));
+  }
   const files = ws.evidence.map(e => e.path ? hash(readFileSync(join(root, e.path))) : null);
-  return digest([records, files]);
+  const approvals = objective ? authority?.proposals.filter(p => p.status === 'approved' &&
+    p.decision.objective_id.split('[')[0] === objective.split('[')[0]).map(p => p.proposal_id) ?? [] : [];
+  return digest([records, files, approvals]);
 }
 
 export function writer(root: string, input: unknown, dry: boolean) {
@@ -64,7 +73,8 @@ export function writer(root: string, input: unknown, dry: boolean) {
     const proposal = 'proposal_id' in q ? ledger.proposals.find(p => p.proposal_id === q.proposal_id) : undefined;
     if ('proposal_id' in q && (!proposal || proposal.actor === actor.actor)) deny();
     if (q.action === 'inspect') {
-      reply = { ...proposal, revision, ...binding };
+      reply = { ...proposal, revision, ...binding,
+        conflicting_run: conflicts(root, ws, target, proposal!.decision.objective_id) };
       return;
     }
     const payload = digest(q);
@@ -94,7 +104,8 @@ export function writer(root: string, input: unknown, dry: boolean) {
       allowedInputs(d, actor);
       const a = assessmentSchema.parse({ ...target, decisions: upsert(target.decisions,
         { ...d, reviewer: actor.actor }, 'objective_id') });
-      if (report(root, ws, a).review[d.objective_id]) stale();
+      const issue = report(root, ws, a).review[d.objective_id];
+      if (issue) throw new Refusal(4, issue);
       return a;
     };
     switch (q.action) {
@@ -128,7 +139,7 @@ export function writer(root: string, input: unknown, dry: boolean) {
         candidate(q.decision);
         receipt.proposal_id = randomUUID();
         ledger.proposals.push({ proposal_id: receipt.proposal_id, actor: actor.actor, decision: q.decision,
-          dependencies: before, status: 'pending' });
+          dependencies: dependencies(root, ws, q.decision.objective_id), status: 'pending' });
         break;
       case 'approve':
       case 'reject':
@@ -136,7 +147,7 @@ export function writer(root: string, input: unknown, dry: boolean) {
         receipt.proposal_id = proposal.proposal_id;
         if (q.action === 'approve') {
           const author = actors.find(a => a.actor === proposal.actor && a.grants.includes('propose'));
-          if (proposal.dependencies !== before || !author) stale();
+          if (proposal.dependencies !== dependencies(root, ws, proposal.decision.objective_id) || !author) stale();
           allowedInputs(proposal.decision, author);
           ws.assessments = upsert(ws.assessments!, candidate(proposal.decision), 'assessment_id');
           proposal.status = 'approved';
@@ -144,11 +155,12 @@ export function writer(root: string, input: unknown, dry: boolean) {
         break;
     }
     if (q.action === 'approve' && before !== dependencies(root, { ...ws, assessments: original })) stale();
-    const after = dependencies(root, ws);
+    const next = q.action === 'approve' ? revise({ ...ws, assessments: original }, ws) : ws;
+    const after = dependencies(root, next);
     ledger.audit.push({ actor: actor.actor, grant, at: new Date().toISOString(), payload,
       reason: 'reason' in q ? q.reason : q.action, before, after, receipt });
     reply = receipt;
-    return workspaceSchema.parse({ ...ws, authority: ledger });
+    return workspaceSchema.parse({ ...next, authority: ledger });
   });
   return dry ? { dry_run: true, preview: reply } : reply;
 }

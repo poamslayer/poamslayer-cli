@@ -20,7 +20,7 @@ import { get, listObjectives, requirementSummaries, search } from './lookup.js';
 import { output, status } from './output.js';
 import { render } from './render.js';
 import { stack } from './stack.js';
-import { validateFiles, type Workspace } from './workspace-schema.js';
+import { workspaceInput, validateFiles, type Workspace } from './workspace-schema.js';
 import { directory, init, readWorkspace, setImplementation, update, upsert } from './workspace.js';
 
 const { version } = createRequire(import.meta.url)('../package.json');
@@ -84,6 +84,9 @@ matrix.command('list').description('List all objectives with candidates and assi
   .action(() => send(cam(workspace()).list()));
 matrix.command('gaps').description('List unresolved allocations and explicitly missing evidence')
   .action(() => send(cam(workspace()).list().filter(row => row.gaps.length)));
+matrix.command('service-impact <provider-id> <service-id>').description('List objectives explicitly relying on a provider service')
+  .action((provider, service) => send(cam(workspace()).list().filter(row =>
+    row.allocations?.some(a => a.provider_id === provider && a.service_id === service))));
 matrix.command('impact <component-id>').description('List candidate and assigned objectives for a component')
   .action(id => {
     const data = workspace();
@@ -159,10 +162,11 @@ cli.command('writer').description('Handle one authenticated JSON request on stdi
     status(JSON.stringify({ error: error.message, retry: error.code === 4 ? 'read_current_state' : 'check_with_operator' }));
   }
 });
+ws.command('history').description('Read superseded records by revision').action(() => send(workspace().history ?? []));
 ws.command('get').description('Read the workspace').action(() => send(workspace()));
 ws.command('put').description('Replace the entire workspace from stdin').action(() => {
   const input = stdin();
-  const next = schemas.workspace.parse(input);
+  const next = workspaceInput.parse(input);
   send(update(dir(), !!options().dryRun, current => {
     const old = assurance(current);
     const proposed = assurance(next);

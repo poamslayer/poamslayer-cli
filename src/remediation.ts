@@ -19,6 +19,7 @@ const milestone = z.strictObject({
   milestone_id: text, owner: text, action: text, due: date, verify: text, completed_on: recorded.optional(),
 });
 const finding = z.strictObject({
+  origin_revision: z.number().int().positive().optional(),
   finding_id: text, objective_id: objectiveId, observation: text, deficiency: text,
   risk: z.strictObject({ consequence: text, owner: text }),
   history: z.array(event).min(1),
@@ -67,8 +68,12 @@ export function checkBook(ws: Workspace, book: Book, error: (message: string) =>
   if (draft.scope !== book.scope || draft.boundary?.boundary_id !== book.boundary?.boundary_id ||
     draft.boundary?.revision !== book.boundary?.revision) error('Remediation scope mismatch');
   for (const f of book.findings) {
-    if (!draft.decisions.some(d => d.objective_id === f.objective_id && d.proposed === 'NOT_MET' &&
-      d.observations.some(o => o.reference === f.observation))) {
+    const origin = f.origin_revision ? ws.history?.find(h => h.revision === f.origin_revision)
+      ?.assessments.find(a => a.assessment_id === book.assessment_id) : draft;
+    if (!origin || origin.scope !== book.scope || origin.boundary?.boundary_id !== book.boundary?.boundary_id ||
+      origin.boundary?.revision !== book.boundary?.revision ||
+      !origin.decisions.some(d => d.objective_id === f.objective_id && d.proposed === 'NOT_MET' &&
+        d.observations.filter(o => o.reference === f.observation).length === 1)) {
       error('Expected a NOT_MET observation for ' + f.objective_id);
     }
     for (const e of f.history) if (e.status === 'closed') {
@@ -90,7 +95,7 @@ export function reviewPlans(result: ReturnType<typeof readiness>, book: Book, to
   const requirements = result.requirements.filter(r => r.not_met.length).map(r => {
     const entry = book.entries.find(e => e.requirement_id === r.requirement_id);
     const uncovered = (covers: (finding: Book['findings'][number]) => boolean) => r.not_met.filter(id => {
-      const matches = book.findings.filter(f => f.objective_id === id);
+      const matches = book.findings.filter(f => !f.origin_revision && f.objective_id === id);
       return !matches.length || !matches.every(covers);
     });
     const missing_plans = uncovered(f => !!f.plan);
@@ -100,7 +105,7 @@ export function reviewPlans(result: ReturnType<typeof readiness>, book: Book, to
   const findings = book.findings.map(f => {
     const milestones = f.plan?.milestones ?? [];
     const linked = book.entries.some(e => e.finding_ids.includes(f.finding_id));
-    return { finding_id: f.finding_id, objective_id: f.objective_id, status: f.history.at(-1)!.status,
+    return { origin_revision: f.origin_revision, finding_id: f.finding_id, objective_id: f.objective_id, status: f.history.at(-1)!.status,
       owner: f.plan?.owner ?? null, linked,
       overdue: milestones.filter(m => !m.completed_on && m.due < today).map(m => m.milestone_id),
       beyond_deadline: milestones.filter(m => linked && due && (m.completed_on ?? m.due) > due).map(m => m.milestone_id),
