@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { cam } from './cam.js';
 import { schema, schemas } from './catalog.js';
 import { getDefinition, listDefinitions } from './definitions.js';
 import { get, listObjectives, requirementSummaries, search } from './lookup.js';
@@ -42,6 +43,28 @@ function lookup(id: string, kind: 'objective' | 'requirement') {
   const row = get(id);
   if (('objective_id' in row) !== (kind === 'objective')) throw new Error('Expected a ' + kind + ' ID.');
   send(row);
+}
+
+const matrix = cli.command('cam').description('Read the workspace control allocation matrix');
+matrix.command('list').description('List all objectives with candidates and assignments')
+  .action(() => send(cam(workspace()).list()));
+matrix.command('gaps').description('List unresolved allocations and explicitly missing evidence')
+  .action(() => send(cam(workspace()).list().filter(row => row.gaps.length)));
+matrix.command('impact <component-id>').description('List candidate and assigned objectives for a component')
+  .action(id => {
+    const data = workspace();
+    find(data.components, 'component_id', id);
+    send(cam(data).list().filter(row => row.assigned_ids.includes(id) || row.candidate_ids.includes(id)));
+  });
+for (const verb of ['get', 'explain']) {
+  matrix.command(verb + ' <objective-id>')
+    .description(verb === 'get' ? 'Read one allocation row' : 'Show matching categories and the recorded implementation')
+    .action(id => {
+      const objective = get(id);
+      if (!('objective_id' in objective)) throw new Error('Expected an objective ID.');
+      const result = cam(workspace()).explain(objective);
+      send(verb === 'get' ? result.row : result);
+    });
 }
 
 const req = cli.command('requirements').description('Security requirement catalog');

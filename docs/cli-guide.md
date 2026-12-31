@@ -4,6 +4,42 @@ Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence
 to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
 works offline after installation.
 
+## Workspace control allocation matrix
+
+Run these read-only queries inside a workspace or pass `--dir` before `cam`.
+For example, start in `examples/acme-precision`.
+
+```bash
+poamslayer cam list
+poamslayer cam get '3.1.1[f]'
+poamslayer cam explain '3.1.1[f]'
+poamslayer cam impact intune
+poamslayer cam gaps
+poamslayer schema cam-row
+```
+
+`list` returns one row per catalog objective in catalog order. `get` returns
+one row. `explain` returns the same `row`, the matching categories for each
+candidate in `matches`, and the recorded `implementation` or null.
+
+| Field | Meaning |
+| --- | --- |
+| `candidate_ids` | Workspace components sharing at least one category with the objective. No profile expansion or scope filtering. |
+| `assigned_ids` | Component IDs explicitly recorded for this objective. |
+| `unmatched_ids` | Assigned IDs without a category match. Acme assigns Intune to 3.1.1[c] this way. |
+| `applicability` | Recorded decision or `unrecorded` if there is no implementation. |
+| `status` | Implementation status, null unless applicable. |
+| `missing_evidence` | Requests explicitly marked missing. File presence and contents are outside this query. |
+
+`impact` returns rows that mention a given component in either ID list.
+A known component with no matches returns an empty array. Unknown IDs fail.
+`gaps` returns rows with at least one reason in the `gaps` array.
+Reasons are `unrecorded`, `undetermined`, `unassigned` for an applicable
+objective without components, and `missing_evidence` for an explicit request.
+An N/A rationale can also have missing evidence. A partial review alone does
+not create a request. These are follow-up items, never assessment findings.
+Use `check` separately for attachment paths.
+
 ## Catalog
 
 These commands read the bundled reference data. No workspace is required.

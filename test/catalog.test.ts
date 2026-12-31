@@ -3,10 +3,10 @@ import { expect, test } from 'vitest';
 import { schema, schemas } from '../src/catalog.js';
 import { definitions, objectives, requirements } from '../src/data.js';
 
-test('publish only the ten reference and workspace record schemas', () => {
+test('publish the reference, workspace and CAM schemas', () => {
   expect(schema()).toEqual({ schemas: [
     'requirement', 'objective', 'definition', 'citation', 'workspace',
-    'component', 'implementation', 'evidence', 'evidence-link', 'poam',
+    'component', 'implementation', 'evidence', 'evidence-link', 'poam', 'cam-row',
   ] });
   for (const name of ['scenario', 'environment', 'contract', 'constructor']) {
     expect(() => schema(name)).toThrow('Unknown schema');

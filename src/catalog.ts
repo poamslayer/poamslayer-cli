@@ -1,3 +1,4 @@
+import { camRowSchema } from './cam.js';
 import { z } from 'zod';
 import { citationSchema, definitionSchema, objectiveSchema, requirementSchema } from './data.js';
 import {
@@ -15,6 +16,7 @@ export const schemas = {
   evidence: evidenceSchema,
   'evidence-link': evidenceLinkSchema,
   poam: planSchema,
+  'cam-row': camRowSchema,
 };
 
 export function schema(name?: string) {

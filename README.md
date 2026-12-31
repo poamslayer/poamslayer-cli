@@ -40,6 +40,7 @@ Run these commands from the repository root.
 ```bash
 poamslayer objectives get '3.1.1[f]' --pretty
 poamslayer --dir examples/acme-precision get '3.1.1[f]' --pretty
+poamslayer --dir examples/acme-precision cam explain '3.1.1[f]' --pretty
 poamslayer --dir examples/acme-precision check
 ```
 

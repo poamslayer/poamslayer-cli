@@ -60,3 +60,9 @@ YAML, so formatting and comments are not durable application data.
 
 See the [command guide](docs/cli-guide.md) for examples and the
 [migration guide](docs/migration.md) for the previous file layout.
+
+## Design direction
+
+The [headless GRC proposal](docs/headless-grc.md) describes future work.
+The current `cam` commands derive rows directly from the catalog and workspace.
+See the [CLI guide](docs/cli-guide.md#workspace-control-allocation-matrix).

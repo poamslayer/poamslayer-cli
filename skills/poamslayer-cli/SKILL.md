@@ -41,6 +41,16 @@ looks for the nearest `workspace.yaml`. Use `init <customer> --dir <directory>`
 for a new workspace. Preserve legacy multi-file workspaces and follow the
 [migration guide](../../docs/migration.md) in a separate directory.
 
+## Inspect allocations
+
+Use `cam list` for all objectives, `cam get <objective-id>` for one row and
+`cam explain <objective-id>` for matched categories and the customer record.
+Use `schema cam-row` for the row shape. In `cam impact <component-id>`,
+distinguish candidates from explicit assignments. Preserve assignments even
+without category matches. Treat `cam gaps` as a work queue for missing
+decisions, assignments or explicit evidence requests. Never infer assessment
+results from these rows.
+
 ## Write and verify
 
 Pass YAML or JSON on stdin. For example, preview a new record for an objective

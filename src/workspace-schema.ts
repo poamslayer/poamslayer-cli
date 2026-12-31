@@ -41,6 +41,7 @@ export const evidenceLinkSchema = z.discriminatedUnion('status', [
 ]);
 
 const reviews = z.array(evidenceLinkSchema);
+export const implementationStatus = z.enum(['not_assessed', 'planned', 'implemented']);
 export const implementationSchema = z.discriminatedUnion('applicability', [
   z.strictObject({
     objective_id: objectiveRef,
@@ -56,7 +57,7 @@ export const implementationSchema = z.discriminatedUnion('applicability', [
     objective_id: objectiveRef,
     applicability: z.literal('applicable'),
     applicability_rationale: text.optional(),
-    status: z.enum(['not_assessed', 'planned', 'implemented']),
+    status: implementationStatus,
     responsibility: z.enum(['osc', 'shared', 'inherited']).optional(),
     conformity_statement: text.optional(),
     component_ids: uniqueList(text, 0),
