@@ -1,0 +1,79 @@
+import { isDeepStrictEqual } from 'node:util';
+import type { Command } from 'commander';
+import { assessmentSchema, contextError, methodology, readiness, type Assessment } from './assessment.js';
+import { assurance, evaluate } from './assurance.js';
+import { get } from './lookup.js';
+import { readWorkspace, update, upsert } from './workspace.js';
+import type { Workspace } from './workspace-schema.js';
+
+function report(root: string, ws: Workspace, a: Assessment) {
+  const error = contextError(ws, a);
+  if (error) throw new Error(error);
+  const data = assurance(ws);
+  const review = new Map<string, string>();
+  for (const d of a.decisions) {
+    for (const o of d.observations) {
+      if (!o.run_id) continue;
+      const run = data.runs.find(r => r.run_id === o.run_id)!;
+      const id = run.request.request_id;
+      const current = data.requirements.find(r => r.request_id === id);
+      if (!isDeepStrictEqual(current, run.request) || data.runs.findLast(r => r.request.request_id === id) !== run) {
+        review.set(d.objective_id, 'superseded_run');
+        continue;
+      }
+      const fresh = evaluate(root, ws, id);
+      if (!isDeepStrictEqual(fresh.artifact_ids, run.artifact_ids) || fresh.result !== run.result ||
+        run.result === 'inconclusive' || run.result === 'error') {
+        review.set(d.objective_id, 'recheck_evidence');
+      } else if (d.proposed === 'MET' && run.result === 'fail') {
+        review.set(d.objective_id, 'conflicting_run');
+      }
+    }
+  }
+  return readiness(a, review);
+}
+
+export function registerAssessments(cli: Command, dir: () => string, dry: () => boolean,
+  stdin: () => unknown, send: (value: unknown) => void) {
+  const commands = cli.command('assessments').description('CMMC Level 2 readiness drafts and estimates');
+  commands.command('methodology').description('Show supported methods, rules and sources').action(() => send(methodology));
+  commands.command('preview').description('Estimate readiness from a draft on stdin without saving').action(() => {
+    const root = dir();
+    send(report(root, readWorkspace(root), assessmentSchema.parse(stdin())));
+  });
+  commands.command('put').description('Save or replace a complete readiness draft from stdin').action(() => {
+    const a = assessmentSchema.parse(stdin());
+    update(dir(), dry(), ws => ({ ...ws, assessments: upsert(ws.assessments ?? [], a, 'assessment_id') }));
+    send(a);
+  });
+  commands.command('list').description('List saved draft IDs').action(() => {
+    send((readWorkspace(dir()).assessments ?? []).map(a => a.assessment_id));
+  });
+  function load(id: string) {
+    const root = dir();
+    const ws = readWorkspace(root);
+    const a = ws.assessments?.find(item => item.assessment_id === id);
+    if (!a) throw new Error('Unknown assessment: ' + id);
+    return { root, ws, a };
+  }
+  commands.command('get <id>').description('Read the saved readiness draft').action(id => send(load(id).a));
+  commands.command('report <id>').description('Estimate score and conditional POA&M eligibility').action(id => {
+    const { root, ws, a } = load(id);
+    send(report(root, ws, a));
+  });
+  commands.command('explain <id> <requirement-id>').description('Trace a requirement to its objective proposals').action((id, ref) => {
+    const { root, ws, a } = load(id);
+    const req = get(ref);
+    if ('objective_id' in req) throw new Error('Expected a requirement ID.');
+    const result = report(root, ws, a);
+    const row = result.requirements.find(r => r.requirement_id === req.requirement_id)!;
+    const scoring_input = row.requirement_id === '3.5.3' ? a.mfa : row.requirement_id === '3.13.11' ? a.encryption
+      : row.requirement_id === '3.12.4' ? a.ssp_status : undefined;
+    send({ ...row, readiness_only: true, sources: result.sources, assessment_id: id, methodology: a.methodology,
+      scope: a.scope, boundary: a.boundary, scoring_input, catalog_points: req.sprs_points,
+      objectives: req.objectives.map(({ objective_id }) => ({
+        objective_id, decision: a.decisions.find(d => d.objective_id === objective_id) ?? null,
+        review: result.review[objective_id] ?? null,
+      })) });
+  });
+}

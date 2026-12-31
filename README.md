@@ -33,6 +33,15 @@ npm run build
 npm link
 ```
 
+## Preview Level 2 readiness
+
+```bash
+poamslayer --dir examples/acme-precision assessments preview < examples/acme-precision/assessment.yaml
+```
+
+The [draft workflow](docs/cli-guide.md#level-2-assessment-readiness) explains
+proposed findings and withholds a total while evidence or decisions are pending.
+
 ## Validate evidence
 
 The [screening example](docs/cli-guide.md#try-a-screening-check) compares

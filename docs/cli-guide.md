@@ -4,6 +4,83 @@ Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence
 to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
 works offline after installation.
 
+## Level 2 assessment readiness
+
+Use a draft to estimate how reviewer proposals affect Level 2 scoring.
+This offline workflow covers self and C3PAO readiness. It never issues a
+certification, submits a score, approves a plan or writes to the CAM.
+
+Run the synthetic example from the repository root in a disposable copy.
+
+```bash
+demo=$(mktemp -d)
+cp -R examples/acme-precision/. "$demo/"
+poamslayer assessments methodology
+poamslayer schema assessment
+poamslayer --dir "$demo" assessments preview < "$demo/assessment.yaml"
+poamslayer --dir "$demo" assessments put --dry-run < "$demo/assessment.yaml"
+poamslayer --dir "$demo" assessments put < "$demo/assessment.yaml"
+poamslayer --dir "$demo" assessments list
+poamslayer --dir "$demo" assessments get engineering-review
+poamslayer --dir "$demo" assessments report engineering-review
+poamslayer --dir "$demo" assessments explain engineering-review AC.L2-3.1.1
+```
+
+The example proposes MET for device identification and NOT_MET for access
+enforcement. Expect one five-point deduction at 3.1.1. The overall score is
+null because 318 objectives remain pending and the SSP status is unknown.
+The example includes a fictional sign-in observation separate from the
+original workspace evidence. It does not resolve the missing evidence link.
+
+### Draft inputs
+
+- Use `cmmc-l2-v1` with `l2_self` or `l2_c3pao`. Set `ssp_status` to
+  `current`, `missing`, `outdated` or `unknown`. Only current can produce a score.
+- Match the workspace assessment type if present. Use the workspace boundary
+  description as scope when it exists. For structured boundaries, supply
+  `boundary: { boundary_id: enclave, revision: 1 }` and describe the population
+  in `scope`. To change a referenced boundary revision, update affected drafts
+  and topology together in a complete workspace replacement.
+- Each decision names one objective, reviewer, rationale and proposed result.
+  Use `MET`, `NOT_MET` or `N_A`. Omit undecided objectives. Each applicable
+  decision needs observations. Each observation needs a method, reference,
+  note and final-form flag. A MET proposal requires final evidence.
+  Reference text, reviewer identity and finality are assertions. A reviewer
+  must judge sufficiency, scope, exceptions and mitigations.
+- Optionally cite a validation `run_id` on an observation. Its objective and
+  scope must match exactly. Reports recheck linked inputs without saving new
+  runs. Superseded, changed, inconclusive or errored runs send an objective
+  back for review. A failed rule conflicts with a MET proposal. A passing
+  rule alone cannot create a decision. Manual references are not revalidated.
+- `put` replaces the complete draft by ID. This is mutable working data.
+  Preserve prior drafts under separate IDs. Previous strict CLI releases
+  reject the optional `assessments` field. Back up the workspace first.
+
+### Read the report
+
+A single proposed failure makes a requirement NOT_MET. Deduct once per
+requirement. All N_A objectives give an N_A requirement with no deduction.
+For mixed MET and N_A, the requirement is MET if nothing is pending.
+The `pending` lists include missing decisions and linked evidence under review.
+A null score means the estimate is incomplete. Inspect `blockers` and `review`.
+The engine also withholds totals if 3.12.4 is unresolved or not MET.
+
+For NOT_MET 3.5.3, supply `mfa: remote_and_privileged_only` for the three-point
+case with [b] and [c] MET and [d] NOT_MET. Use `mfa: none` for the five-point
+case with [b], [c] and [d] NOT_MET. Other patterns need review. For NOT_MET
+3.13.11, use `encryption: non_fips` for three points or `encryption: none`
+for five. Omit these inputs for satisfied requirements. The tool does not
+infer the actual configuration from a product or a category.
+
+`poam` on a row screens individual requirements for conditional status.
+`conditional_poam` checks all proposed failures and the minimum score of 88.
+A candidate still requires a plan and review. No existing plan content,
+milestones or closeout dates are approved or evaluated by this calculation.
+An excluded requirement still needs remediation.
+
+Rule sources: [32 CFR 170.24](https://www.law.cornell.edu/cfr/text/32/170.24)
+and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
+
 ## Evidence snapshots and validation
 
 A requirement names a question, objective, scope, validator and evidence IDs.

@@ -1,3 +1,4 @@
+import { assessmentSchema, contextError } from './assessment.js';
 import { assuranceSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
 import { realpathSync, statSync } from 'node:fs';
@@ -98,6 +99,7 @@ export const workspaceSchema = z.strictObject({
   boundary: text.optional(),
   topology: topologySchema.optional(),
   assurance: assuranceSchema.optional(),
+  assessments: z.array(assessmentSchema).optional(),
   components: z.array(componentSchema),
   evidence: z.array(evidenceSchema),
   implementations: z.array(implementationSchema),
@@ -131,6 +133,11 @@ export const workspaceSchema = z.strictObject({
   });
   workspace.assurance?.artifacts.forEach((item, i) => {
     if (!evidence.has(item.evidence_id)) error(['assurance', 'artifacts', i], 'Unknown evidence ID: ' + item.evidence_id);
+  });
+  indexBy('assessments', workspace.assessments ?? [], 'assessment_id');
+  workspace.assessments?.forEach((draft, i) => {
+    const message = contextError(workspace, draft);
+    if (message) error(['assessments', i], message);
   });
   indexBy('implementations', workspace.implementations, 'objective_id');
   indexBy('poams', workspace.poams, 'requirement_id');

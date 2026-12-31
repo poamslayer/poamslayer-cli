@@ -109,3 +109,13 @@ when exit status is zero. Review `validations list --request <request-id>`
 and `artifacts list` for provenance. Run `check` before relying on old evidence.
 Preserve incomplete observations alongside failures. Never treat a validation
 pass as an assessment determination. Keep subject identifiers private.
+
+## Estimate Level 2 readiness
+
+Inspect `assessments methodology` and `schema assessment`. Preview a complete
+draft with `assessments preview` on stdin before saving. Never invent reviewer
+names, evidence, applicability or partial-credit conditions. Omit unresolved
+decisions. Read `assessments report <id>` and `assessments explain <id> <requirement-id>`.
+Report pending objectives, review reasons and blockers alongside any estimate.
+A null score is incomplete. A conditional POA&M candidate still needs review.
+Do not treat readiness estimates as official determinations.
