@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { explainBoundary, type Topology } from './topology.js';
 import { capabilities, suggestionsFor } from './data.js';
 import { elementTypes } from './capabilities.js';
 import { cam } from './cam.js';
@@ -117,6 +118,29 @@ cli.command('schema [name]').description('List record types or print a JSON Sche
 
 cli.command('init <customer>').description('Create workspace.yaml in --dir or the current directory')
   .action(customer => send(init(customer, options().dir, !!options().dryRun)));
+function topology(): Topology {
+  return workspace().topology ?? { stacks: [], boundaries: [] };
+}
+
+const structure = cli.command('topology').description('Stack ownership and assessment boundaries');
+structure.command('get').description('Read the complete topology').action(() => send(topology()));
+structure.command('put').description('Replace the topology from stdin, preserving other workspace records').action(() => {
+  const input = schemas.topology.parse(stdin());
+  send(update(dir(), !!options().dryRun, current => ({ ...current, topology: input })).topology);
+});
+const stacks = cli.command('stacks').description('Operational owners and services');
+stacks.command('list').description('List workspace stacks').action(() => send(topology().stacks));
+stacks.command('get <id>').description('Read a stack by ID')
+  .action(id => send(find(topology().stacks, 'stack_id', id)));
+const boundaries = cli.command('boundaries').description('Explicit assessment scope and inheritance');
+boundaries.command('list').description('List assessment boundaries').action(() => send(topology().boundaries));
+boundaries.command('get <id>').description('Read one boundary by ID')
+  .action(id => send(find(topology().boundaries, 'boundary_id', id)));
+boundaries.command('explain <id>').description('Resolve inherited services, owner names and local duties').action(id => {
+  const data = topology();
+  send(explainBoundary(data, find(data.boundaries, 'boundary_id', id)));
+});
+
 const ws = cli.command('workspace').description('Full workspace records');
 ws.command('get').description('Read the workspace').action(() => send(workspace()));
 ws.command('put').description('Replace the entire workspace from stdin').action(() => {

@@ -1,3 +1,4 @@
+import { topologySchema } from './topology.js';
 import { capabilitySchema, elementTypeSchema } from './capabilities.js';
 import { camRowSchema } from './cam.js';
 import { z } from 'zod';
@@ -20,6 +21,7 @@ export const schemas = {
   'cam-row': camRowSchema,
   capability: capabilitySchema,
   'element-type': elementTypeSchema,
+  topology: topologySchema,
 };
 
 export function schema(name?: string) {

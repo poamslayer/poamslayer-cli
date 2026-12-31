@@ -4,6 +4,56 @@ Run `poamslayer cli list` to enumerate commands, `poamslayer cli search evidence
 to find commands by keyword, or `poamslayer <command> --help` for usage. The CLI
 works offline after installation.
 
+## Stack ownership and assessment boundaries
+
+`stack inspect` looks up product profiles. The plural `stacks` commands read
+operational owners in the workspace. The optional `topology` record groups
+stacks and boundaries so a change can update every affected reference in one
+write. Existing workspaces start with empty lists. The original `boundary`
+description remains independent. Older strict readers reject workspaces once
+you add this field. Back up the workspace before adopting it.
+
+Try the synthetic example from the repository root in a disposable copy.
+
+```bash
+demo=$(mktemp -d)
+cp -R examples/acme-precision/. "$demo/"
+poamslayer schema topology
+poamslayer --dir "$demo" topology put --dry-run < "$demo/topology.yaml"
+poamslayer --dir "$demo" topology put < "$demo/topology.yaml"
+poamslayer --dir "$demo" topology get
+poamslayer --dir "$demo" stacks list
+poamslayer --dir "$demo" stacks get people
+poamslayer --dir "$demo" boundaries list
+poamslayer --dir "$demo" boundaries get enclave
+poamslayer --dir "$demo" boundaries explain enclave
+```
+
+Only `workspace.yaml` persists decisions. The example `topology.yaml` is input
+to the command. `topology put` replaces the entire topology, including any
+omitted entries in its arrays. Start edits from a fresh `topology get`.
+`workspace put` replaces everything and removes topology if omitted.
+
+- A stack names its owner and the components it owns. A component may have
+  one owner or remain unallocated. Each offered service identifies a capability
+  version, the provider's duties, its scope and a revision.
+- A boundary names a program and population. Include components explicitly
+  from selected stacks. Exclusions require a reason. Unlisted components stay
+  unclassified. Selecting a stack never includes every component automatically.
+- Each agreement names a selected consumer and a provider, which may be
+  outside the boundary. Pin the provider's service revision. Record covered
+  scope, inherited work, remaining local duties, access to evidence and both
+  owners' names. Cycles within a boundary are invalid. Dependencies are direct.
+- Increase the service revision when changing its duties or scope. Update all
+  referencing agreements and increment each changed boundary revision together.
+  These checks compare retained IDs against current records. They do not keep
+  historical versions or detect deletion followed by recreation.
+
+Owner names are recorded assertions. The CLI cannot authenticate approvals
+or verify that free-text populations overlap. Inspect these before relying on
+a service. The commands leave CAM allocations and assessment decisions alone.
+JSON and YAML exports preserve topology. Markdown and CSV summarize objectives.
+
 ## Capability library
 
 These queries work offline without a workspace.

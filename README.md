@@ -33,6 +33,12 @@ npm run build
 npm link
 ```
 
+## Model shared responsibilities
+
+The [stack and boundary example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries)
+shows how engineering relies on HR screening while retaining access approval.
+The optional topology uses existing workspace component IDs.
+
 ## Explore the pilot capability library
 
 ```bash

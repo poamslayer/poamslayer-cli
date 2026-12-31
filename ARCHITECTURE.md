@@ -79,3 +79,17 @@ the objective catalog at build and load time. Element types describe possible
 participants. Existing component category tags continue to drive CAM matches.
 The CLI adds suggestions only to the explanation. No capability records or
 element types are copied into customer workspaces.
+
+## Operational scope
+
+The optional workspace topology owns stacks and versioned assessment
+boundaries. Each boundary contains its own direct inheritance agreements.
+The stack records a single operational owner and offers services tied to
+capability definitions. The customer name identifies the owning organization.
+Validation resolves capability versions, service revisions, workspace components
+and owner names. Each boundary has an independent acyclic dependency graph.
+
+The CLI compares retained revisions under the workspace writer lock. It stores
+only current records. Program names, scope descriptions and owner attestations
+remain declarations. No assessment snapshot, identity verification, history
+or scope inference is implied. See the [example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries).

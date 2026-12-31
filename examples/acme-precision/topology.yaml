@@ -1,0 +1,37 @@
+stacks:
+  - stack_id: people
+    owner: HR lead
+    component_ids: []
+    services:
+      - service_id: screening
+        revision: 1
+        capability_id: personnel-screening
+        capability_version: 1
+        scope: Engineering employees
+        duties: Complete and record screening before access approval.
+  - stack_id: engineering
+    owner: Engineering IT lead
+    component_ids: [laptops, intune, entra]
+    services: []
+boundaries:
+  - boundary_id: enclave
+    program: Engineering CMMC review
+    revision: 1
+    population: Engineering employees assigned laptops
+    stack_ids: [engineering]
+    component_ids: [laptops, entra]
+    exclusions:
+      - component_id: intune
+        reason: Evaluated separately in this synthetic example.
+    inheritance:
+      - consumer_id: engineering
+        provider_id: people
+        service_id: screening
+        service_revision: 1
+        scope: Engineering employees assigned laptops
+        inherited_duties: Complete screening and retain results.
+        local_duties: Check completion before granting access.
+        evidence_access: Request a completion report through HR.
+        acceptance:
+          provider: HR lead
+          consumer: Engineering IT lead

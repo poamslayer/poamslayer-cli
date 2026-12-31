@@ -1,3 +1,4 @@
+import { topologySchema } from './topology.js';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -94,6 +95,7 @@ export const workspaceSchema = z.strictObject({
   schema_version: z.literal(1),
   customer_name: text,
   boundary: text.optional(),
+  topology: topologySchema.optional(),
   components: z.array(componentSchema),
   evidence: z.array(evidenceSchema),
   implementations: z.array(implementationSchema),
@@ -114,6 +116,11 @@ export const workspaceSchema = z.strictObject({
   }
 
   const components = indexBy('components', workspace.components, 'component_id');
+  workspace.topology?.stacks.forEach((stack, i) => {
+    stack.component_ids.forEach((id, j) => {
+      if (!components.has(id)) error(['topology', 'stacks', i, 'component_ids', j], 'Unknown component ID: ' + id);
+    });
+  });
   const evidence = indexBy('evidence', workspace.evidence, 'evidence_id');
   indexBy('implementations', workspace.implementations, 'objective_id');
   indexBy('poams', workspace.poams, 'requirement_id');
