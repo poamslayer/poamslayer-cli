@@ -1,3 +1,5 @@
+import { isDeepStrictEqual as same } from 'node:util';
+import { archivedBinding, binding } from './identity.js';
 import { z } from 'zod';
 import { objectiveId, text, uniqueList } from './data.js';
 import type { readiness } from './assessment.js';
@@ -7,7 +9,7 @@ const date = z.iso.date();
 const recorded = date.refine(d => d <= new Date().toISOString().slice(0, 10), 'Future event date');
 const event = z.discriminatedUnion('status', [
   z.strictObject({ status: z.enum(['open', 'assigned', 'remediation_reported', 'verification_pending']), date: recorded }),
-  z.strictObject({ status: z.literal('closed'), date: recorded, reviewer: text, rationale: text, evidence_ids: uniqueList(text, 1) }),
+  z.strictObject({ status: z.literal('closed'), occurrence_id: text.optional(), artifact_id: text.optional(), date: recorded, reviewer: text, rationale: text, evidence_ids: uniqueList(text, 1) }),
   z.strictObject({ status: z.literal('reopened'), date: recorded, reviewer: text, rationale: text }),
 ]);
 const transitions = {
@@ -19,6 +21,8 @@ const milestone = z.strictObject({
   milestone_id: text, owner: text, action: text, due: date, verify: text, completed_on: recorded.optional(),
 });
 const finding = z.strictObject({
+  capture_count: z.number().int().nonnegative().optional(),
+  link: z.strictObject({ decision_id: text, observation_id: text, occurrence_id: text, plan_id: text }).optional(),
   origin_revision: z.number().int().positive().optional(),
   finding_id: text, objective_id: objectiveId, observation: text, deficiency: text,
   risk: z.strictObject({ consequence: text, owner: text }),
@@ -70,13 +74,16 @@ export function checkBook(ws: Workspace, book: Book, error: (message: string) =>
   for (const f of book.findings) {
     const origin = f.origin_revision ? ws.history?.find(h => h.revision === f.origin_revision)
       ?.assessments.find(a => a.assessment_id === book.assessment_id) : draft;
-    if (!origin || origin.scope !== book.scope || origin.boundary?.boundary_id !== book.boundary?.boundary_id ||
-      origin.boundary?.revision !== book.boundary?.revision ||
+    const expected = f.origin_revision ? archivedBinding(ws, book.assessment_id, f) : binding(draft, f);
+    if (!origin || (f.link && !same(f.link, expected)) ||
       !origin.decisions.some(d => d.objective_id === f.objective_id && d.proposed === 'NOT_MET' &&
         d.observations.filter(o => o.reference === f.observation).length === 1)) {
       error('Expected a NOT_MET observation for ' + f.objective_id);
     }
     for (const e of f.history) if (e.status === 'closed') {
+      if (e.occurrence_id && e.occurrence_id !== f.link?.occurrence_id) error('Closure occurrence mismatch');
+      if (e.artifact_id && !ws.assurance?.artifacts.some(a => a.artifact_id === e.artifact_id &&
+        e.evidence_ids.includes(a.evidence_id))) error('Missing closure artifact');
       for (const id of e.evidence_ids) {
         if (!ws.evidence.some(item => item.evidence_id === id && item.path)) error('Missing closure file: ' + id);
       }
@@ -104,8 +111,8 @@ export function reviewPlans(result: ReturnType<typeof readiness>, book: Book, to
   });
   const findings = book.findings.map(f => {
     const milestones = f.plan?.milestones ?? [];
-    const linked = book.entries.some(e => e.finding_ids.includes(f.finding_id));
-    return { origin_revision: f.origin_revision, finding_id: f.finding_id, objective_id: f.objective_id, status: f.history.at(-1)!.status,
+    const linked = !f.origin_revision && book.entries.some(e => e.finding_ids.includes(f.finding_id));
+    return { link: f.link, origin_revision: f.origin_revision, finding_id: f.finding_id, objective_id: f.objective_id, status: f.history.at(-1)!.status,
       owner: f.plan?.owner ?? null, linked,
       overdue: milestones.filter(m => !m.completed_on && m.due < today).map(m => m.milestone_id),
       beyond_deadline: milestones.filter(m => linked && due && (m.completed_on ?? m.due) > due).map(m => m.milestone_id),

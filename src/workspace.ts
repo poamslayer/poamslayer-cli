@@ -1,3 +1,4 @@
+import { verifyClosure } from './assurance.js';
 import { revise } from './revisions.js';
 import { closeSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -90,6 +91,15 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
     const next = revise(current, edit(current));
     if (next.authority) throw new Error('Cannot import writer history');
     validateFiles(next, dir);
+    for (const book of next.remediation ?? []) {
+      const old = current.remediation?.find(b => b.assessment_id === book.assessment_id);
+      for (const f of book.findings) {
+        const count = old?.findings.find(prev => prev.finding_id === f.finding_id)?.history.length ?? 0;
+        for (const e of f.history.slice(count)) {
+          if (e.status === 'closed' && e.artifact_id) verifyClosure(dir, next, e.artifact_id);
+        }
+      }
+    }
     return next;
   };
   if (dryRun) {

@@ -27,6 +27,12 @@ function changed(dir: string, ws: Workspace, item: Artifact) {
     hash(readFileSync(join(dir, item.source))) !== item.sha256;
 }
 
+export function verifyClosure(dir: string, ws: Workspace, id: string) {
+  const item = assurance(ws).artifacts.find(a => a.artifact_id === id);
+  if (!item || changed(dir, ws, item)) throw new Error('Recapture changed closure evidence');
+  snapshot(dir, item);
+}
+
 export function verifyArtifacts(dir: string, ws: Workspace) {
   const latest = new Map<string, Artifact>();
   for (const item of assurance(ws).artifacts) {

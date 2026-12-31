@@ -698,3 +698,38 @@ approval. An independent requirement's decision can proceed without resubmission
 A competing decision on the same requirement requires new review. Evidence,
 configuration or remediation changes can still invalidate multiple proposals.
 Reject and recreate proposals from older writer versions if they are stale.
+
+## Recurring findings
+
+Use assessment and remediation `get` after each write. Let the CLI generate
+the identity fields. A decision ID identifies one objective in one assessment
+scope. Its revision ID reflects the decision content. An observation ID
+identifies a source reference, method and run within that decision. Keep
+references unique. Changes to rationale or note wording preserve the link to
+the plan. A different reference, method or run can retire that link.
+
+A continuous NOT_MET result has an occurrence ID. A failure after MET starts a
+new occurrence, even if the same test reference is used. A scope change also
+starts a separate decision. Each finding's link identifies the decision,
+occurrence, observation and plan. Archived findings resolve against their
+original assessment. Use workspace history to inspect earlier revisions.
+
+1. After a recurrence, retain the old finding and add another with a fresh
+   finding ID. Omit generated fields on the new record. Start at open or
+   assigned. Never copy a closed history or repurpose an old ID.
+2. Save the book. Read the new finding's link. Append events in order. Prior
+   events are preserved. A historical finding cannot receive additional events.
+3. After recording the new finding, collect verification evidence and run
+   `artifacts capture <evidence-id>`. For a repeat closure include the
+   finding's `link.occurrence_id` as `occurrence_id` and the latest capture's
+   `artifact_id` in the closed event alongside reviewer, date, rationale and
+   evidence_ids. Use a new evidence ID for the retest and include it in that list. Capture bytes
+   already present before the new finding cannot satisfy this check.
+4. Check `remediation review <assessment-id>`. A new snapshot identifies the
+   file used. The reviewer still needs to establish when the test happened and
+   whether the contents prove the fix. This cannot establish formal closeout.
+
+Older drafts gain IDs on revision. Existing archives stay unchanged. Back up
+first and use a separate workspace copy for rollout. Keep older clients away
+from upgraded records. The protected writer still covers objective decisions
+only. Remediation editing remains an owner workflow in unprotected workspaces.

@@ -9,7 +9,23 @@ implementation decisions, component IDs, evidence reviews and POA&Ms in one
 before editing an existing workspace. This release changes both the file format
 and the command interface.
 
-## Install
+## Install the release candidate
+
+Use a disposable copy of the workspace. The package requires Node.js 22.12+
+and does not include a hosted writer. For the review build, install the
+provided archive locally or build the candidate branch from source.
+
+```bash
+npm install --ignore-scripts ./poamslayer-0.3.0-rc.1.tgz
+./node_modules/.bin/poamslayer --version
+node node_modules/poamslayer/examples/acme-precision/writer-demo.mjs
+```
+
+Read [how recurring findings work](docs/cli-guide.md#recurring-findings)
+before importing older drafts. The protected writer requires host isolation.
+Readiness estimates do not issue compliance decisions.
+
+## Install the published version
 
 Use Node.js 22.12 or later.
 
@@ -26,7 +42,7 @@ npx poamslayer requirements get 3.1.19 --pretty
 ### Install from source
 
 ```bash
-git clone https://github.com/poamslayer/poamslayer-cli.git
+git clone --branch release/0.3.0-rc.1 https://github.com/poamslayer/poamslayer-cli.git
 cd poamslayer-cli
 npm ci
 npm run build

@@ -154,3 +154,13 @@ receipt and domain changes. Capture can leave an unreferenced content-addressed
 snapshot after a failed publication. Owner-controlled storage and source-file
 stability are deployment assumptions. The process does not authenticate a
 person beyond possession of a credential assigned by the operator.
+
+## Finding identity
+
+Decision identity is scoped to assessment, method version, population scope,
+boundary revision and objective. Content revisions are separate. Source identity
+includes method, reference and run. The occurrence key includes the ledger
+sequence when a new failure begins. Findings retain that original link and a
+per-finding plan ID. Only active links count toward coverage. Legacy records
+receive deterministic IDs on revision. The snapshot count on creation supplies
+the lower bound for repeat closure evidence. File owners remain trusted.

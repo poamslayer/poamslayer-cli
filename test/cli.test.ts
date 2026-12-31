@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { expect, test, vi } from 'vitest';
 import { mutate, output } from '../src/output.js';
@@ -7,7 +8,7 @@ function run(...args: string[]) {
 }
 
 test('version and help use stdout', () => {
-  expect(run('--version')).toMatchObject({ status: 0, stderr: '', stdout: expect.stringMatching(/^\d+\.\d+\.\d+\n$/) });
+  expect(run('--version')).toMatchObject({ status: 0, stderr: '', stdout: JSON.parse(readFileSync('package.json', 'utf8')).version + '\n' });
   const help = run('--help');
   expect(help).toMatchObject({ status: 0, stderr: '' });
   for (const name of ['cli', 'objectives', 'stack', 'components', 'schema', 'init', 'check', 'export', '--pretty', '--dry-run']) {

@@ -17,12 +17,13 @@ export const methodology = {
 
 const objectiveIds = new Set(objectives.map(o => o.objective_id));
 export const decision = z.strictObject({
+  decision_id: text.optional(), revision_id: text.optional(), occurrence_id: text.optional(),
   objective_id: objectiveId.refine(id => objectiveIds.has(id), 'Unknown objective'),
   proposed: z.enum(['MET', 'NOT_MET', 'N_A']),
   population_review: populationSchema.optional(),
   reviewer: text, rationale: text,
   observations: z.array(z.strictObject({
-    method: z.enum(methodology.methods), reference: text, note: text,
+    observation_id: text.optional(), method: z.enum(methodology.methods), reference: text, note: text,
     final: z.boolean(), run_id: text.optional(),
   })),
 }).superRefine((d, ctx) => {

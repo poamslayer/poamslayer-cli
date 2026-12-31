@@ -81,8 +81,8 @@ export function registerAssessments(cli: Command, dir: () => string, dry: () => 
   const work = cli.command('remediation').description('Internal findings and proposed POA&M entries');
   work.command('put').description('Replace one assessment’s remediation draft from stdin').action(() => {
     const book = remediationSchema.parse(stdin());
-    update(dir(), dry(), ws => ({ ...ws, remediation: upsert(ws.remediation ?? [], book, 'assessment_id') }));
-    send(book);
+    const saved = update(dir(), dry(), ws => ({ ...ws, remediation: upsert(ws.remediation ?? [], book, 'assessment_id') }));
+    send(saved.remediation!.find(b => b.assessment_id === book.assessment_id));
   });
   function records(id: string) {
     const data = load(id);
@@ -102,8 +102,8 @@ export function registerAssessments(cli: Command, dir: () => string, dry: () => 
   });
   commands.command('put').description('Save or replace a complete readiness draft from stdin').action(() => {
     const a = assessmentSchema.parse(stdin());
-    update(dir(), dry(), ws => ({ ...ws, assessments: upsert(ws.assessments ?? [], a, 'assessment_id') }));
-    send(a);
+    const saved = update(dir(), dry(), ws => ({ ...ws, assessments: upsert(ws.assessments ?? [], a, 'assessment_id') }));
+    send(saved.assessments!.find(d => d.assessment_id === a.assessment_id));
   });
   commands.command('list').description('List saved draft IDs').action(() => {
     send((readWorkspace(dir()).assessments ?? []).map(a => a.assessment_id));

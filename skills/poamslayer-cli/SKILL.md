@@ -147,3 +147,8 @@ conflicting_run by reviewing fresh evidence and rerunning the same check.
 Preserve historical findings and use a distinct ID for a new failure.
 Consult workspace history for origin_revision. Refresh the writer revision
 between approvals even when reviewing independent requirements.
+
+Keep the generated link and prior event history on retained findings.
+For a repeat failure start a new finding, then capture new verification
+evidence. Use the current occurrence and artifact IDs for closure. Do not
+treat a capture timestamp as proof of the test date.
