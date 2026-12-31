@@ -1,3 +1,4 @@
+import { populationSchema } from './coverage.js';
 import { z } from 'zod';
 import { objectives, requirements, objectiveId, text, type Requirement } from './data.js';
 import type { Workspace } from './workspace-schema.js';
@@ -18,6 +19,7 @@ const objectiveIds = new Set(objectives.map(o => o.objective_id));
 const decision = z.strictObject({
   objective_id: objectiveId.refine(id => objectiveIds.has(id), 'Unknown objective'),
   proposed: z.enum(['MET', 'NOT_MET', 'N_A']),
+  population_review: populationSchema.optional(),
   reviewer: text, rationale: text,
   observations: z.array(z.strictObject({
     method: z.enum(methodology.methods), reference: text, note: text,

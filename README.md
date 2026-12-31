@@ -46,6 +46,8 @@ proposed findings and withholds a total while evidence or decisions are pending.
 
 [Trace a failed sign-in test](docs/cli-guide.md#remediation-and-proposed-poam-entries) to a risk owner, milestones and a proposed POA&M review.
 
+[Scope evidence to a boundary](docs/cli-guide.md#evidence-coverage-across-boundaries) before reusing shared records in another assessment.
+
 ## Validate evidence
 
 The [screening example](docs/cli-guide.md#try-a-screening-check) compares

@@ -1,3 +1,4 @@
+import { covers } from './coverage.js';
 import { remediationSchema, reviewPlans } from './remediation.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { Command } from 'commander';
@@ -7,15 +8,26 @@ import { get } from './lookup.js';
 import { readWorkspace, update, upsert } from './workspace.js';
 import { validateFiles, type Workspace } from './workspace-schema.js';
 
-function report(root: string, ws: Workspace, a: Assessment) {
+export function report(root: string, ws: Workspace, a: Assessment) {
   const error = contextError(ws, a);
   if (error) throw new Error(error);
   const data = assurance(ws);
   const review = new Map<string, string>();
+  const boundary = ws.topology?.boundaries.find(b => b.boundary_id === a.boundary?.boundary_id);
   for (const d of a.decisions) {
+    const manual = !d.observations.length || d.observations.some(o => !o.run_id);
+    if ((d.population_review || (boundary && manual)) && !covers(d.population_review, boundary)) {
+      review.set(d.objective_id, 'review_population');
+      continue;
+    }
     for (const o of d.observations) {
       if (!o.run_id) continue;
       const run = data.runs.find(r => r.run_id === o.run_id)!;
+      const coverage = run.request.coverage;
+      if ((boundary || coverage) && !covers(coverage, boundary)) {
+        review.set(d.objective_id, coverage ? 'boundary_mismatch' : 'unscoped_run');
+        break;
+      }
       const id = run.request.request_id;
       const current = data.requirements.find(r => r.request_id === id);
       if (!isDeepStrictEqual(current, run.request) || data.runs.findLast(r => r.request.request_id === id) !== run) {

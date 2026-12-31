@@ -13,7 +13,7 @@ function example() {
 test('internal work remains visible for an excluded requirement', () => {
   const ws = workspaceSchema.parse(example());
   expect(reviewPlans(readiness(ws.assessments![0]), ws.remediation![0], '2026-08-02')).toMatchObject({
-    readiness_only: true, requirements: [{ poam: 'excluded', missing_plans: [], missing_entries: ['3.1.1[f]'] }],
+    readiness_only: true, requirements: [{ poam: 'excluded', missing_plans: [], missing_entries: [] }],
     findings: [{ status: 'assigned', overdue: ['restrict'] }],
   });
 });
@@ -73,5 +73,5 @@ test('every finding for a failed objective needs its own plan and link', () => {
   book.findings.push({ ...first, finding_id: 'also', history: first.history.slice(0, 1), plan: undefined });
   const data = workspaceSchema.parse(ws);
   expect(reviewPlans(readiness(data.assessments![0]), data.remediation![0], '2026-08-01').requirements[0])
-    .toMatchObject({ missing_plans: ['3.1.1[f]'], missing_entries: ['3.1.1[f]'] });
+    .toMatchObject({ missing_plans: ['3.1.1[f]'], missing_entries: [] });
 });

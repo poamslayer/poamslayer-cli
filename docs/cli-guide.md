@@ -32,6 +32,46 @@ null because 318 objectives remain pending and the SSP status is unknown.
 The example includes a fictional sign-in observation separate from the
 original workspace evidence. It does not resolve the missing evidence link.
 
+### Evidence coverage across boundaries
+
+For a structured assessment, run `boundaries explain <id>`. Check the population,
+provider duties and remaining local work. Shared systems and agreements do
+not transfer a decision. If nobody supplied the SSP, use `unknown` until
+someone confirms its status.
+
+1. Capture each input. Use `artifacts list` to retrieve its latest artifact ID.
+2. Verify the actual records against the boundary population. Only after that
+   review, add a coverage block to the evidence requirement. For example,
+   replace these illustrative IDs and reviewer details before submitting.
+
+```yaml
+coverage:
+  boundary_id: enclave
+  revision: 1
+  population: Engineering employees assigned laptops
+  reviewer: Example HR reviewer
+  rationale: Matched the roster and grants to all assigned laptop users.
+  artifact_ids: [roster-capture, grant-capture, screening-capture]
+```
+
+3. Submit the complete request with `evidence requirements put`, run
+   `validators run <request-id>` and reference its new run ID. For another
+   boundary, review coverage separately and use a distinct request ID.
+   A changed capture needs renewed coverage even if the bytes match.
+4. For manual observations or decisions without observations, add
+   `population_review` to the decision using only the first three fields
+   above. Use the decision reviewer and rationale to document the check.
+   Mixed decisions need both checks.
+
+`assessments put` stores proposals. Use `assessments report` or `explain`
+to see which proposals count. Legacy unscoped runs in structured assessments
+remain pending (`unscoped_run`). Mismatched targets return `boundary_mismatch`
+and missing manual coverage returns `review_population`. Recaptured inputs
+can cause `recheck_evidence`. A valid workspace can contain pending proposals.
+Text-only workspaces retain their existing scope checks. Coverage records are
+local assertions. The CLI cannot verify reviewer identity or prove the roster
+matches reality. Back up before writing fields older versions may reject.
+
 ### Draft inputs
 
 - Use `cmmc-l2-v1` with `l2_self` or `l2_c3pao`. Set `ssp_status` to
@@ -485,8 +525,8 @@ poamslayer --dir "$demo" remediation review engineering-review
 Acme's unapproved laptop reached the application. The first review shows
 3.1.1[f] without a plan. The second shows an assigned fix. Requirement
 3.1.1 remains excluded from conditional consideration. Leave entries empty
-for internal work. A missing entry on an excluded requirement calls for
-remediation before pursuing conditional status.
+for internal work. Excluded rows report missing internal plans but never
+request conditional entries.
 
 - Use the assessment ID, scope and optional boundary revision from the draft.
   Reference a NOT_MET objective and its observation by exact reference.

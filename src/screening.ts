@@ -47,5 +47,5 @@ export function screeningOrder(population: unknown, authorizations: unknown, rec
   const failed = observations.some(o => o.outcome === 'late');
   const incomplete = observations.some(o => o.outcome !== 'before' && o.outcome !== 'late');
   return { observations, result: failed ? 'fail' : incomplete ? 'inconclusive' : 'pass',
-    reasons: incomplete ? ['incomplete_coverage'] : [] };
+    reasons: [...(failed ? ['late'] : []), ...(incomplete ? ['incomplete_coverage'] : [])] };
 }

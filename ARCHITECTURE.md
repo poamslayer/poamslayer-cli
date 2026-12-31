@@ -130,3 +130,12 @@ on those findings. The review calls the same evidence-aware report as
 assessments report. Coverage and deadlines remain separate from scoring.
 History validates the submitted sequence within a mutable draft. Trusted
 workspace writers can replace it. Protected approvals remain future work.
+
+## Population review
+
+A validation request can pin a reviewed set of artifact IDs to one boundary
+revision and its population. Runs retain this review in their request snapshot.
+Evaluation checks current inputs. Assessment reporting compares each run to
+the chosen boundary, and checks manual decisions separately. An inheritance
+agreement describes duties only. Unscoped historical runs remain readable.
+A trusted writer still controls review assertions and raw files.
