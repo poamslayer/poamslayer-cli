@@ -1,3 +1,4 @@
+import { allocationSchema } from './allocation.js';
 import { authoritySchema } from './authority-schema.js';
 import { checkBook, remediationSchema } from './remediation.js';
 import { assessmentSchema, contextError } from './assessment.js';
@@ -63,6 +64,7 @@ export const implementationSchema = z.discriminatedUnion('applicability', [
     applicability: z.literal('applicable'),
     applicability_rationale: text.optional(),
     status: implementationStatus,
+    allocations: z.array(allocationSchema).min(1).optional(),
     responsibility: z.enum(['osc', 'shared', 'inherited']).optional(),
     conformity_statement: text.optional(),
     component_ids: uniqueList(text, 0),
@@ -95,7 +97,12 @@ export const planSchema = z.strictObject({
   then: { properties: { closure_evidence: { type: 'array', minItems: 1 } } },
 });
 
-export const workspaceSchema = z.strictObject({
+export const workspaceInput = z.strictObject({
+  history: z.array(z.strictObject({
+    revision: z.number().int().positive(), topology: topologySchema.optional(),
+    implementations: z.array(implementationSchema), assessments: z.array(assessmentSchema),
+    remediation: z.array(remediationSchema),
+  })).optional(),
   schema_version: z.literal(1),
   authority: authoritySchema.optional(),
   customer_name: text,
@@ -109,7 +116,8 @@ export const workspaceSchema = z.strictObject({
   implementations: z.array(implementationSchema),
   poams: z.array(planSchema),
   assessment_type: z.enum(['l1_self', 'l2_self', 'l2_c3pao']).optional(),
-}).superRefine((workspace, ctx) => {
+});
+export const workspaceSchema = workspaceInput.superRefine((workspace, ctx) => {
   function error(path: (string | number)[], message: string) {
     ctx.addIssue({ code: 'custom', path, message });
   }

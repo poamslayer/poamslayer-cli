@@ -1,3 +1,4 @@
+import { allocationReview, allocationSchema } from './allocation.js';
 import { z } from 'zod';
 import { objectives, objectiveSchema, text, uniqueList, type Objective } from './data.js';
 import { implementationStatus, type Workspace } from './workspace-schema.js';
@@ -7,9 +8,10 @@ export const camRowSchema = objectiveSchema.safeExtend({
   status: implementationStatus.nullable(),
   candidate_ids: uniqueList(text, 0),
   assigned_ids: uniqueList(text, 0),
+  allocations: z.array(allocationSchema).optional(),
   unmatched_ids: uniqueList(text, 0),
   missing_evidence: z.array(text),
-  gaps: uniqueList(z.enum(['unrecorded', 'undetermined', 'unassigned', 'missing_evidence']), 0),
+  gaps: uniqueList(z.enum(['unrecorded', 'undetermined', 'unassigned', 'missing_evidence', 'review_inheritance']), 0),
 });
 
 type Row = z.infer<typeof camRowSchema>;
@@ -30,15 +32,18 @@ export function cam(workspace: Workspace) {
     const missing = evidence.flatMap(link => link.status === 'missing' ? [link.needed] : []);
     const gaps: Row['gaps'] = [];
     if (applicability === 'unrecorded' || applicability === 'undetermined') gaps.push(applicability);
-    if (applicable && !assigned.length) gaps.push('unassigned');
+    if (applicable && !assigned.length && !applicable.allocations?.length) gaps.push('unassigned');
     if (missing.length) gaps.push('missing_evidence');
+    const inheritance_review = allocationReview(workspace, objective.objective_id);
+    if (inheritance_review.length) gaps.push('review_inheritance');
     const row: Row = {
       ...objective, applicability, status: applicable?.status ?? null,
+      ...(applicable?.allocations ? { allocations: applicable.allocations } : {}),
       candidate_ids: candidates, assigned_ids: assigned,
       unmatched_ids: assigned.filter(id => !candidates.includes(id)),
       missing_evidence: missing, gaps,
     };
-    return { row, matches, implementation };
+    return { row, matches, implementation, inheritance_review };
   }
   return { explain, list: () => objectives.map(o => explain(o).row) };
 }

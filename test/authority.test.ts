@@ -79,6 +79,13 @@ test('writer checks authority, replay, independent review and import protection'
     expect(read().authority.proposals[1].status).toBe('rejected');
     expect(read().authority.audit).toHaveLength(5);
     for (const token of tokens) expect(readFileSync(file, 'utf8')).not.toContain(token);
+    const first = run(0, { ...proposal, request_id: 'batch1', if_revision: 5 });
+    const other = run(0, { ...proposal, request_id: 'batch2', if_revision: 6,
+      decision: { ...proposal.decision, objective_id: '3.9.1[a]' } });
+    const competing = run(0, { ...proposal, request_id: 'batch3', if_revision: 7 });
+    run(2, { ...approval, request_id: 'one', proposal_id: first.proposal_id, if_revision: 8 });
+    run(2, { ...approval, request_id: 'two', proposal_id: other.proposal_id, if_revision: 9 });
+    run(2, { ...approval, request_id: 'three', proposal_id: competing.proposal_id, if_revision: 10 }, 4);
     actors.pop();
     policy();
     run(2, approval, 3);
@@ -87,7 +94,7 @@ test('writer checks authority, replay, independent review and import protection'
     const r = spawnSync(process.execPath, ['dist/cli.js', '--dir', root, 'workspace', 'put'],
       { input: JSON.stringify(imported), encoding: 'utf8' });
     expect(r.status).toBe(1);
-    expect(read().authority.audit).toHaveLength(5);
+    expect(read().authority.audit).toHaveLength(10);
   } finally { rmSync(root, { recursive: true, force: true }); }
 }, 60000);
 

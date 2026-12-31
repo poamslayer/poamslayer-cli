@@ -246,12 +246,11 @@ omitted entries in its arrays. Start edits from a fresh `topology get`.
   owners' names. Cycles within a boundary are invalid. Dependencies are direct.
 - Increase the service revision when changing its duties or scope. Update all
   referencing agreements and increment each changed boundary revision together.
-  These checks compare retained IDs against current records. They do not keep
-  historical versions or detect deletion followed by recreation.
+  Checks include archived versions, even after removal and recreation.
 
 Owner names are recorded assertions. The CLI cannot authenticate approvals
 or verify that free-text populations overlap. Inspect these before relying on
-a service. The commands leave CAM allocations and assessment decisions alone.
+a service. Changes can flag existing allocations for review.
 JSON and YAML exports preserve topology. Markdown and CSV summarize objectives.
 
 ## Capability library
@@ -637,3 +636,65 @@ blocks concurrent writes. Have the operator investigate before retrying.
 The workspace authority section contains the proposal history, receipts and
 mutation audit. Denied attempts and reads are not persisted. Local history
 is editable by the trusted file owner.
+
+## Review changes across revisions
+
+Back up first. Older strict readers may reject history, allocations or origin_revision.
+Run `poamslayer workspace history` to read superseded records. Each numbered entry
+contains the previous values of replaced or removed implementations, assessment
+drafts, remediation books and topology, as applicable. These are changes, not
+full workspace backups. Whole-workspace writes can omit history to retain it
+or echo it unchanged. Revisions start with this release. Keep original backups
+for anything removed earlier. Direct filesystem owners can still edit YAML.
+
+### Allocate inherited work
+
+After loading Acme's topology, attach an explicit allocation. Validate the
+provider, consumer, scope and local responsibilities before using a real record.
+
+```sh
+poamslayer set '3.9.1[a]' <<'YAML'
+applicability: applicable
+status: implemented
+responsibility: inherited
+allocations:
+  - boundary_id: enclave
+    boundary_revision: 1
+    provider_id: people
+    consumer_id: engineering
+    service_id: screening
+    service_revision: 1
+    rationale: HR provides screening records. Engineering checks timing before grants.
+YAML
+poamslayer cam explain '3.9.1[a]'
+poamslayer cam service-impact people screening
+poamslayer boundaries explain enclave
+```
+
+The CAM lists review_inheritance for an inherited claim without a link or a
+missing or changed agreement. Inspect inheritance_review for details. The
+global CAM checks every allocation. Assessment reports check the selected
+boundary and withhold MET until the allocation is reconciled. An explicit
+link alone never grants credit.
+
+### Resolve conflicts and retest
+
+A failed scoped validation blocks MET and N_A even when the draft omits the
+run ID. Look for conflicting_run when submitting or inspecting a proposal.
+For structured boundaries the exact boundary revision and population determine
+scope. Text-only workspaces use the scope string. Preserve the original evidence.
+Review fresh captures and rerun the same request, validator and input roles
+with the same evidence IDs. Only a current passing retest clears that failure.
+Unrelated passing checks cannot clear it.
+
+On correction, a retained finding points to its former assessment through
+origin_revision, objective ID and unique observation reference. Look up the
+revision in workspace history. A later failure needs its own finding and plan.
+Use a new finding ID for a recurrence. Historical links never satisfy current
+plan coverage.
+
+Writer approvals still require the latest write revision. Refresh after each
+approval. An independent requirement's decision can proceed without resubmission.
+A competing decision on the same requirement requires new review. Evidence,
+configuration or remediation changes can still invalidate multiple proposals.
+Reject and recreate proposals from older writer versions if they are stale.

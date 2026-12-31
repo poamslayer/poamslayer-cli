@@ -33,6 +33,8 @@ npm run build
 npm link
 ```
 
+[Review changed services, conflicting evidence and retests](docs/cli-guide.md#review-changes-across-revisions) with `cam explain` and `workspace history`.
+
 ## Try the protected writer
 
 Run `node examples/acme-precision/writer-demo.mjs` after building. See the

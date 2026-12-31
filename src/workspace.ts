@@ -1,4 +1,4 @@
-import { checkRevisions } from './topology.js';
+import { revise } from './revisions.js';
 import { closeSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -87,9 +87,8 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
   const prepare = () => {
     const current = readWorkspace(dir);
     if (current.authority || fileIn(dir, '.authority.json')) throw new Error('Protected workspace requires writer');
-    const next = workspaceSchema.parse(edit(current));
+    const next = revise(current, edit(current));
     if (next.authority) throw new Error('Cannot import writer history');
-    checkRevisions(current.topology, next.topology);
     validateFiles(next, dir);
     return next;
   };
