@@ -1,3 +1,4 @@
+import { assuranceSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
@@ -96,6 +97,7 @@ export const workspaceSchema = z.strictObject({
   customer_name: text,
   boundary: text.optional(),
   topology: topologySchema.optional(),
+  assurance: assuranceSchema.optional(),
   components: z.array(componentSchema),
   evidence: z.array(evidenceSchema),
   implementations: z.array(implementationSchema),
@@ -122,6 +124,14 @@ export const workspaceSchema = z.strictObject({
     });
   });
   const evidence = indexBy('evidence', workspace.evidence, 'evidence_id');
+  workspace.assurance?.requirements.forEach((request, i) => {
+    for (const [role, id] of Object.entries(request.inputs)) {
+      if (!evidence.has(id)) error(['assurance', 'requirements', i, 'inputs', role], 'Unknown evidence ID: ' + id);
+    }
+  });
+  workspace.assurance?.artifacts.forEach((item, i) => {
+    if (!evidence.has(item.evidence_id)) error(['assurance', 'artifacts', i], 'Unknown evidence ID: ' + item.evidence_id);
+  });
   indexBy('implementations', workspace.implementations, 'objective_id');
   indexBy('poams', workspace.poams, 'requirement_id');
 
@@ -174,6 +184,9 @@ export function validateFiles(workspace: Workspace, dir: string): void {
     }
     if (/^workspace\.yaml(?:\.tmp)?$/i.test(child)) {
       throw new Error(`${label}: workspace metadata cannot be an evidence attachment`);
+    }
+    if (/^\.poamslayer-[a-f0-9]{64}\.artifact$/i.test(child)) {
+      throw new Error(label + ': managed snapshot cannot be an attachment');
     }
     if (!statSync(target).isFile()) throw new Error(`${label}: expected a regular file`);
   }

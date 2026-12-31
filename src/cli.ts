@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import { isDeepStrictEqual } from 'node:util';
+import { registerAssurance } from './assurance-cli.js';
+import { assurance, verifyArtifacts } from './assurance.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Command } from 'commander';
@@ -145,12 +148,21 @@ const ws = cli.command('workspace').description('Full workspace records');
 ws.command('get').description('Read the workspace').action(() => send(workspace()));
 ws.command('put').description('Replace the entire workspace from stdin').action(() => {
   const input = stdin();
-  send(update(dir(), !!options().dryRun, () => input));
+  const next = schemas.workspace.parse(input);
+  send(update(dir(), !!options().dryRun, current => {
+    const old = assurance(current);
+    const proposed = assurance(next);
+    if (!isDeepStrictEqual(old.artifacts, proposed.artifacts) || !isDeepStrictEqual(old.runs, proposed.runs)) {
+      throw new Error('Cannot replace artifact or validation history through workspace put.');
+    }
+    return next;
+  }));
 });
 cli.command('check').description('Validate records, references and evidence files').action(() => {
   const root = dir();
   const data = readWorkspace(root);
   validateFiles(data, root);
+  verifyArtifacts(root, data);
   send({ valid: true, components: data.components.length, implementations: data.implementations.length,
     evidence: data.evidence.length, poams: data.poams.length });
 });
@@ -173,9 +185,11 @@ function collection<T>(
     update(dir(), !!options().dryRun, current => ({ ...current, [name]: upsert(rows(current), row, key) }));
     send(row);
   });
+  return resource;
 }
 collection('components', 'component_id', schemas.component, w => w.components);
-collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+const evidence = collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+registerAssurance(cli, evidence, dir, () => !!options().dryRun, stdin, send);
 collection('poams', 'requirement_id', schemas.poam, w => w.poams);
 cli.command('export <format>').description('Write json, yaml, markdown or csv to stdout')
   .action(format => { process.stdout.write(render(workspace(), format)); });

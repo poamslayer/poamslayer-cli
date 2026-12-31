@@ -33,6 +33,12 @@ npm run build
 npm link
 ```
 
+## Validate evidence
+
+The [screening example](docs/cli-guide.md#try-a-screening-check) compares
+a roster, authorization events and screening records. It preserves evidence
+snapshots and shows how missing records and late screenings differ.
+
 ## Model shared responsibilities
 
 The [stack and boundary example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries)
