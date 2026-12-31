@@ -133,3 +133,11 @@ population review before supplying request coverage or manual population_review.
 Never copy another boundary's decision. Use distinct reviewed requests and
 runs per boundary. Inspect `assessments report` after saving. Workspace validity
 alone says nothing about readiness. An unsupplied SSP has unknown status.
+
+## Protected workspaces
+
+Use only the operator's fixed writer interface with your own credential.
+Discover requests through `schema writer`. Read the revision before mutation.
+Preserve the request ID on retries. Submit proposed objective decisions
+without a reviewer field. Leave coverage review and approval to authorized
+people. Never use an owner command as a fallback for a denied request.

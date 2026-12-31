@@ -555,3 +555,85 @@ field. Each put replaces the entire remediation draft for one assessment,
 including its history. Names and decisions are user assertions. File checks
 establish presence only. Preserve original assessments under separate IDs
 when reassessing. Local drafts provide no tamper protection.
+
+## Protected writer pilot
+
+Use this offline exercise from the package root with Node 22.12 or later.
+
+```sh
+node examples/acme-precision/writer-demo.mjs
+poamslayer schema policy
+poamslayer schema writer
+```
+
+The demo creates a temporary workspace and plays both identities with random
+credentials. It captures three files, reviews coverage, runs a timing check,
+proposes a failure and approves the draft change. Expect revision 7, a failed
+validation, 319 pending objectives and a null score. The demo removes its
+temporary files. Never automate the human side for real assessments.
+
+### Operator setup
+
+Start from a disposable copy with one structured boundary and a saved
+assessment pinned to that revision. Configure evidence files, topology and
+requests first. Keep evidence sources stable during each transaction. Restrict
+the workspace, program files, policy and runtime to a trusted OS account.
+Use a separate copy per security scope. Keep backups outside the agent's reach.
+
+Use the demo's policy construction as an example. Generate a unique random
+32-byte credential per actor and encode it as 64 lowercase hexadecimal
+characters. Store the SHA-256 digest of that string as token_sha256. Provision
+the original through a private credential store. Use stable actor IDs, one
+per principal. Never share or reassign credentials or identities. Reserve human
+tokens for people. Install .authority.json as a regular file with mode 0600
+in the workspace. Bind it to a unique workspace_id, assessment_id and boundary.
+Rotate or revoke credentials by replacing policy atomically between requests.
+Keep the binding fixed. With no grants the principal cannot act.
+
+The host must expose only a fixed invocation of
+`poamslayer --dir /private/project writer` under the trusted account. Supply
+one JSON envelope on stdin with fields `token` and `request`. Discover the
+inner object with `poamslayer schema writer`. Use private pipes. Do not put
+credentials in arguments, command history, logs or decision text. Bound request
+sizes and serialize invocations at the host. The CLI supplies no daemon or OS
+isolation. Anyone with ordinary filesystem access can bypass this model.
+Ordinary read and export commands remain owner tools. Never grant an agent
+shell access as the writer.
+
+### Requests
+
+| Grant | Actions | Result |
+|---|---|---|
+| read | read | Binding, revision, readiness totals and pending proposal IDs |
+| collect | capture, validate | Snapshot ID or validation ID and result for allowed inputs |
+| propose | propose | Immutable proposed objective decision with no reviewer field |
+| approve | cover, inspect, approve, reject | Human coverage review or another principal's proposal review |
+
+Set evidence_ids and validator_ids explicitly per principal. Validator IDs
+refer to evidence request IDs. Linked proposals and approvals require access
+to that request and all its inputs. Human reviewers can see submitted proposal
+text for the bound assessment. Keep personal data out of notes and reasons.
+Review underlying records through a separate authorized channel. Use cover
+to attest the exact latest artifact IDs and population before validation.
+
+Start with a read request. For each mutation send if_revision from the latest
+read or receipt and a fresh request_id. Repeat the identical request after a
+lost response. A repeat returns the saved receipt after current access checks.
+Reusing an ID with different data for that actor and action fails. A dry run
+returns a preview only. Never use preview IDs in later writes.
+
+Human reviewers inspect the exact proposal ID. Approval writes the reviewer
+from policy into one draft decision. Rejection leaves the decision unchanged.
+Changes to workspace data or evidence can invalidate pending work. Reject
+stale proposals and submit replacements. The protected path cannot edit
+topology, add arbitrary files, approve remediation or certify compliance.
+Ordinary writes and imports refuse protected workspaces, including after policy
+removal once the first mutation has recorded authority history.
+
+Writer errors use JSON on stderr. Exit 2 means invalid input, 3 denied access,
+4 stale revision, dependency or request conflict, and 5 execution failure.
+Check the prior receipt after an interrupted operation. A busy stage file
+blocks concurrent writes. Have the operator investigate before retrying.
+The workspace authority section contains the proposal history, receipts and
+mutation audit. Denied attempts and reads are not persisted. Local history
+is editable by the trusted file owner.

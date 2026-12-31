@@ -1,3 +1,4 @@
+import { authoritySchema } from './authority-schema.js';
 import { checkBook, remediationSchema } from './remediation.js';
 import { assessmentSchema, contextError } from './assessment.js';
 import { assuranceSchema } from './assurance-schema.js';
@@ -96,6 +97,7 @@ export const planSchema = z.strictObject({
 
 export const workspaceSchema = z.strictObject({
   schema_version: z.literal(1),
+  authority: authoritySchema.optional(),
   customer_name: text,
   boundary: text.optional(),
   topology: topologySchema.optional(),
@@ -203,7 +205,7 @@ export function validateFiles(workspace: Workspace, dir: string): void {
     if (isAbsolute(child) || child === '..' || child.startsWith(`..${sep}`)) {
       throw new Error(`${label}: file resolves outside the workspace`);
     }
-    if (/^workspace\.yaml(?:\.tmp)?$/i.test(child)) {
+    if (child === '.authority.json' || /^workspace\.yaml(?:\.tmp)?$/i.test(child)) {
       throw new Error(`${label}: workspace metadata cannot be an evidence attachment`);
     }
     if (/^\.poamslayer-[a-f0-9]{64}\.artifact$/i.test(child)) {
