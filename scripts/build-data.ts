@@ -1,3 +1,4 @@
+import { parseCapabilities } from '../src/capabilities.js';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -37,6 +38,8 @@ const file = 'data/cmmc-l2.json';
 const catalog = args.length ? importCatalog(args[0], args[1]) : catalogSchema.parse(json(file));
 const definitions = glossarySchema.parse(json('data/definitions.json'));
 const profiles = profilesSchema.parse(json('data/stack-profiles.json'));
+const capabilities = parseCapabilities(json('data/capabilities.json'), catalog.objectives);
+console.error('Validated %d capability definitions.', capabilities.length);
 if (args.length) writeFileSync(file, JSON.stringify(catalog, null, 2) + '\n');
 console.error('Validated %d requirements, %d objectives, %d terms and %d product profiles.',
   catalog.requirements.length, catalog.objectives.length, definitions.length, Object.keys(profiles).length);

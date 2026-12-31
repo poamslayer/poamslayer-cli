@@ -24,7 +24,7 @@ test('the CLI exposes the CAM without roles, scenarios or assessment tasks', () 
   expect(JSON.parse(run(['objectives', 'get', '3.1.1[a]']))).toMatchObject({ pptdf: ['Process'] });
   expect(JSON.parse(run(['objectives', 'list', '--requirement', '3.1.1', '--pptdf', 'technology']))).toHaveLength(3);
   expect(JSON.parse(run(['stack', 'inspect', '--preset', 'm365-gcch'])).products).toHaveLength(5);
-  expect(JSON.parse(run(['schema'])).schemas).toHaveLength(11);
+  expect(JSON.parse(run(['schema'])).schemas).toHaveLength(13);
   expect(run(['cli', 'list'])).not.toMatch(/scenario|contracts|--role|sync|next|--gaps/);
   expect(run(['scenarios', 'list'], '', false)).toContain('unknown command');
 }, 15000);

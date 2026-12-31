@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { capabilities, suggestionsFor } from './data.js';
+import { elementTypes } from './capabilities.js';
 import { cam } from './cam.js';
 import { schema, schemas } from './catalog.js';
 import { getDefinition, listDefinitions } from './definitions.js';
@@ -45,6 +47,31 @@ function lookup(id: string, kind: 'objective' | 'requirement') {
   send(row);
 }
 
+function getObjective(id: string) {
+  const objective = get(id);
+  if (!('objective_id' in objective)) throw new Error('Expected an objective ID.');
+  return objective;
+}
+
+const kinds = cli.command('element-types').description('Reference vocabulary for capability participants');
+kinds.command('list').description('List element types').action(() => send(elementTypes));
+kinds.command('get <type>').description('Describe one element type')
+  .action(type => send(find(elementTypes, 'element_type', type)));
+
+const library = cli.command('capabilities').description('Vendor-independent capability library');
+library.command('get <id>').description('Read one capability and its suggested mappings')
+  .action(id => send(find(capabilities, 'capability_id', id)));
+library.command('list').description('List capability definitions, optionally filtered by objective and element type')
+  .option('--objective <id>', 'Require a suggested mapping to this objective')
+  .option('--element <type>', 'Require this element type')
+  .action(flags => {
+    const id = flags.objective === undefined ? undefined : getObjective(flags.objective).objective_id;
+    const type = flags.element === undefined ? undefined : find(elementTypes, 'element_type', flags.element).element_type;
+    send(capabilities.filter(c =>
+      (id === undefined || c.suggested_mappings.some(m => m.objective_id === id)) &&
+      (type === undefined || c.element_types.includes(type))));
+  });
+
 const matrix = cli.command('cam').description('Read the workspace control allocation matrix');
 matrix.command('list').description('List all objectives with candidates and assignments')
   .action(() => send(cam(workspace()).list()));
@@ -58,12 +85,12 @@ matrix.command('impact <component-id>').description('List candidate and assigned
   });
 for (const verb of ['get', 'explain']) {
   matrix.command(verb + ' <objective-id>')
-    .description(verb === 'get' ? 'Read one allocation row' : 'Show matching categories and the recorded implementation')
+    .description(verb === 'get' ? 'Read one allocation row' : 'Show category matches, suggested capabilities and recorded implementation')
     .action(id => {
-      const objective = get(id);
-      if (!('objective_id' in objective)) throw new Error('Expected an objective ID.');
+      const objective = getObjective(id);
       const result = cam(workspace()).explain(objective);
-      send(verb === 'get' ? result.row : result);
+      if (verb === 'get') return send(result.row);
+      send({ ...result, suggested_capabilities: suggestionsFor(objective.objective_id) });
     });
 }
 

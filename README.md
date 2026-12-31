@@ -33,6 +33,17 @@ npm run build
 npm link
 ```
 
+## Explore the pilot capability library
+
+```bash
+poamslayer capabilities list --objective '3.1.1[f]'
+poamslayer capabilities get personnel-screening
+poamslayer element-types list
+```
+
+The pilot covers five reusable outcomes. Its mappings are suggestions.
+Use [the CLI guide](docs/cli-guide.md#capability-library) to interpret them.
+
 ## Try the synthetic workspace
 
 Run these commands from the repository root.

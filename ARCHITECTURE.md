@@ -66,3 +66,16 @@ See the [command guide](docs/cli-guide.md) for examples and the
 The [headless GRC proposal](docs/headless-grc.md) describes future work.
 The current `cam` commands derive rows directly from the catalog and workspace.
 See the [CLI guide](docs/cli-guide.md#workspace-control-allocation-matrix).
+
+## Pilot capability library
+
+`data/capabilities.json` owns the current revision of each capability and its
+suggested links to the bundled Level 2 objectives. Keep the ID stable and bump
+the integer version when the outcome or mappings change. This catalog does
+not retain historical revisions. It cannot yet pin an assessment snapshot.
+
+`src/capabilities.ts` defines element types and validates the library against
+the objective catalog at build and load time. Element types describe possible
+participants. Existing component category tags continue to drive CAM matches.
+The CLI adds suggestions only to the explanation. No capability records or
+element types are copied into customer workspaces.
