@@ -119,3 +119,11 @@ decisions. Read `assessments report <id>` and `assessments explain <id> <require
 Report pending objectives, review reasons and blockers alongside any estimate.
 A null score is incomplete. A conditional POA&M candidate still needs review.
 Do not treat readiness estimates as official determinations.
+
+## Review remediation
+
+Run `remediation review <assessment-id>` and inspect exclusions, missing plans,
+missing entries and evidence review flags. Read `remediation get <assessment-id>`
+before editing. Preserve all findings and history in the replacement. Preview
+with `remediation put --dry-run`. Never infer formal closeout from a closed
+finding or change a decision to reflect risk acceptance.

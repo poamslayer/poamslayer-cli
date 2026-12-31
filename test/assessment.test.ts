@@ -1,3 +1,4 @@
+import { reviewPlans } from '../src/remediation.js';
 import { expect, test } from 'vitest';
 import { assessmentSchema, readiness, type Assessment } from '../src/assessment.js';
 import { objectives, requirements } from '../src/data.js';
@@ -78,4 +79,13 @@ test('incomplete or invalid input cannot supply a passing score', () => {
   expect(assessmentSchema.safeParse({ ...draft, decisions: [first, first] }).success).toBe(false);
   expect(assessmentSchema.safeParse({ ...draft, decisions: [{ ...first, observations: [] }] }).success).toBe(false);
   expect(assessmentSchema.safeParse({ ...draft, decisions: [{ ...first, proposed: 'N_A', rationale: '' }] }).success).toBe(false);
+});
+
+test('conditional scoring alone cannot establish proposed plan coverage', () => {
+  const a = complete(['3.13.11']);
+  const result = readiness({ ...a, encryption: 'non_fips' });
+  const book = { assessment_id: a.assessment_id, scope: a.scope, findings: [], entries: [] };
+  expect(reviewPlans(result, book, '2026-07-01')).toMatchObject({
+    status: 'missing_entries', assessment: { status: 'candidate' }, closeout: { deadline: null },
+  });
 });

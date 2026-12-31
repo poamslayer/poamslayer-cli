@@ -1,0 +1,24 @@
+assessment_id: engineering-review
+scope: Engineering laptops and the services that manage their access.
+findings:
+  - finding_id: device-access
+    objective_id: '3.1.1[f]'
+    observation: Synthetic sign-in exercise
+    deficiency: An unapproved laptop reached the application.
+    risk:
+      consequence: Unmanaged devices could download engineering files.
+      owner: Engineering director
+    history:
+      - {status: open, date: 2026-07-01}
+      - {status: assigned, date: 2026-07-02}
+    plan:
+      owner: IT lead
+      root_cause: The sign-in policy omitted device compliance.
+      resources: Test laptop and policy administrator
+      milestones:
+        - milestone_id: restrict
+          owner: Identity team
+          action: Require a compliant device for the application.
+          due: 2026-08-01
+          verify: Repeat sign-in with approved and unapproved laptops.
+entries: []

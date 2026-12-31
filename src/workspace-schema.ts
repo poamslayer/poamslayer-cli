@@ -1,3 +1,4 @@
+import { checkBook, remediationSchema } from './remediation.js';
 import { assessmentSchema, contextError } from './assessment.js';
 import { assuranceSchema } from './assurance-schema.js';
 import { topologySchema } from './topology.js';
@@ -100,6 +101,7 @@ export const workspaceSchema = z.strictObject({
   topology: topologySchema.optional(),
   assurance: assuranceSchema.optional(),
   assessments: z.array(assessmentSchema).optional(),
+  remediation: z.array(remediationSchema).optional(),
   components: z.array(componentSchema),
   evidence: z.array(evidenceSchema),
   implementations: z.array(implementationSchema),
@@ -135,6 +137,8 @@ export const workspaceSchema = z.strictObject({
     if (!evidence.has(item.evidence_id)) error(['assurance', 'artifacts', i], 'Unknown evidence ID: ' + item.evidence_id);
   });
   indexBy('assessments', workspace.assessments ?? [], 'assessment_id');
+  indexBy('remediation', workspace.remediation ?? [], 'assessment_id');
+  workspace.remediation?.forEach((book, i) => checkBook(workspace, book, message => error(['remediation', i], message)));
   workspace.assessments?.forEach((draft, i) => {
     const message = contextError(workspace, draft);
     if (message) error(['assessments', i], message);

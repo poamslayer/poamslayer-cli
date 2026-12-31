@@ -1,10 +1,11 @@
+import { remediationSchema, reviewPlans } from './remediation.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { Command } from 'commander';
 import { assessmentSchema, contextError, methodology, readiness, type Assessment } from './assessment.js';
 import { assurance, evaluate } from './assurance.js';
 import { get } from './lookup.js';
 import { readWorkspace, update, upsert } from './workspace.js';
-import type { Workspace } from './workspace-schema.js';
+import { validateFiles, type Workspace } from './workspace-schema.js';
 
 function report(root: string, ws: Workspace, a: Assessment) {
   const error = contextError(ws, a);
@@ -36,6 +37,23 @@ function report(root: string, ws: Workspace, a: Assessment) {
 export function registerAssessments(cli: Command, dir: () => string, dry: () => boolean,
   stdin: () => unknown, send: (value: unknown) => void) {
   const commands = cli.command('assessments').description('CMMC Level 2 readiness drafts and estimates');
+  const work = cli.command('remediation').description('Internal findings and proposed POA&M entries');
+  work.command('put').description('Replace one assessment’s remediation draft from stdin').action(() => {
+    const book = remediationSchema.parse(stdin());
+    update(dir(), dry(), ws => ({ ...ws, remediation: upsert(ws.remediation ?? [], book, 'assessment_id') }));
+    send(book);
+  });
+  function records(id: string) {
+    const data = load(id);
+    const book = data.ws.remediation?.find(b => b.assessment_id === id) ?? { assessment_id: id, scope: data.a.scope, boundary: data.a.boundary, findings: [], entries: [] };
+    return { ...data, book };
+  }
+  work.command('get <id>').description('Read remediation by assessment ID').action(id => send(records(id).book));
+  work.command('review <id>').description('Check plan coverage, exclusions and deadlines').action(id => {
+    const { root, ws, a, book } = records(id);
+    validateFiles(ws, root);
+    send(reviewPlans(report(root, ws, a), book, new Date().toISOString().slice(0, 10)));
+  });
   commands.command('methodology').description('Show supported methods, rules and sources').action(() => send(methodology));
   commands.command('preview').description('Estimate readiness from a draft on stdin without saving').action(() => {
     const root = dir();

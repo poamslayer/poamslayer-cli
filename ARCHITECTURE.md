@@ -121,3 +121,12 @@ The engine takes the supplied scope, reviewer identity and implementation
 facts as assertions. This phase has no formal finalization, authenticated
 signatures or frozen assessment cycles. The application uses the installed
 catalog and current workspace. See the [rule guide](docs/cli-guide.md#level-2-assessment-readiness).
+
+## Remediation
+
+Each optional remediation draft belongs to one Level 2 assessment. Findings
+reference failed observations. Proposed requirement entries reuse the plans
+on those findings. The review calls the same evidence-aware report as
+assessments report. Coverage and deadlines remain separate from scoring.
+History validates the submitted sequence within a mutable draft. Trusted
+workspace writers can replace it. Protected approvals remain future work.
