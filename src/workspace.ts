@@ -1,3 +1,4 @@
+import { checkRevisions } from './topology.js';
 import { closeSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -83,7 +84,9 @@ export function init(customer: string, dir: string | undefined, dryRun: boolean)
 
 export function update(dir: string, dryRun: boolean, edit: (current: Workspace) => unknown) {
   const prepare = () => {
-    const next = workspaceSchema.parse(edit(readWorkspace(dir)));
+    const current = readWorkspace(dir);
+    const next = workspaceSchema.parse(edit(current));
+    checkRevisions(current.topology, next.topology);
     validateFiles(next, dir);
     return next;
   };

@@ -89,3 +89,12 @@ YAML
   cannot establish compliance or an SPRS score.
 
 [Command guide](../../docs/cli-guide.md) · [Synthetic workspace](../../examples/acme-precision/workspace.yaml)
+
+## Inspect shared responsibilities
+
+Use `stacks list` for operational owners and `boundaries explain <id>` for
+explicit scope, provider duties and remaining local work. Never infer scope
+from ownership or treat a named owner as proof of approval. Read `topology get`
+before editing. Preview the full replacement with `topology put --dry-run`.
+Bump changed service and boundary revisions together. Preserve unrelated
+entries. Do not infer CAM assignments or compliance from inheritance.

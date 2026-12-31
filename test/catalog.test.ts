@@ -7,7 +7,7 @@ import { capabilities, definitions, objectives, requirements } from '../src/data
 test('publish the reference, workspace and CAM schemas', () => {
   expect(schema()).toEqual({ schemas: [
     'requirement', 'objective', 'definition', 'citation', 'workspace',
-    'component', 'implementation', 'evidence', 'evidence-link', 'poam', 'cam-row', 'capability', 'element-type',
+    'component', 'implementation', 'evidence', 'evidence-link', 'poam', 'cam-row', 'capability', 'element-type', 'topology',
   ] });
   for (const name of ['scenario', 'environment', 'contract', 'constructor']) {
     expect(() => schema(name)).toThrow('Unknown schema');
