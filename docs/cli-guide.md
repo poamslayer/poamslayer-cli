@@ -149,8 +149,39 @@ and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
 
 Use `integrations list` for available adapters and `integrations get results-json`
 for the accepted JSON Schema. These commands work without a workspace.
-The built-in adapter accepts the POAMSlayer results-v1 envelope. It does not
-connect to a tenant or parse native Maester or Prowler files.
+Both adapters read local files. No tenant connection or Prowler support.
+
+### Maester 3.1.0
+
+Use a single-run [schema 2.1 export](https://github.com/maester365/maester/blob/3.1.0/website/docs/result-schema.md).
+Set a unique [Metadata.RunId](https://github.com/maester365/maester/blob/3.1.0/website/docs/configuration/run-configuration.md)
+at collection time. Maester echoes this as RunMetadata.RunId. For example,
+in an authorized Maester session with an existing pipeline run ID, run
+
+```powershell
+Invoke-Maester -Config @{ Metadata = @{ RunId = $env:PIPELINE_RUN_ID } } -OutputJsonFile ./maester.json
+```
+
+Keep the sensitive export inside the workspace. Register the file once.
+Supply the expected tenant GUID from independent collection records.
+
+```bash
+poamslayer integrations get maester
+echo '{"evidence_id":"identity","description":"Maester export","path":"maester.json"}' | poamslayer evidence put
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID" --dry-run
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID"
+```
+
+The importer rejects missing run IDs, dry-run reports, merged partitions,
+duplicate test IDs and inconsistent totals. Limit the test selection at
+collection to stay within 2 MiB and 5,000 tests. Never edit a completed export.
+The receipt retains each native status and a JSON Pointer into the snapshot
+for details. NotRun and Skipped normalize to skipped, Investigate to
+inconclusive. The tenant is the reported subject. User coverage stays unknown
+even on a pass. Review exclusions, selected tests and affected objects in the
+source before drawing conclusions. The CLI never executes embedded scripts.
+
+### Generic results-v1
 
 Try a synthetic report in a new directory with the CLI on PATH.
 
@@ -181,6 +212,8 @@ poamslayer integrations import results-json --evidence audit --tenant engineerin
 poamslayer integrations status
 poamslayer check
 ```
+
+### Rules for both adapters
 
 - Independently confirm the expected tenant and origin. The CLI checks the
   tenant string and snapshot digest. It cannot authenticate the producer.

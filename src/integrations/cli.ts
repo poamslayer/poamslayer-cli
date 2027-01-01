@@ -42,7 +42,7 @@ export function registerIntegrations(cli: Command, dir: () => string, dry: () =>
         const data = assurance(ws);
         const pending = prepareCapture(root, ws, options.evidence, adapter.max_bytes);
         const parsed = adapter.parse(pending.bytes);
-        if (parsed.origin.tenant !== options.tenant) throw new Error('Report tenant differs from expected tenant');
+        if (parsed.origin.tenant !== adapter.normalizeTenant(options.tenant)) throw new Error('Report tenant differs from expected tenant');
         const key = eventKey(parsed.origin);
         const prior = data.artifacts.find(item => item.origin && eventKey(item.origin) === key);
         if (prior) {
