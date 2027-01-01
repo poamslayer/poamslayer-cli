@@ -1,3 +1,4 @@
+import { validatorFor } from './validators/registry.js';
 import { allocationReview } from './allocation.js';
 import { covers } from './coverage.js';
 import { remediationSchema, reviewPlans } from './remediation.js';
@@ -20,7 +21,7 @@ function conflictReasons(root: string, ws: Workspace, a: Assessment, objective: 
     const coverage = request.coverage;
     if (boundary?.boundary_id !== coverage?.boundary_id) continue;
     const current = !boundary || covers(coverage, boundary);
-    const key = JSON.stringify([request.request_id, request.validator, request.inputs]);
+    const key = JSON.stringify([request.request_id, request.validator, run.validator_version, request.inputs]);
     if (run.result === 'fail') {
       const reasons = failed.get(key) ?? new Set<string>();
       reasons.add(current ? 'conflicting_run' : 'review_scope_change');
@@ -31,7 +32,7 @@ function conflictReasons(root: string, ws: Workspace, a: Assessment, objective: 
     if (!isDeepStrictEqual(request, data.requirements.find(r => r.request_id === request.request_id)) ||
       data.runs.findLast(r => r.request.request_id === request.request_id) !== run) continue;
     const fresh = evaluate(root, ws, request.request_id);
-    if (fresh.result === 'pass' && isDeepStrictEqual(fresh.artifact_ids, run.artifact_ids)) failed.delete(key);
+    if (fresh.validator_version === run.validator_version && fresh.result === 'pass' && isDeepStrictEqual(fresh.artifact_ids, run.artifact_ids)) failed.delete(key);
   }
   const reasons = new Set([...failed.values()].flatMap(items => [...items]));
   return ['conflicting_run', 'review_scope_change'].filter(reason => reasons.has(reason));
@@ -64,13 +65,14 @@ export function report(root: string, ws: Workspace, a: Assessment) {
         reasons.add('recheck_evidence');
       }
     }
-    let fileCheck = false;
+    let supporting = false;
     let substantive = d.observations.some(o => !o.run_id && o.artifact_ids?.length);
     for (const o of d.observations) {
       if (!o.run_id) continue;
       const run = data.runs.find(r => r.run_id === o.run_id)!;
-      if (run.request.validator === 'nonempty') fileCheck = true;
-      if (run.request.validator === 'screening-order') substantive = true;
+      const rule = validatorFor(run.request.validator, run.validator_version);
+      if (rule.description.support === 'supporting') supporting = true;
+      else substantive = true;
       const coverage = run.request.coverage;
       if ((boundary || coverage) && !covers(coverage, boundary)) {
         reasons.add(coverage ? 'boundary_mismatch' : 'unscoped_run');
@@ -83,14 +85,14 @@ export function report(root: string, ws: Workspace, a: Assessment) {
         continue;
       }
       const fresh = evaluate(root, ws, id);
-      if (!isDeepStrictEqual(fresh.artifact_ids, run.artifact_ids) || fresh.result !== run.result ||
+      if (fresh.validator_version !== run.validator_version || !isDeepStrictEqual(fresh.artifact_ids, run.artifact_ids) || fresh.result !== run.result ||
         run.result === 'inconclusive' || run.result === 'error') {
         reasons.add('recheck_evidence');
       } else if (d.proposed === 'MET' && run.result === 'fail') {
         reasons.add('conflicting_run');
       }
     }
-    if (d.proposed === 'MET' && fileCheck && !substantive) reasons.add('partial_support');
+    if (d.proposed === 'MET' && supporting && !substantive) reasons.add('partial_support');
     const [primary] = reasons;
     if (primary) {
       review.set(d.objective_id, primary);

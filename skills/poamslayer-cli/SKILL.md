@@ -101,7 +101,8 @@ entries. Do not infer CAM assignments or compliance from inheritance.
 
 ## Validate captured evidence
 
-Use `validators list` and `schema evidence-requirement`. Register attachments
+Use `validators list`, then `validators get <id>` for scope and limits when available.
+Read `schema evidence-requirement`. A supporting file check alone cannot justify MET. Register attachments
 with `evidence put`, define questions with `evidence requirements put` and
 capture each input with `artifacts capture <evidence-id>`. Use
 `validators run <request-id>` and inspect the JSON result and reasons even

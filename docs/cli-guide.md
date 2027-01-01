@@ -152,6 +152,23 @@ Use `evidence put` to register source files first. Capture copies the bytes into
 the workspace. A run checks the latest snapshot for each input and records the
 request as it existed at that time. Changed requests never rewrite older runs.
 
+### Discover validators
+
+Run `poamslayer validators list` for active IDs, versions and input names.
+Use `poamslayer validators get screening-order` for the statement, method,
+role, evidence limits and applicable objective. This works offline without a
+workspace. The `*` objective on `nonempty` allows any catalog objective.
+A completeness check is supporting evidence only. A process check can offer
+substantive evidence within its stated scope. Neither issues a MET decision.
+
+Use `schema evidence-requirement` before registering a request. Run
+`validators run <request-id>` with the saved request ID, not the validator
+name. Each run records the rule version. Recheck linked results if the active
+version changes. The registry contains built-in rules only. Workspaces cannot
+load code. File checks emit no subject observations. Correct hand-edited
+records that incorrectly attach screening observations to file checks before
+importing them.
+
 ### Try a screening check
 
 Run this example from the repository root. Use a disposable copy because it

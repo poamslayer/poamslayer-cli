@@ -1,3 +1,4 @@
+import { validatorFor, validatorList } from './validators/registry.js';
 import type { Command } from 'commander';
 import { assurance, capture, evaluate } from './assurance.js';
 import { requestSchema } from './assurance-schema.js';
@@ -28,10 +29,9 @@ export function registerAssurance(cli: Command, evidence: Command, dir: () => st
   });
   artifacts.command('list').description('List captured artifact metadata').action(() => send(read().artifacts));
   const validators = cli.command('validators').description('Evidence validation rules');
-  validators.command('list').description('List supported rules and input roles').action(() => send([
-    { validator: 'nonempty', version: 1, inputs: ['file'] },
-    { validator: 'screening-order', version: 1, inputs: ['roster', 'grants', 'screenings'] },
-  ]));
+  validators.command('list').description('List supported rules and input roles').action(() => send(validatorList));
+  validators.command('get <id>').description('Explain a rule, its inputs and evidence limits')
+    .action(id => send(validatorFor(id).description));
   validators.command('run <request-id>').description('Evaluate latest captures and append a validation run').action(id => {
     const root = dir();
     const result = update(root, dry(), ws => {

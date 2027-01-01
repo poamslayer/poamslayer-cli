@@ -2,8 +2,8 @@ import { covers, sameCaptures } from './coverage.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Artifact, Assurance, Outcome, Run } from './assurance-schema.js';
-import { screeningInput, screeningOrder } from './screening.js';
+import type { Artifact, Assurance, Run } from './assurance-schema.js';
+import { validatorFor } from './validators/registry.js';
 import { validateFiles, type Workspace } from './workspace-schema.js';
 
 export function assurance(ws: Workspace): Assurance {
@@ -99,19 +99,8 @@ export function evaluate(dir: string, ws: Workspace, id: string): Run {
     if (!covers(coverage, boundary)) reasons.push('boundary_mismatch');
     if (!sameCaptures(coverage.artifact_ids, artifact_ids)) reasons.push('coverage_changed');
   }
-  const meta = { run_id: randomUUID(), evaluated_at: time.toISOString(), validator_version: 1 as const, request, artifact_ids };
-  if (reasons.length) return { ...meta, result: 'inconclusive', reasons, observations: [] };
-  let outcome: Outcome;
-  if (request.validator === 'nonempty') {
-    const populated = inputs.get('file')!.length > 0;
-    outcome = { result: populated ? 'pass' : 'fail', reasons: populated ? [] : ['empty_file'], observations: [] };
-  } else {
-    const json = (role: string) => screeningInput(inputs.get(role)!);
-    try {
-      outcome = screeningOrder(json('roster'), json('grants'), json('screenings'));
-    } catch {
-      outcome = { result: 'error', reasons: ['invalid_screening_input'], observations: [] };
-    }
-  }
-  return { ...meta, ...outcome };
+  const rule = validatorFor(request.validator);
+  const outcome = reasons.length ? { result: 'inconclusive', reasons, observations: [] } : rule.evaluate(inputs);
+  return rule.run.parse({ run_id: randomUUID(), evaluated_at: time.toISOString(),
+    validator_version: rule.summary.version, request, artifact_ids, ...outcome });
 }

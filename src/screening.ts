@@ -1,7 +1,11 @@
 import { parseDocument } from 'yaml';
 import { z } from 'zod';
 import { text, uniqueList } from './domain.js';
-import type { Outcome } from './assurance-schema.js';
+
+export const screeningObservations = z.array(z.strictObject({
+  subject: text, outcome: z.enum(['before', 'late', 'missing_grant', 'missing_screening', 'order_unknown', 'outside_roster']),
+}));
+type Outcome = { observations: z.infer<typeof screeningObservations>; result: 'pass' | 'fail' | 'inconclusive'; reasons: string[] };
 
 export function screeningInput(bytes: Buffer): unknown {
   const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
