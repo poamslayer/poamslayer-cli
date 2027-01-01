@@ -1,6 +1,6 @@
 import { populationSchema } from './coverage.js';
 import { z } from 'zod';
-import { objectives, requirements, objectiveId, text, type Requirement } from './data.js';
+import { objectives, requirements, objectiveId, text, uniqueList, type Requirement } from './data.js';
 import type { Workspace } from './workspace-schema.js';
 
 export const methodology = {
@@ -24,7 +24,7 @@ export const decision = z.strictObject({
   reviewer: text, rationale: text,
   observations: z.array(z.strictObject({
     observation_id: text.optional(), method: z.enum(methodology.methods), reference: text, note: text,
-    final: z.boolean(), run_id: text.optional(),
+    artifact_ids: uniqueList(text, 1).optional(), final: z.boolean(), run_id: text.optional(),
   })),
 }).superRefine((d, ctx) => {
   if (d.proposed !== 'N_A' && !d.observations.length) {
@@ -118,6 +118,9 @@ export function contextError(ws: Workspace, a: Assessment): string | undefined {
   const runs = new Map(ws.assurance?.runs.map(r => [r.run_id, r]));
   for (const d of a.decisions) {
     for (const o of d.observations) {
+      for (const id of o.artifact_ids ?? []) {
+        if (!ws.assurance?.artifacts.some(item => item.artifact_id === id)) return 'Unknown observation artifact: ' + id;
+      }
       if (!o.run_id) continue;
       const run = runs.get(o.run_id);
       if (!run || run.request.objective_id !== d.objective_id || run.request.scope !== a.scope) {

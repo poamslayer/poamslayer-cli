@@ -43,10 +43,12 @@ test('writer checks authority, replay, independent review and import protection'
     const proposal = { action: 'propose', request_id: 'p', if_revision: 1, decision: {
       objective_id: '3.1.1[c]', proposed: 'MET', rationale: 'Register reviewed',
       population_review: { ...boundary, population: topology.boundaries[0].population },
-      observations: [{ method: 'Examine', final: true, reference: 'Register', note: 'Compared devices' }],
+      observations: [{ method: 'Examine', final: true, reference: 'Register', note: 'Compared devices', artifact_ids: [receipt.artifact_id] }],
     } };
     run(0, { ...proposal, actor: 'user2' }, 2);
     run(0, { ...proposal, if_revision: 0 }, 4);
+    run(1, { ...proposal, decision: { ...proposal.decision,
+      observations: [{ ...proposal.decision.observations[0], artifact_ids: ['unknown'] }] } }, 3);
     const p = run(1, proposal);
     run(1, { ...proposal, decision: { ...proposal.decision, rationale: 'changed' } }, 4);
     const approval = { action: 'approve', proposal_id: p.proposal_id, if_revision: 2, request_id: 'a', reason: 'Confirmed' };

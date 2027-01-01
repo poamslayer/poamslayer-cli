@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, writeFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -66,3 +66,39 @@ test('workspace import checks linked runs and the report flags superseded captur
     rmSync(dir, { recursive: true, force: true });
   }
 }, 20000);
+
+test('manual observations track exact snapshots and preserve decision identity on relink', () => {
+  const root = mkdtempSync(join(tmpdir(), 'manual-link-'));
+  try {
+    cpSync('examples/acme-precision', root, { recursive: true });
+    function run(command: string, input?: string, ok = true) {
+      const r = spawnSync(process.execPath, ['dist/cli.js', '--dir', root, ...command.split(' ')], { input, encoding: 'utf8' });
+      expect(r.status, r.stderr).toBe(ok ? 0 : 1);
+      return ok ? JSON.parse(r.stdout) : r.stderr;
+    }
+    const draft = readFileSync(join(root, 'assessment.yaml'), 'utf8');
+    const linked = (id: string) => draft.replace('final: true', 'final: true\n        artifact_ids: [' + id + ']');
+    expect(run('assessments put', linked('absent'), false)).toContain('Unknown observation artifact');
+    const capture = () => run('artifacts capture device-register').artifact_id;
+    const id = capture();
+    const first = run('assessments put', linked(id)).decisions[0];
+    expect(run('assessments impact engineering-review')).toMatchObject([
+      { linked: true, review: null, artifacts: [{ artifact_id: id, evidence_id: 'device-register' }] },
+      { linked: false, review: null },
+    ]);
+    const path = join(root, 'evidence/devices.csv');
+    const original = readFileSync(path);
+    writeFileSync(path, 'changed');
+    const report = () => run('assessments report engineering-review');
+    expect(report()).toMatchObject({ pending_objectives: 319, review: { '3.1.1[c]': 'recheck_evidence' } });
+    writeFileSync(path, original);
+    const next = capture();
+    expect(report().review['3.1.1[c]']).toBe('recheck_evidence');
+    const revised = run('assessments put', linked(next)).decisions[0];
+    expect(revised.decision_id).toBe(first.decision_id);
+    expect(revised.revision_id).not.toBe(first.revision_id);
+    expect(report().review).toEqual({});
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 30000);

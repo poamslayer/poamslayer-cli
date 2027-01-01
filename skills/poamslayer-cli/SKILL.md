@@ -152,3 +152,6 @@ Keep the generated link and prior event history on retained findings.
 For a repeat failure start a new finding, then capture new verification
 evidence. Use the current occurrence and artifact IDs for closure. Do not
 treat a capture timestamp as proof of the test date.
+
+### Evidence lineage
+Run `check` before reporting. Run `assessments impact <id>` to identify active observations with no snapshot links. Include exact reviewed `artifact_ids` from `artifacts list` on file-based observations, alongside any run_id. Never infer links from prose or automatically switch to the latest capture. Recheck flagged objectives against their new evidence before revising the complete draft.

@@ -94,6 +94,10 @@ export function writer(root: string, input: unknown, dry: boolean) {
     };
     function allowedInputs(d: Authority['proposals'][number]['decision'], principal: typeof actors[number]) {
       for (const observation of d.observations) {
+        for (const id of observation.artifact_ids ?? []) {
+          const artifact = data.artifacts.find(item => item.artifact_id === id);
+          if (!artifact || !principal.evidence_ids.includes(artifact.evidence_id)) deny();
+        }
         if (!observation.run_id) continue;
         const run = data.runs.find(item => item.run_id === observation.run_id);
         if (!run || !principal.validator_ids.includes(run.request.request_id) ||

@@ -27,6 +27,14 @@ function changed(dir: string, ws: Workspace, item: Artifact) {
     hash(readFileSync(join(dir, item.source))) !== item.sha256;
 }
 
+export function currentCapture(dir: string, ws: Workspace, id: string) {
+  const artifacts = assurance(ws).artifacts;
+  const item = artifacts.find(a => a.artifact_id === id);
+  if (!item || artifacts.findLast(a => a.evidence_id === item.evidence_id) !== item) return false;
+  snapshot(dir, item);
+  return !changed(dir, ws, item);
+}
+
 export function verifyClosure(dir: string, ws: Workspace, id: string) {
   const item = assurance(ws).artifacts.find(a => a.artifact_id === id);
   if (!item || changed(dir, ws, item)) throw new Error('Recapture changed closure evidence');

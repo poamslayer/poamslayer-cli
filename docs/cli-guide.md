@@ -733,3 +733,13 @@ Older drafts gain IDs on revision. Existing archives stay unchanged. Back up
 first and use a separate workspace copy for rollout. Keep older clients away
 from upgraded records. The protected writer still covers objective decisions
 only. Remediation editing remains an owner workflow in unprotected workspaces.
+
+## Trace evidence behind an assessment
+
+Run `poamslayer assessments impact <id>` to list current observations, source evidence and artifact IDs, current finding IDs and objective-level review flags. The list excludes archived findings and decisions with no observations. A review flag applies to the whole objective. It does not identify which file changed.
+
+For a manual review, capture each file with `poamslayer artifacts capture <evidence-id>`. Put the exact reviewed snapshot IDs in the observation's nonempty, unique `artifact_ids` array. Keep the human-readable reference. If a validator also informed the decision, retain its run_id. Both dependencies count.
+
+Older text-only records still load. Filter impact rows for `linked: false` and review them individually. File names in text never establish links. A linked row means at least one snapshot is known, not that every supporting file was captured. Use `assessments get <id>`, edit a separate copy and submit the complete draft via `assessments put` after review. Back up the workspace first. Older clients may reject the new field.
+
+A changed file or newer capture returns `recheck_evidence` until reviewed and updated, unless another review blocker takes precedence. Missing or corrupt files can stop the command. Run `poamslayer check` before relying on a report. Rechecking never closes a finding automatically.

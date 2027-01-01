@@ -4,7 +4,7 @@ import { remediationSchema, reviewPlans } from './remediation.js';
 import { isDeepStrictEqual } from 'node:util';
 import type { Command } from 'commander';
 import { assessmentSchema, contextError, methodology, readiness, type Assessment } from './assessment.js';
-import { assurance, evaluate } from './assurance.js';
+import { assurance, currentCapture, evaluate } from './assurance.js';
 import { get } from './lookup.js';
 import { readWorkspace, update, upsert } from './workspace.js';
 import { validateFiles, type Workspace } from './workspace-schema.js';
@@ -48,6 +48,14 @@ export function report(root: string, ws: Workspace, a: Assessment) {
     if ((d.population_review || (boundary && manual)) && !covers(d.population_review, boundary)) {
       review.set(d.objective_id, 'review_population');
       continue;
+    }
+    const direct = d.observations.flatMap(o => o.artifact_ids ?? []);
+    if (direct.length) {
+      validateFiles(ws, root);
+      if (direct.some(id => !currentCapture(root, ws, id))) {
+        review.set(d.objective_id, 'recheck_evidence');
+        continue;
+      }
     }
     for (const o of d.observations) {
       if (!o.run_id) continue;
@@ -116,6 +124,22 @@ export function registerAssessments(cli: Command, dir: () => string, dry: () => 
     return { root, ws, a };
   }
   commands.command('get <id>').description('Read the saved readiness draft').action(id => send(load(id).a));
+  commands.command('impact <id>').description('Trace active observations to evidence, review flags and findings').action(id => {
+    const { root, ws, a, book } = records(id);
+    const { review } = report(root, ws, a);
+    const data = assurance(ws);
+    const sources = new Map(data.artifacts.map(item => [item.artifact_id, item.evidence_id]));
+    send(a.decisions.flatMap(d => d.observations.map(o => {
+      const run = data.runs.find(r => r.run_id === o.run_id);
+      const ids = new Set([...(o.artifact_ids ?? []), ...(run?.artifact_ids ?? [])]);
+      const findings = book.findings.filter(f => !f.origin_revision && f.objective_id === d.objective_id &&
+        f.observation === o.reference);
+      return { assessment_id: id, objective_id: d.objective_id, observation_id: o.observation_id,
+        reference: o.reference, run_id: o.run_id, linked: ids.size > 0,
+        artifacts: [...ids].map(artifact_id => ({ artifact_id, evidence_id: sources.get(artifact_id) })),
+        review: review[d.objective_id] ?? null, finding_ids: findings.map(f => f.finding_id) };
+    })));
+  });
   commands.command('report <id>').description('Estimate score and conditional POA&M eligibility').action(id => {
     const { root, ws, a } = load(id);
     send(report(root, ws, a));
