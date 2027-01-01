@@ -123,7 +123,7 @@ export function reviewPlans(result: ReturnType<typeof readiness>, book: Book, to
     : gaps ? 'missing_entries' : findings.some(f => f.beyond_deadline.length) || (due && today > due)
       ? 'review_deadline' : 'candidate';
   return { status, assessment_id: result.assessment_id, readiness_only: true, today,
-    assessment: result.conditional_poam, blockers: result.blockers, review: result.review,
+    assessment: result.conditional_poam, blockers: result.blockers, review: result.review, review_reasons: result.review_reasons,
     closeout: { confirmed: false, deadline: due ?? null, past_deadline: due ? today > due : null,
       route: result.assessment_type === 'l2_self' ? 'self' : 'c3pao', source: '32 CFR 170.21(b)' },
     requirements, findings };

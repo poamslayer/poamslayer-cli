@@ -67,7 +67,8 @@ function deduction(r: Requirement, a: Assessment, decisions: Map<string, Decisio
   return r.sprs_points;
 }
 
-export function readiness(a: Assessment, review = new Map<string, string>()) {
+export function readiness(a: Assessment, review = new Map<string, string>(),
+  review_reasons: Record<string, string[]> = Object.fromEntries([...review].map(([id, reason]) => [id, [reason]]))) {
   const decisions = new Map(a.decisions.filter(d => !review.has(d.objective_id)).map(d => [d.objective_id, d]));
   const blockers: string[] = [];
   if (a.ssp_status !== 'current') blockers.push('ssp_' + a.ssp_status);
@@ -102,7 +103,7 @@ export function readiness(a: Assessment, review = new Map<string, string>()) {
   return {
     assessment_id: a.assessment_id, readiness_only: true, methodology: a.methodology, assessment_type: a.assessment_type,
     scope: a.scope, boundary: a.boundary, ssp_status: a.ssp_status, mfa: a.mfa, encryption: a.encryption,
-    score, maximum, pending_objectives: pending, blockers, review: Object.fromEntries(review),
+    score, maximum, pending_objectives: pending, blockers, review: Object.fromEntries(review), review_reasons,
     conditional_poam: { status: conditional, excluded: rejected, minimum_score: Math.ceil(maximum * methodology.minimum_ratio) },
     sources: methodology.sources, requirements: rows,
   };

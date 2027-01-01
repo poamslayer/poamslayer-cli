@@ -96,6 +96,30 @@ matches reality. Back up before writing fields older versions may reject.
   Preserve prior drafts under separate IDs. Previous strict CLI releases
   reject the optional `assessments` field. Back up the workspace first.
 
+### Review partial evidence and scope changes
+
+A passing `nonempty` check confirms that a file contains bytes. A MET proposal
+relying only on these checks remains pending with `partial_support`. When
+using that check, record the substantive review separately. Cite a current
+`screening-order` pass for its supported objective or add a separate final
+manual observation with the actual reviewed `artifact_ids`, method, note
+and reference. Confirm the population and document gaps. A file link cannot
+prove the quality of a manual review. Manual-only drafts retain their existing
+behavior.
+
+A failed check stays relevant when the same boundary changes revision or
+population. `review_scope_change` holds MET and N_A proposals pending. Check
+the affected scope, review the inputs and refresh coverage. Rerun the original
+request with the same validator and input IDs in the current boundary. Only a
+current, reproducible pass clears that conflict. Another request's pass cannot
+clear it. If the check is retired and cannot be rerun, leave the decision
+pending for reconciliation. There is no automatic waiver.
+
+Read `review` for the primary blocker and `review_reasons` for all reported
+reasons by objective. Preview, report, explain, impact and remediation review
+share these checks. The protected writer rejects blocked proposals. Earlier
+drafts may show additional pending objectives without any edits to the files.
+
 ### Read the report
 
 A single proposed failure makes a requirement NOT_MET. Deduct once per
