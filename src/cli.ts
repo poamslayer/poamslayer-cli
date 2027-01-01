@@ -1,16 +1,26 @@
 #!/usr/bin/env node
+import { Refusal, writer } from './writer.js';
+import { isatty } from 'node:tty';
+import { isDeepStrictEqual } from 'node:util';
+import { registerAssessments } from './assessment-cli.js';
+import { registerAssurance } from './assurance-cli.js';
+import { assurance, verifyArtifacts } from './assurance.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Command } from 'commander';
 import { parse } from 'yaml';
 import { z } from 'zod';
+import { explainBoundary, type Topology } from './topology.js';
+import { capabilities, suggestionsFor } from './data.js';
+import { elementTypes } from './capabilities.js';
+import { cam } from './cam.js';
 import { schema, schemas } from './catalog.js';
 import { getDefinition, listDefinitions } from './definitions.js';
 import { get, listObjectives, requirementSummaries, search } from './lookup.js';
 import { output, status } from './output.js';
 import { render } from './render.js';
 import { stack } from './stack.js';
-import { validateFiles, type Workspace } from './workspace-schema.js';
+import { workspaceInput, validateFiles, type Workspace } from './workspace-schema.js';
 import { directory, init, readWorkspace, setImplementation, update, upsert } from './workspace.js';
 
 const { version } = createRequire(import.meta.url)('../package.json');
@@ -28,7 +38,7 @@ const dir = () => directory(options().dir);
 const workspace = () => readWorkspace(dir());
 const send = (data: unknown) => output(data, options().pretty);
 function stdin(): unknown {
-  if (process.stdin.isTTY) throw new Error('Pipe a YAML or JSON record to stdin.');
+  if (isatty(0)) throw new Error('Pipe a YAML or JSON record to stdin.');
   return parse(readFileSync(0, 'utf8'));
 }
 
@@ -42,6 +52,56 @@ function lookup(id: string, kind: 'objective' | 'requirement') {
   const row = get(id);
   if (('objective_id' in row) !== (kind === 'objective')) throw new Error('Expected a ' + kind + ' ID.');
   send(row);
+}
+
+function getObjective(id: string) {
+  const objective = get(id);
+  if (!('objective_id' in objective)) throw new Error('Expected an objective ID.');
+  return objective;
+}
+
+const kinds = cli.command('element-types').description('Reference vocabulary for capability participants');
+kinds.command('list').description('List element types').action(() => send(elementTypes));
+kinds.command('get <type>').description('Describe one element type')
+  .action(type => send(find(elementTypes, 'element_type', type)));
+
+const library = cli.command('capabilities').description('Vendor-independent capability library');
+library.command('get <id>').description('Read one capability and its suggested mappings')
+  .action(id => send(find(capabilities, 'capability_id', id)));
+library.command('list').description('List capability definitions, optionally filtered by objective and element type')
+  .option('--objective <id>', 'Require a suggested mapping to this objective')
+  .option('--element <type>', 'Require this element type')
+  .action(flags => {
+    const id = flags.objective === undefined ? undefined : getObjective(flags.objective).objective_id;
+    const type = flags.element === undefined ? undefined : find(elementTypes, 'element_type', flags.element).element_type;
+    send(capabilities.filter(c =>
+      (id === undefined || c.suggested_mappings.some(m => m.objective_id === id)) &&
+      (type === undefined || c.element_types.includes(type))));
+  });
+
+const matrix = cli.command('cam').description('Read the workspace control allocation matrix');
+matrix.command('list').description('List all objectives with candidates and assignments')
+  .action(() => send(cam(workspace()).list()));
+matrix.command('gaps').description('List unresolved allocations and explicitly missing evidence')
+  .action(() => send(cam(workspace()).list().filter(row => row.gaps.length)));
+matrix.command('service-impact <provider-id> <service-id>').description('List objectives explicitly relying on a provider service')
+  .action((provider, service) => send(cam(workspace()).list().filter(row =>
+    row.allocations?.some(a => a.provider_id === provider && a.service_id === service))));
+matrix.command('impact <component-id>').description('List candidate and assigned objectives for a component')
+  .action(id => {
+    const data = workspace();
+    find(data.components, 'component_id', id);
+    send(cam(data).list().filter(row => row.assigned_ids.includes(id) || row.candidate_ids.includes(id)));
+  });
+for (const verb of ['get', 'explain']) {
+  matrix.command(verb + ' <objective-id>')
+    .description(verb === 'get' ? 'Read one allocation row' : 'Show category matches, suggested capabilities and recorded implementation')
+    .action(id => {
+      const objective = getObjective(id);
+      const result = cam(workspace()).explain(objective);
+      if (verb === 'get') return send(result.row);
+      send({ ...result, suggested_capabilities: suggestionsFor(objective.objective_id) });
+    });
 }
 
 const req = cli.command('requirements').description('Security requirement catalog');
@@ -67,16 +127,60 @@ cli.command('schema [name]').description('List record types or print a JSON Sche
 
 cli.command('init <customer>').description('Create workspace.yaml in --dir or the current directory')
   .action(customer => send(init(customer, options().dir, !!options().dryRun)));
+function topology(): Topology {
+  return workspace().topology ?? { stacks: [], boundaries: [] };
+}
+
+const structure = cli.command('topology').description('Stack ownership and assessment boundaries');
+structure.command('get').description('Read the complete topology').action(() => send(topology()));
+structure.command('put').description('Replace the topology from stdin, preserving other workspace records').action(() => {
+  const input = schemas.topology.parse(stdin());
+  send(update(dir(), !!options().dryRun, current => ({ ...current, topology: input })).topology);
+});
+const stacks = cli.command('stacks').description('Operational owners and services');
+stacks.command('list').description('List workspace stacks').action(() => send(topology().stacks));
+stacks.command('get <id>').description('Read a stack by ID')
+  .action(id => send(find(topology().stacks, 'stack_id', id)));
+const boundaries = cli.command('boundaries').description('Explicit assessment scope and inheritance');
+boundaries.command('list').description('List assessment boundaries').action(() => send(topology().boundaries));
+boundaries.command('get <id>').description('Read one boundary by ID')
+  .action(id => send(find(topology().boundaries, 'boundary_id', id)));
+boundaries.command('explain <id>').description('Resolve inherited services, owner names and local duties').action(id => {
+  const data = topology();
+  send(explainBoundary(data, find(data.boundaries, 'boundary_id', id)));
+});
+
 const ws = cli.command('workspace').description('Full workspace records');
+cli.command('writer').description('Handle one authenticated JSON request on stdin for a protected workspace').action(() => {
+  try {
+    if (!options().dir) throw new Refusal(2, 'explicit_directory_required');
+    send(writer(dir(), JSON.parse(readFileSync(0, 'utf8')), !!options().dryRun));
+  } catch (e) {
+    const invalid = e instanceof SyntaxError || e instanceof z.ZodError;
+    const error = e instanceof Refusal ? e : invalid ? new Refusal(2, 'invalid_input') : new Refusal(5, 'operation_failed');
+    process.exitCode = error.code;
+    status(JSON.stringify({ error: error.message, retry: error.code === 4 ? 'read_current_state' : 'check_with_operator' }));
+  }
+});
+ws.command('history').description('Read superseded records by revision').action(() => send(workspace().history ?? []));
 ws.command('get').description('Read the workspace').action(() => send(workspace()));
 ws.command('put').description('Replace the entire workspace from stdin').action(() => {
   const input = stdin();
-  send(update(dir(), !!options().dryRun, () => input));
+  const next = workspaceInput.parse(input);
+  send(update(dir(), !!options().dryRun, current => {
+    const old = assurance(current);
+    const proposed = assurance(next);
+    if (!isDeepStrictEqual(old.artifacts, proposed.artifacts) || !isDeepStrictEqual(old.runs, proposed.runs)) {
+      throw new Error('Cannot replace artifact or validation history through workspace put.');
+    }
+    return next;
+  }));
 });
 cli.command('check').description('Validate records, references and evidence files').action(() => {
   const root = dir();
   const data = readWorkspace(root);
   validateFiles(data, root);
+  verifyArtifacts(root, data);
   send({ valid: true, components: data.components.length, implementations: data.implementations.length,
     evidence: data.evidence.length, poams: data.poams.length });
 });
@@ -99,9 +203,12 @@ function collection<T>(
     update(dir(), !!options().dryRun, current => ({ ...current, [name]: upsert(rows(current), row, key) }));
     send(row);
   });
+  return resource;
 }
 collection('components', 'component_id', schemas.component, w => w.components);
-collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+const evidence = collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+registerAssessments(cli, dir, () => !!options().dryRun, stdin, send);
+registerAssurance(cli, evidence, dir, () => !!options().dryRun, stdin, send);
 collection('poams', 'requirement_id', schemas.poam, w => w.poams);
 cli.command('export <format>').description('Write json, yaml, markdown or csv to stdout')
   .action(format => { process.stdout.write(render(workspace(), format)); });

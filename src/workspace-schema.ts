@@ -1,3 +1,9 @@
+import { allocationSchema } from './allocation.js';
+import { authoritySchema } from './authority-schema.js';
+import { checkBook, remediationSchema } from './remediation.js';
+import { assessmentSchema, contextError } from './assessment.js';
+import { assuranceSchema } from './assurance-schema.js';
+import { topologySchema } from './topology.js';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -41,6 +47,7 @@ export const evidenceLinkSchema = z.discriminatedUnion('status', [
 ]);
 
 const reviews = z.array(evidenceLinkSchema);
+export const implementationStatus = z.enum(['not_assessed', 'planned', 'implemented']);
 export const implementationSchema = z.discriminatedUnion('applicability', [
   z.strictObject({
     objective_id: objectiveRef,
@@ -56,7 +63,8 @@ export const implementationSchema = z.discriminatedUnion('applicability', [
     objective_id: objectiveRef,
     applicability: z.literal('applicable'),
     applicability_rationale: text.optional(),
-    status: z.enum(['not_assessed', 'planned', 'implemented']),
+    status: implementationStatus,
+    allocations: z.array(allocationSchema).min(1).optional(),
     responsibility: z.enum(['osc', 'shared', 'inherited']).optional(),
     conformity_statement: text.optional(),
     component_ids: uniqueList(text, 0),
@@ -89,16 +97,27 @@ export const planSchema = z.strictObject({
   then: { properties: { closure_evidence: { type: 'array', minItems: 1 } } },
 });
 
-export const workspaceSchema = z.strictObject({
+export const workspaceInput = z.strictObject({
+  history: z.array(z.strictObject({
+    revision: z.number().int().positive(), topology: topologySchema.optional(),
+    implementations: z.array(implementationSchema), assessments: z.array(assessmentSchema),
+    remediation: z.array(remediationSchema),
+  })).optional(),
   schema_version: z.literal(1),
+  authority: authoritySchema.optional(),
   customer_name: text,
   boundary: text.optional(),
+  topology: topologySchema.optional(),
+  assurance: assuranceSchema.optional(),
+  assessments: z.array(assessmentSchema).optional(),
+  remediation: z.array(remediationSchema).optional(),
   components: z.array(componentSchema),
   evidence: z.array(evidenceSchema),
   implementations: z.array(implementationSchema),
   poams: z.array(planSchema),
   assessment_type: z.enum(['l1_self', 'l2_self', 'l2_c3pao']).optional(),
-}).superRefine((workspace, ctx) => {
+});
+export const workspaceSchema = workspaceInput.superRefine((workspace, ctx) => {
   function error(path: (string | number)[], message: string) {
     ctx.addIssue({ code: 'custom', path, message });
   }
@@ -113,7 +132,37 @@ export const workspaceSchema = z.strictObject({
   }
 
   const components = indexBy('components', workspace.components, 'component_id');
+  workspace.topology?.stacks.forEach((stack, i) => {
+    stack.component_ids.forEach((id, j) => {
+      if (!components.has(id)) error(['topology', 'stacks', i, 'component_ids', j], 'Unknown component ID: ' + id);
+    });
+  });
   const evidence = indexBy('evidence', workspace.evidence, 'evidence_id');
+  workspace.assurance?.requirements.forEach((request, i) => {
+    if (request.coverage) {
+      const inputs = new Set<string>(Object.values(request.inputs));
+      for (const id of request.coverage.artifact_ids) {
+        const item = workspace.assurance?.artifacts.find(a => a.artifact_id === id);
+        if (!item || !inputs.delete(item.evidence_id)) {
+          error(['assurance', 'requirements', i, 'coverage'], 'Unexpected coverage artifact: ' + id);
+        }
+      }
+      if (inputs.size) error(['assurance', 'requirements', i, 'coverage'], 'Review every input artifact');
+    }
+    for (const [role, id] of Object.entries(request.inputs)) {
+      if (!evidence.has(id)) error(['assurance', 'requirements', i, 'inputs', role], 'Unknown evidence ID: ' + id);
+    }
+  });
+  workspace.assurance?.artifacts.forEach((item, i) => {
+    if (!evidence.has(item.evidence_id)) error(['assurance', 'artifacts', i], 'Unknown evidence ID: ' + item.evidence_id);
+  });
+  indexBy('assessments', workspace.assessments ?? [], 'assessment_id');
+  indexBy('remediation', workspace.remediation ?? [], 'assessment_id');
+  workspace.remediation?.forEach((book, i) => checkBook(workspace, book, message => error(['remediation', i], message)));
+  workspace.assessments?.forEach((draft, i) => {
+    const message = contextError(workspace, draft);
+    if (message) error(['assessments', i], message);
+  });
   indexBy('implementations', workspace.implementations, 'objective_id');
   indexBy('poams', workspace.poams, 'requirement_id');
 
@@ -164,8 +213,11 @@ export function validateFiles(workspace: Workspace, dir: string): void {
     if (isAbsolute(child) || child === '..' || child.startsWith(`..${sep}`)) {
       throw new Error(`${label}: file resolves outside the workspace`);
     }
-    if (/^workspace\.yaml(?:\.tmp)?$/i.test(child)) {
+    if (child === '.authority.json' || /^workspace\.yaml(?:\.tmp)?$/i.test(child)) {
       throw new Error(`${label}: workspace metadata cannot be an evidence attachment`);
+    }
+    if (/^\.poamslayer-[a-f0-9]{64}\.artifact$/i.test(child)) {
+      throw new Error(label + ': managed snapshot cannot be an attachment');
     }
     if (!statSync(target).isFile()) throw new Error(`${label}: expected a regular file`);
   }

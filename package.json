@@ -1,6 +1,6 @@
 {
   "name": "poamslayer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline CMMC reference catalog and customer workspace CLI",
   "license": "MIT",
   "type": "module",

@@ -9,29 +9,77 @@ implementation decisions, component IDs, evidence reviews and POA&Ms in one
 before editing an existing workspace. This release changes both the file format
 and the command interface.
 
-## Install
+## Install v0.3.0
 
-Use Node.js 22.12 or later.
-
-```bash
-npm install -g poamslayer
-```
-
-Or run without installing:
+Use Node.js 22.12+ and a backup copy of your workspace. The package runs locally and does not include a hosted writer. Install the [GitHub release](https://github.com/poamslayer/poamslayer-cli/releases/tag/v0.3.0) in a project directory.
 
 ```bash
-npx poamslayer requirements get 3.1.19 --pretty
+npm install --ignore-scripts https://github.com/poamslayer/poamslayer-cli/releases/download/v0.3.0/poamslayer-0.3.0.tgz
+./node_modules/.bin/poamslayer --version
+node node_modules/poamslayer/examples/acme-precision/writer-demo.mjs
 ```
+
+Read [how recurring findings work](docs/cli-guide.md#recurring-findings)
+before importing older drafts. The protected writer requires host isolation.
+Readiness estimates do not issue compliance decisions.
+
+Read [how to trace evidence](docs/cli-guide.md#trace-evidence-behind-an-assessment) before reusing earlier observations. The npm registry may serve an older version.
 
 ### Install from source
 
 ```bash
-git clone https://github.com/poamslayer/poamslayer-cli.git
+git clone --branch v0.3.0 https://github.com/poamslayer/poamslayer-cli.git
 cd poamslayer-cli
 npm ci
 npm run build
 npm link
 ```
+
+[Review changed services, conflicting evidence and retests](docs/cli-guide.md#review-changes-across-revisions) with `cam explain` and `workspace history`.
+
+## Try the protected writer
+
+Run `node examples/acme-precision/writer-demo.mjs` after building. See the
+[offline pilot](docs/cli-guide.md#protected-writer-pilot) for permissions,
+review and required host isolation.
+
+## Preview Level 2 readiness
+
+```bash
+poamslayer --dir examples/acme-precision assessments preview < examples/acme-precision/assessment.yaml
+```
+
+The [draft workflow](docs/cli-guide.md#level-2-assessment-readiness) explains
+proposed findings and withholds a total while evidence or decisions are pending.
+
+## Track remediation
+
+[Trace a failed sign-in test](docs/cli-guide.md#remediation-and-proposed-poam-entries) to a risk owner, milestones and a proposed POA&M review.
+
+[Scope evidence to a boundary](docs/cli-guide.md#evidence-coverage-across-boundaries) before reusing shared records in another assessment.
+
+## Validate evidence
+
+The [screening example](docs/cli-guide.md#try-a-screening-check) compares
+a roster, authorization events and screening records. It preserves evidence
+snapshots and shows how missing records and late screenings differ.
+
+## Model shared responsibilities
+
+The [stack and boundary example](docs/cli-guide.md#stack-ownership-and-assessment-boundaries)
+shows how engineering relies on HR screening while retaining access approval.
+The optional topology uses existing workspace component IDs.
+
+## Explore the pilot capability library
+
+```bash
+poamslayer capabilities list --objective '3.1.1[f]'
+poamslayer capabilities get personnel-screening
+poamslayer element-types list
+```
+
+The pilot covers five reusable outcomes. Its mappings are suggestions.
+Use [the CLI guide](docs/cli-guide.md#capability-library) to interpret them.
 
 ## Try the synthetic workspace
 
@@ -40,6 +88,7 @@ Run these commands from the repository root.
 ```bash
 poamslayer objectives get '3.1.1[f]' --pretty
 poamslayer --dir examples/acme-precision get '3.1.1[f]' --pretty
+poamslayer --dir examples/acme-precision cam explain '3.1.1[f]' --pretty
 poamslayer --dir examples/acme-precision check
 ```
 

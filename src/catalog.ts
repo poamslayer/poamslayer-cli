@@ -1,3 +1,10 @@
+import { policySchema, writerSchema } from './authority-schema.js';
+import { remediationSchema } from './remediation.js';
+import { assessmentSchema } from './assessment.js';
+import { artifactSchema, requestSchema, runSchema } from './assurance-schema.js';
+import { topologySchema } from './topology.js';
+import { capabilitySchema, elementTypeSchema } from './capabilities.js';
+import { camRowSchema } from './cam.js';
 import { z } from 'zod';
 import { citationSchema, definitionSchema, objectiveSchema, requirementSchema } from './data.js';
 import {
@@ -15,6 +22,17 @@ export const schemas = {
   evidence: evidenceSchema,
   'evidence-link': evidenceLinkSchema,
   poam: planSchema,
+  'cam-row': camRowSchema,
+  capability: capabilitySchema,
+  'element-type': elementTypeSchema,
+  topology: topologySchema,
+  'evidence-requirement': requestSchema,
+  artifact: artifactSchema,
+  validation: runSchema,
+  assessment: assessmentSchema,
+  remediation: remediationSchema,
+  policy: policySchema,
+  writer: writerSchema,
 };
 
 export function schema(name?: string) {

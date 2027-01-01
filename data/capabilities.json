@@ -1,0 +1,62 @@
+[
+  {
+    "capability_id": "mfa",
+    "version": 1,
+    "family": "Identity and access management",
+    "name": "Multifactor authentication",
+    "outcome": "Require independent authentication factors from distinct factor categories before granting access.",
+    "element_types": ["component", "role", "procedure"],
+    "suggested_mappings": [
+      { "objective_id": "3.5.3[b]", "relationship": "direct", "rationale": "Require MFA for local privileged access." },
+      { "objective_id": "3.5.3[c]", "relationship": "direct", "rationale": "Require MFA for privileged network access." },
+      { "objective_id": "3.5.3[d]", "relationship": "direct", "rationale": "Require MFA for non-privileged network access." },
+      { "objective_id": "3.7.5[a]", "relationship": "direct", "rationale": "Require MFA when establishing nonlocal maintenance sessions over external networks." }
+    ]
+  },
+  {
+    "capability_id": "personnel-screening",
+    "version": 1,
+    "family": "Personnel security",
+    "name": "Personnel screening",
+    "outcome": "Complete screening before authorizing an individual to access protected systems.",
+    "element_types": ["party", "role", "procedure", "data"],
+    "suggested_mappings": [
+      { "objective_id": "3.9.1[a]", "relationship": "direct", "rationale": "Compare screening completion with authorization for each person granted access to systems containing CUI." }
+    ]
+  },
+  {
+    "capability_id": "device-identification",
+    "version": 1,
+    "family": "Identity and access management",
+    "name": "Authorized device identification",
+    "outcome": "Identify which devices and connected systems have authorization to connect.",
+    "element_types": ["component", "procedure", "data", "role"],
+    "suggested_mappings": [
+      { "objective_id": "3.1.1[c]", "relationship": "direct", "rationale": "Identify the devices and systems approved to connect." },
+      { "objective_id": "3.1.1[f]", "relationship": "supporting", "rationale": "A device register supplies approval information. Enforcement requires a separate access decision." }
+    ]
+  },
+  {
+    "capability_id": "device-access-enforcement",
+    "version": 1,
+    "family": "Identity and access management",
+    "name": "Device access enforcement",
+    "outcome": "Restrict connections to authorized devices and systems.",
+    "element_types": ["component", "procedure", "data"],
+    "suggested_mappings": [
+      { "objective_id": "3.1.1[f]", "relationship": "direct", "rationale": "Apply device authorization decisions at the point of access." }
+    ]
+  },
+  {
+    "capability_id": "visitor-management",
+    "version": 1,
+    "family": "Physical security",
+    "name": "Visitor management",
+    "outcome": "Escort visitors and monitor their activities in controlled areas.",
+    "element_types": ["role", "procedure", "location", "component", "data"],
+    "suggested_mappings": [
+      { "objective_id": "3.10.3[a]", "relationship": "direct", "rationale": "Assign escorts during visits to controlled areas." },
+      { "objective_id": "3.10.3[b]", "relationship": "direct", "rationale": "Monitor visitor activities throughout the visit." }
+    ]
+  }
+]
