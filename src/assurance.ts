@@ -1,6 +1,6 @@
 import { covers, sameCaptures } from './coverage.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Artifact, Assurance, Run } from './assurance-schema.js';
 import { validatorFor } from './validators/registry.js';
@@ -13,7 +13,7 @@ export function assurance(ws: Workspace): Assurance {
 const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const location = (dir: string, digest: string) => join(dir, '.poamslayer-' + digest + '.artifact');
 
-function snapshot(dir: string, item: Artifact) {
+export function snapshot(dir: string, item: Artifact) {
   const path = location(dir, item.sha256);
   if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) throw new Error('Artifact missing or unsafe: ' + item.artifact_id);
   const bytes = readFileSync(path);
@@ -52,18 +52,29 @@ export function verifyArtifacts(dir: string, ws: Workspace) {
   }
 }
 
-export function capture(dir: string, ws: Workspace, id: string, dryRun: boolean): Artifact {
+export function prepareCapture(dir: string, ws: Workspace, id: string, limit = Infinity) {
   validateFiles(ws, dir);
   const source = ws.evidence.find(e => e.evidence_id === id);
   if (!source?.path) throw new Error('Expected evidence with an attachment: ' + id);
-  const bytes = readFileSync(join(dir, source.path));
+  const file = join(dir, source.path);
+  if (statSync(file).size > limit) throw new Error('Attachment exceeds byte limit: ' + limit);
+  const bytes = readFileSync(file);
+  if (bytes.length > limit) throw new Error('Attachment exceeds byte limit: ' + limit);
   const sha256 = hash(bytes);
   const item: Artifact = { artifact_id: randomUUID(), evidence_id: id, source: source.path,
     captured_at: new Date().toISOString(), collected_at: source.collected_at, sha256, bytes: bytes.length };
   const path = location(dir, sha256);
   if (lstatSync(path, { throwIfNoEntry: false })) snapshot(dir, item);
-  else if (!dryRun) writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
-  return item;
+  return { item, bytes, persist() {
+    if (lstatSync(path, { throwIfNoEntry: false })) snapshot(dir, item);
+    else writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
+  } };
+}
+
+export function capture(dir: string, ws: Workspace, id: string, dryRun: boolean): Artifact {
+  const pending = prepareCapture(dir, ws, id);
+  if (!dryRun) pending.persist();
+  return pending.item;
 }
 
 export function evaluate(dir: string, ws: Workspace, id: string): Run {

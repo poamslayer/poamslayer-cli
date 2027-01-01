@@ -145,6 +145,62 @@ An excluded requirement still needs remediation.
 Rule sources: [32 CFR 170.24](https://www.law.cornell.edu/cfr/text/32/170.24)
 and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
 
+## Offline integrations
+
+Use `integrations list` for available adapters and `integrations get results-json`
+for the accepted JSON Schema. These commands work without a workspace.
+The built-in adapter accepts the POAMSlayer results-v1 envelope. It does not
+connect to a tenant or parse native Maester or Prowler files.
+
+Try a synthetic report in a new directory with the CLI on PATH.
+
+```bash
+demo=$(mktemp -d)
+poamslayer init Acme --dir "$demo"
+cd "$demo"
+cat > report.json <<'JSON'
+{
+  "format": "results-v1",
+  "producer": "example",
+  "tool_version": "1.0",
+  "tenant": "engineering",
+  "source_run_id": "run-1",
+  "observed_at": "2026-12-01T00:00:00Z",
+  "results": [
+    {"check_id":"policy", "subject":"tenant", "status":"pass"},
+    {"check_id":"access", "subject":"A", "status":"fail"}
+  ]
+}
+JSON
+printf 'evidence_id: audit
+description: Synthetic scan
+path: report.json
+' | poamslayer evidence put
+poamslayer integrations import results-json --evidence audit --tenant engineering --dry-run
+poamslayer integrations import results-json --evidence audit --tenant engineering
+poamslayer integrations status
+poamslayer check
+```
+
+- Independently confirm the expected tenant and origin. The CLI checks the
+  tenant string and snapshot digest. It cannot authenticate the producer.
+  Keep identifiers private. The receipt contains subject-level results.
+- Maximum 2 MiB, 1 to 5,000 unique check and subject pairs. Preserve skipped,
+  inconclusive and error outcomes. Every check starts unmapped. Imported
+  results do not create validation runs, decisions, findings or allocations.
+- A preview of a new event has null capture time and import ID. A real import
+  uses the artifact ID as its receipt ID. Use `integrations status <import-id>`
+  to verify and read that pinned snapshot. Run `check` for source changes.
+- Within a workspace, adapter, producer, tenant and source run ID identify one
+  event. Repeating identical bytes reuses the receipt. Changing even whitespace
+  under that identity is a conflict. Retain the original export and use the
+  producer's actual next event ID. Do not invent IDs to bypass a conflict.
+- An import is a new capture for its evidence ID and may trigger rechecks.
+  Separate evidence IDs are independent. No cross-file change detection or
+  inference of assessment scope. Direct imports require owner access in an
+  unprotected workspace. Back up before importing. Older strict clients may
+  reject artifacts with an origin field.
+
 ## Evidence snapshots and validation
 
 A requirement names a question, objective, scope, validator and evidence IDs.

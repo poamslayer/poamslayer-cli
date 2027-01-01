@@ -1,9 +1,11 @@
+import { originSchema, eventKey } from './integrations/catalog.js';
 import { z } from 'zod';
 import { text, uniqueList } from './data.js';
 import { requestSchema, runSchema } from './validators/registry.js';
 
 export { requestSchema, runSchema };
 export const artifactSchema = z.strictObject({
+  origin: originSchema.optional(),
   artifact_id: text, evidence_id: text, source: text, captured_at: z.string().refine(v => z.iso.datetime().safeParse(v).success, 'Expected UTC timestamp'),
   collected_at: z.iso.date().optional(), sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().nonnegative(),
 });
@@ -14,6 +16,8 @@ export const assuranceSchema = z.strictObject({
   for (const ids of [a.requirements.map(r => r.request_id), a.artifacts.map(r => r.artifact_id), a.runs.map(r => r.run_id)]) {
     if (new Set(ids).size !== ids.length) error('Duplicate assurance record ID');
   }
+  const events = a.artifacts.flatMap(item => item.origin ? [eventKey(item.origin)] : []);
+  if (new Set(events).size !== events.length) error('Duplicate integration event');
   const artifacts = new Map(a.artifacts.map(item => [item.artifact_id, item]));
   for (const run of a.runs) {
     const remaining = new Set<string>(Object.values(run.request.inputs));

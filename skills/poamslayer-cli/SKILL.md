@@ -156,3 +156,11 @@ treat a capture timestamp as proof of the test date.
 
 ### Evidence lineage
 Run `check` before reporting. Run `assessments impact <id>` to identify active observations with no snapshot links. Include exact reviewed `artifact_ids` from `artifacts list` on file-based observations, alongside any run_id. Never infer links from prose or automatically switch to the latest capture. Recheck flagged objectives against their new evidence before revising the complete draft.
+
+## Import external results
+
+Check `integrations list` and `integrations get results-json` before importing.
+Use an authorized local workspace, registered evidence and an independently
+confirmed tenant. Preview with `integrations import results-json --evidence <id> --tenant <tenant> --dry-run`.
+Use `integrations status <import-id>` to inspect the pinned report. Treat all
+external statuses as unreviewed. Never infer a decision from the import.

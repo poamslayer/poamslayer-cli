@@ -84,11 +84,16 @@ export function init(customer: string, dir: string | undefined, dryRun: boolean)
   });
 }
 
+export const unchanged = Symbol('unchanged');
+
 export function update(dir: string, dryRun: boolean, edit: (current: Workspace) => unknown) {
+  let retained: Workspace | undefined;
   const prepare = () => {
     const current = readWorkspace(dir);
     if (current.authority || fileIn(dir, '.authority.json')) throw new Error('Protected workspace requires writer');
-    const next = revise(current, edit(current));
+    const edited = edit(current);
+    if (edited === unchanged) { retained = current; return undefined; }
+    const next = revise(current, edited);
     if (next.authority) throw new Error('Cannot import writer history');
     validateFiles(next, dir);
     for (const book of next.remediation ?? []) {
@@ -104,9 +109,9 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
   };
   if (dryRun) {
     status('Dry run. No changes written.');
-    return prepare();
+    return prepare() ?? retained!;
   }
-  return commit(dir, false, prepare)!;
+  return commit(dir, false, prepare) ?? retained!;
 }
 
 export function setImplementation(current: Workspace, id: string, input: unknown) {
