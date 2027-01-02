@@ -1,6 +1,6 @@
 ---
 name: poamslayer-cli
-description: Use the local poamslayer CLI to query CMMC requirements, assessment objectives and definitions, manage workspace.yaml records, check references and export customer data.
+description: Use the local poamslayer CLI to query CMMC requirements, assessment objectives and definitions, import Maester and Prowler AWS evidence, manage workspace.yaml records, check references and export customer data.
 ---
 
 # POAMSlayer CLI
@@ -177,3 +177,7 @@ For tracking across imports, put one import ID in the observation's
 nonblank `scope_note`. Omit `run_id`. Imported evidence alone is supporting.
 Preview the assessment and inspect `assessments impact <id>` for pinned and
 related results. Preserve reviewer decisions until explicit reassessment.
+
+For `result_reference_required`, use the specific reviewed row of the original
+import. Stop at `partial_support` until independent substantive evidence is
+available. Never recapture, reformat or summarize a report to clear review.
