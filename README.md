@@ -9,12 +9,12 @@ implementation decisions, component IDs, evidence reviews and POA&Ms in one
 before editing an existing workspace. This release changes both the file format
 and the command interface.
 
-## Install v0.3.0
+## Install v0.4.0
 
-Use Node.js 22.12+ and a backup copy of your workspace. The package runs locally and does not include a hosted writer. Install the [GitHub release](https://github.com/poamslayer/poamslayer-cli/releases/tag/v0.3.0) in a project directory.
+Use Node.js 22.12+ and a backup copy of your workspace. The package runs locally and does not include a hosted writer. Install in a project directory.
 
 ```bash
-npm install --ignore-scripts https://github.com/poamslayer/poamslayer-cli/releases/download/v0.3.0/poamslayer-0.3.0.tgz
+npm install --ignore-scripts poamslayer@0.4.0
 ./node_modules/.bin/poamslayer --version
 node node_modules/poamslayer/examples/acme-precision/writer-demo.mjs
 ```
@@ -23,12 +23,12 @@ Read [how recurring findings work](docs/cli-guide.md#recurring-findings)
 before importing older drafts. The protected writer requires host isolation.
 Readiness estimates do not issue compliance decisions.
 
-Read [how to trace evidence](docs/cli-guide.md#trace-evidence-behind-an-assessment) before reusing earlier observations. The npm registry may serve an older version.
+Read [how to trace evidence](docs/cli-guide.md#trace-evidence-behind-an-assessment) before reusing earlier observations. See [offline integrations](docs/cli-guide.md#offline-integrations) to import Maester, Prowler AWS or results-v1 reports and trace individual findings across files. Back up before writing. Earlier clients may reject integration history.
 
 ### Install from source
 
 ```bash
-git clone --branch v0.3.0 https://github.com/poamslayer/poamslayer-cli.git
+git clone https://github.com/poamslayer/poamslayer-cli.git
 cd poamslayer-cli
 npm ci
 npm run build

@@ -129,3 +129,82 @@ test('Maester import verifies tenant, pins sources and leaves assessments alone'
     rmSync(root, { recursive:true, force:true });
   }
 }, 30000);
+
+test('Acme reviews check-level changes across files without rewriting human decisions', () => {
+  const root = mkdtempSync(join(tmpdir(), 'acme-results-'));
+  const run = (args: string, input?: unknown, ok = true) => {
+    const p = spawnSync(process.execPath, ['dist/cli.js','--dir',root,...args.split(' ')],
+      { input: JSON.stringify(input), encoding: 'utf8' });
+    expect(p.status, p.stderr).toBe(ok ? 0 : 1);
+    return ok ? JSON.parse(p.stdout) : p.stderr;
+  };
+  try {
+    run('init Acme');
+    const tenant = fixture('Passed').TenantId;
+    const admin = '3.5.3[c]', standard = '3.5.3[d]';
+    const register = (id: string) => run('evidence put', { evidence_id:id, description:id, path:id+'.json' });
+    const scan = (id: string, day: number, ids: string[], failed = false, org = tenant) => {
+      const data = { ...fixture(failed ? 'Failed' : 'Passed'), TenantId:org,
+        ExecutedAt:'2026-10-0'+day+'T12:00:00Z', RunMetadata:{ RunId:id },
+        Tests:ids.map((Id,i) => ({ Id, Result: failed ? 'Failed' : 'Passed', Index:i+1 })),
+        PassedCount:failed ? 0 : ids.length, FailedCount:failed ? ids.length : 0, TotalCount:ids.length,
+        InvestigateCount:0, ErrorCount:0, SkippedCount:0, NotRunCount:0 };
+      writeFileSync(join(root,id+'.json'),JSON.stringify(data));
+      register(id);
+      return run('integrations import maester --evidence '+id+' --tenant '+org).import_id;
+    };
+    const first = scan('initial',2,['MT.1006','MT.1007']);
+    const decision = (objective_id: string, check_id: string, artifact = first) => ({
+      objective_id, proposed:'MET', reviewer:'Pilot', rationale:'Simulated assessment',
+      observations:[{ method:'Examine', reference:check_id, note:'Policy only', final:true,
+        artifact_ids:[artifact], result_ref:{ check_id, subject:tenant, scope_note:'User coverage unknown' } }],
+    });
+    const draft = { assessment_id:'pilot', scope:'Engineering', methodology:'cmmc-l2-v1',
+      assessment_type:'l2_self', ssp_status:'unknown', decisions:[decision(admin,'MT.1006'),decision(standard,'MT.1007')] };
+    expect(run('assessments put',{...draft, decisions:[decision(admin,'missing')]},false)).toContain('Unknown check');
+    expect(run('assessments preview',draft).review[admin]).toBe('partial_support');
+    writeFileSync(join(root,'duplicate.json'),readFileSync(join(root,'initial.json')));
+    register('duplicate');
+    const copy = run('artifacts capture duplicate');
+    const copied = { method:'Examine', reference:'copy', note:'Same report', final:true, artifact_ids:[copy.artifact_id] };
+    const preview = (observations: unknown[]) => run('assessments preview',{
+      ...draft, decisions:[{...draft.decisions[0],observations}],
+    }).review_reasons[admin];
+    expect(preview([copied])).toContain('result_reference_required');
+    expect(preview([...draft.decisions[0].observations,copied])).toContain('partial_support');
+    expect(preview([{...copied,artifact_ids:[first]}])).toContain('result_reference_required');
+    for (const [i, d] of draft.decisions.entries()) {
+      const id = 'exercise'+i;
+      writeFileSync(join(root,id+'.json'),JSON.stringify({ simulated_sign_in:id }));
+      register(id);
+      const capture = run('artifacts capture '+id);
+      Object.assign(d,{ observations:[...d.observations, { method:'Test', reference:id,
+        note:'Synthetic separate exercise', final:true, artifact_ids:[capture.artifact_id] }] });
+    }
+    const saved = run('assessments put',draft);
+    const review = () => run('assessments report pilot').review;
+    scan('older',1,['MT.1006'],true);
+    scan('other',3,['MT.1006'],true,'22222222-2222-4222-8222-222222222222');
+    expect(review()).toEqual({});
+    const conflict = scan('partial',3,['MT.1006'],true);
+    const flagged = { [admin]:'conflicting_newer_result' };
+    expect(review()).toEqual(flagged);
+    expect(run('remediation review pilot').review).toEqual(flagged);
+    expect(run('assessments impact pilot')[0]).toMatchObject({
+      review:flagged[admin], related_results:[{ import_id:conflict, result:{ status:'fail' } }],
+      pinned_result:{ check_id:'MT.1006', locator:'/Tests/0', status:'pass' } });
+    const restored = scan('restored',4,['MT.1006']);
+    expect(review()).toEqual(flagged);
+    expect(run('assessments get pilot')).toEqual(saved);
+    draft.decisions[0].observations[0].artifact_ids = [restored];
+    const updated = run('assessments put',draft);
+    expect(updated.decisions[0].revision_id).not.toBe(saved.decisions[0].revision_id);
+    expect(review()).toEqual({});
+    scan('repeat',5,['MT.1007']);
+    expect(review()).toEqual({ [standard]:'newer_external_result' });
+    scan('tie',4,['MT.1006'],true);
+    expect(review()[admin]).toBe('ambiguous_result_time');
+  } finally {
+    rmSync(root, { recursive:true, force:true });
+  }
+}, 60000);

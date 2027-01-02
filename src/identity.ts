@@ -27,7 +27,7 @@ export function identify(a: Assessment, d: Decision, previous: Decision | undefi
     d.occurrence_id = prior ?? key('occurrence', d.decision_id, sequence);
   } else delete d.occurrence_id;
   d.revision_id = key('revision', d.decision_id, d.occurrence_id, d.proposed, d.reviewer, d.rationale,
-    d.population_review, d.observations.map(o => [o.observation_id, o.note, o.final, ...[...(o.artifact_ids ?? [])].sort()]));
+    d.population_review, d.observations.map(o => [o.observation_id, o.note, o.final, ...(o.result_ref ? [o.result_ref] : []), ...[...(o.artifact_ids ?? [])].sort()]));
 }
 
 export function binding(a: Assessment, f: Finding) {

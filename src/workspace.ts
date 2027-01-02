@@ -1,3 +1,4 @@
+import { resultReader } from './integrations/links.js';
 import { verifyClosure } from './assurance.js';
 import { revise } from './revisions.js';
 import { closeSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -96,6 +97,10 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
     const next = revise(current, edited);
     if (next.authority) throw new Error('Cannot import writer history');
     validateFiles(next, dir);
+    const reader = resultReader(dir, next);
+    for (const assessment of next.assessments ?? []) {
+      for (const decision of assessment.decisions) decision.observations.forEach(reader.resolve);
+    }
     for (const book of next.remediation ?? []) {
       const old = current.remediation?.find(b => b.assessment_id === book.assessment_id);
       for (const f of book.findings) {
