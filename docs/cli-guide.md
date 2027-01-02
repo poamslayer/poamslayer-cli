@@ -280,8 +280,12 @@ Each result reference requires one imported snapshot, a scope note and no
 validator run. Use separate observations for other checks. Imported evidence
 alone leaves MET pending with `partial_support`. Include substantive evidence
 such as a separately captured sign-in exercise. A linked non-pass also blocks MET.
-A whole-file observation retains file-level freshness checks. It never gains
-cross-file tracking automatically.
+A whole-file observation retains file-level freshness checks. A MET proposal
+using an imported report or a byte-identical copy requires a result reference
+on the original import. For `result_reference_required`, replace that whole-file
+observation with the reviewed row and provide independent evidence.
+The CLI cannot recognize rewritten copies or authenticate a human reviewer
+in an unprotected workspace.
 
 Run `assessments preview` before `assessments put`. Inspect `assessments impact <id>`
 for the pinned row and related result IDs. Within one workspace, matching uses

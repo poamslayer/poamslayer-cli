@@ -50,6 +50,8 @@ export function report(root: string, ws: Workspace, a: Assessment) {
   const review = new Map<string, string>();
   const boundary = ws.topology?.boundaries.find(b => b.boundary_id === a.boundary?.boundary_id);
   const reader = resultReader(root, ws);
+  const imported = new Set(data.artifacts.filter(a => a.origin).map(a => a.sha256));
+  const external = new Set(data.artifacts.filter(a => imported.has(a.sha256)).map(a => a.artifact_id));
   const details = new Map<string, string[]>();
   for (const d of a.decisions) {
     const reasons = new Set(d.proposed === 'NOT_MET' ? [] : conflictReasons(root, ws, a, d.objective_id));
@@ -67,8 +69,9 @@ export function report(root: string, ws: Workspace, a: Assessment) {
         reasons.add('recheck_evidence');
       }
     }
-    let supporting = direct.some(id => data.artifacts.find(a => a.artifact_id === id)?.origin);
-    let substantive = d.observations.some(o => !o.run_id && o.artifact_ids?.some(id => !data.artifacts.find(a => a.artifact_id === id)?.origin));
+    let supporting = direct.some(id => external.has(id));
+    if (supporting && d.proposed === 'MET') reasons.add('result_reference_required');
+    let substantive = d.observations.some(o => !o.run_id && o.artifact_ids?.some(id => !external.has(id)));
     for (const o of d.observations) {
       if (o.result_ref) {
         supporting = true;
