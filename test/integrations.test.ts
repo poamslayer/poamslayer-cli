@@ -163,6 +163,16 @@ test('Acme reviews check-level changes across files without rewriting human deci
       assessment_type:'l2_self', ssp_status:'unknown', decisions:[decision(admin,'MT.1006'),decision(standard,'MT.1007')] };
     expect(run('assessments put',{...draft, decisions:[decision(admin,'missing')]},false)).toContain('Unknown check');
     expect(run('assessments preview',draft).review[admin]).toBe('partial_support');
+    writeFileSync(join(root,'duplicate.json'),readFileSync(join(root,'initial.json')));
+    register('duplicate');
+    const copy = run('artifacts capture duplicate');
+    const copied = { method:'Examine', reference:'copy', note:'Same report', final:true, artifact_ids:[copy.artifact_id] };
+    const preview = (observations: unknown[]) => run('assessments preview',{
+      ...draft, decisions:[{...draft.decisions[0],observations}],
+    }).review_reasons[admin];
+    expect(preview([copied])).toContain('result_reference_required');
+    expect(preview([...draft.decisions[0].observations,copied])).toContain('partial_support');
+    expect(preview([{...copied,artifact_ids:[first]}])).toContain('result_reference_required');
     for (const [i, d] of draft.decisions.entries()) {
       const id = 'exercise'+i;
       writeFileSync(join(root,id+'.json'),JSON.stringify({ simulated_sign_in:id }));

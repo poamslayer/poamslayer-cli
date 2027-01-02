@@ -9,6 +9,10 @@ type Observation = Assessment['decisions'][number]['observations'][number];
 type Link = NonNullable<Observation['result_ref']>;
 type Row = ParsedReport['results'][number];
 
+function observed(report: ParsedReport, row: Row) {
+  return 'observed_at' in row ? row.observed_at : report.observed_at;
+}
+
 function stream(item: Artifact, target: Link | Row) {
   const o = item.origin!;
   const id = o.adapter === 'maester' ? target.check_id.toLowerCase() : target.check_id;
@@ -61,13 +65,14 @@ export function resultReader(root: string, ws: Workspace) {
     const events = [];
     for (const next of index.get(stream(item, row))!) {
       if (next.item === item) continue;
-      const delta = Date.parse(next.report.observed_at) - Date.parse(report.observed_at);
+      const observed_at = observed(next.report, next.row);
+      const delta = Date.parse(observed_at) - Date.parse(observed(report, row));
       if (delta < 0) continue;
       const reason = !delta ? 'ambiguous_result_time'
         : next.report.tool_version !== report.tool_version ? 'external_version_changed'
         : next.row.status === 'fail' ? 'conflicting_newer_result' : 'newer_external_result';
       events.push({ import_id: next.item.artifact_id, evidence_id: next.item.evidence_id,
-        observed_at: next.report.observed_at, tool_version: next.report.tool_version, result: next.row, reason });
+        observed_at, tool_version: next.report.tool_version, result: next.row, reason });
     }
     return events;
   }
