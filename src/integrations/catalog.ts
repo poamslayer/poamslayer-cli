@@ -1,3 +1,4 @@
+import { prowler, prowlerOrigin } from './prowler.js';
 import { z } from 'zod';
 import { identifier, maxBytes, readReport } from './input.js';
 import { maester, maesterOrigin } from './maester.js';
@@ -6,7 +7,7 @@ const event = { producer: identifier, tenant: identifier, source_run_id: identif
 const genericOrigin = z.strictObject({
   adapter: z.literal('results-json'), parser_version: z.literal(1), ...event,
 });
-export const originSchema = z.discriminatedUnion('adapter', [genericOrigin, maesterOrigin]);
+export const originSchema = z.discriminatedUnion('adapter', [genericOrigin, maesterOrigin, prowlerOrigin]);
 export type Origin = z.infer<typeof originSchema>;
 
 export function eventKey(o: Origin) {
@@ -37,7 +38,7 @@ const generic = {
   },
 } as const;
 
-const adapters = [generic, maester];
+const adapters = [generic, maester, prowler];
 export type ParsedReport = ReturnType<(typeof adapters)[number]['parse']>;
 export const integrations = adapters.map(({ schema, parse, normalizeTenant, ...info }) => info);
 

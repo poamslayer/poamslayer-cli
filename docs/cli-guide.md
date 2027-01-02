@@ -149,7 +149,31 @@ and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
 
 Use `integrations list` for available adapters and `integrations get results-json`
 for the accepted JSON Schema. These commands work without a workspace.
-Both adapters read local files. No tenant connection or Prowler support.
+All adapters read local files without connecting to a tenant.
+
+### Prowler AWS
+
+Use a [Prowler 5.55.0 OCSF export](https://github.com/prowler-cloud/prowler/blob/5.55.0/prowler/lib/outputs/ocsf/ocsf.py)
+in JSON array format (OCSF 1.5.0). This adapter supports one AWS account,
+partition and scan ID per file, with one resource per finding. Select a
+small set of checks at collection time. Keep the original sensitive file
+inside the workspace. Verify the 12-digit AWS account ID independently.
+
+```bash
+poamslayer integrations get prowler
+echo '{"evidence_id":"aws","description":"AWS findings","path":"aws.ocsf.json"}' | poamslayer evidence put
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID" --dry-run
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID"
+```
+
+The receipt uses unmapped.scan_id for replay detection. It shows the earliest
+finding time. Review compares each finding's own Unix time in seconds.
+Copy the exact subject string from the result when linking an observation.
+It encodes partition, account, region, resource type and resource UID.
+Changing any of these starts a different history. A missing resource never
+proves remediation. A suppressed failure remains a failure. Suppressed passes,
+MANUAL and MUTED are inconclusive. Inspect native_status, suppressed and
+locator in the pinned result. Review coverage separately.
 
 ### Maester 3.1.0
 
