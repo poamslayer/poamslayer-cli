@@ -1,4 +1,3 @@
-import { parseDocument } from 'yaml';
 import { z } from 'zod';
 import { text, uniqueList } from './domain.js';
 
@@ -7,14 +6,7 @@ export const screeningObservations = z.array(z.strictObject({
 }));
 type Outcome = { observations: z.infer<typeof screeningObservations>; result: 'pass' | 'fail' | 'inconclusive'; reasons: string[] };
 
-export function screeningInput(bytes: Buffer): unknown {
-  const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-  const value: unknown = JSON.parse(source);
-  // JSON.parse discards duplicate keys. Check the original tokens before using the result.
-  const document = parseDocument(source, { schema: 'json', uniqueKeys: true });
-  if (document.errors.length) throw new Error('Ambiguous screening input');
-  return value;
-}
+export { jsonInput as screeningInput } from './json-input.js';
 
 const instant = z.union([z.iso.date(), z.iso.datetime({ precision: 0 }), z.iso.datetime({ precision: 3 })]);
 const grants = z.array(z.strictObject({ subject: text, authorized_at: instant }));

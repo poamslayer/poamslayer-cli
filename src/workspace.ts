@@ -1,3 +1,4 @@
+import { resultReader } from './integrations/links.js';
 import { verifyClosure } from './assurance.js';
 import { revise } from './revisions.js';
 import { closeSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -84,13 +85,22 @@ export function init(customer: string, dir: string | undefined, dryRun: boolean)
   });
 }
 
+export const unchanged = Symbol('unchanged');
+
 export function update(dir: string, dryRun: boolean, edit: (current: Workspace) => unknown) {
+  let retained: Workspace | undefined;
   const prepare = () => {
     const current = readWorkspace(dir);
     if (current.authority || fileIn(dir, '.authority.json')) throw new Error('Protected workspace requires writer');
-    const next = revise(current, edit(current));
+    const edited = edit(current);
+    if (edited === unchanged) { retained = current; return undefined; }
+    const next = revise(current, edited);
     if (next.authority) throw new Error('Cannot import writer history');
     validateFiles(next, dir);
+    const reader = resultReader(dir, next);
+    for (const assessment of next.assessments ?? []) {
+      for (const decision of assessment.decisions) decision.observations.forEach(reader.resolve);
+    }
     for (const book of next.remediation ?? []) {
       const old = current.remediation?.find(b => b.assessment_id === book.assessment_id);
       for (const f of book.findings) {
@@ -104,9 +114,9 @@ export function update(dir: string, dryRun: boolean, edit: (current: Workspace) 
   };
   if (dryRun) {
     status('Dry run. No changes written.');
-    return prepare();
+    return prepare() ?? retained!;
   }
-  return commit(dir, false, prepare)!;
+  return commit(dir, false, prepare) ?? retained!;
 }
 
 export function setImplementation(current: Workspace, id: string, input: unknown) {
