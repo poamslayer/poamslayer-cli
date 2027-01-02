@@ -149,8 +149,63 @@ and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
 
 Use `integrations list` for available adapters and `integrations get results-json`
 for the accepted JSON Schema. These commands work without a workspace.
-The built-in adapter accepts the POAMSlayer results-v1 envelope. It does not
-connect to a tenant or parse native Maester or Prowler files.
+All adapters read local files without connecting to a tenant.
+
+### Prowler AWS
+
+Use a [Prowler 5.55.0 OCSF export](https://github.com/prowler-cloud/prowler/blob/5.55.0/prowler/lib/outputs/ocsf/ocsf.py)
+in JSON array format (OCSF 1.5.0). This adapter supports one AWS account,
+partition and scan ID per file, with one resource per finding. Select a
+small set of checks at collection time. Keep the original sensitive file
+inside the workspace. Verify the 12-digit AWS account ID independently.
+
+```bash
+poamslayer integrations get prowler
+echo '{"evidence_id":"aws","description":"AWS findings","path":"aws.ocsf.json"}' | poamslayer evidence put
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID" --dry-run
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID"
+```
+
+The receipt uses unmapped.scan_id for replay detection. It shows the earliest
+finding time. Review compares each finding's own Unix time in seconds.
+Copy the exact subject string from the result when linking an observation.
+It encodes partition, account, region, resource type and resource UID.
+Changing any of these starts a different history. A missing resource never
+proves remediation. A suppressed failure remains a failure. Suppressed passes,
+MANUAL and MUTED are inconclusive. Inspect native_status, suppressed and
+locator in the pinned result. Review coverage separately.
+
+### Maester 3.1.0
+
+Use a single-run [schema 2.1 export](https://github.com/maester365/maester/blob/3.1.0/website/docs/result-schema.md).
+Set a unique [Metadata.RunId](https://github.com/maester365/maester/blob/3.1.0/website/docs/configuration/run-configuration.md)
+at collection time. Maester echoes this as RunMetadata.RunId. For example,
+in an authorized Maester session with an existing pipeline run ID, run
+
+```powershell
+Invoke-Maester -Config @{ Metadata = @{ RunId = $env:PIPELINE_RUN_ID } } -OutputJsonFile ./maester.json
+```
+
+Keep the sensitive export inside the workspace. Register the file once.
+Supply the expected tenant GUID from independent collection records.
+
+```bash
+poamslayer integrations get maester
+echo '{"evidence_id":"identity","description":"Maester export","path":"maester.json"}' | poamslayer evidence put
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID" --dry-run
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID"
+```
+
+The importer rejects missing run IDs, dry-run reports, merged partitions,
+duplicate test IDs and inconsistent totals. Limit the test selection at
+collection to stay within 2 MiB and 5,000 tests. Never edit a completed export.
+The receipt retains each native status and a JSON Pointer into the snapshot
+for details. NotRun and Skipped normalize to skipped, Investigate to
+inconclusive. The tenant is the reported subject. User coverage stays unknown
+even on a pass. Review exclusions, selected tests and affected objects in the
+source before drawing conclusions. The CLI never executes embedded scripts.
+
+### Generic results-v1
 
 Try a synthetic report in a new directory with the CLI on PATH.
 
@@ -182,6 +237,8 @@ poamslayer integrations status
 poamslayer check
 ```
 
+### Rules for both adapters
+
 - Independently confirm the expected tenant and origin. The CLI checks the
   tenant string and snapshot digest. It cannot authenticate the producer.
   Keep identifiers private. The receipt contains subject-level results.
@@ -196,10 +253,49 @@ poamslayer check
   under that identity is a conflict. Retain the original export and use the
   producer's actual next event ID. Do not invent IDs to bypass a conflict.
 - An import is a new capture for its evidence ID and may trigger rechecks.
-  Separate evidence IDs are independent. No cross-file change detection or
-  inference of assessment scope. Direct imports require owner access in an
+  Only explicit result references track checks across evidence IDs.
+  There is no inference of assessment scope. Direct imports require owner access in an
   unprotected workspace. Back up before importing. Older strict clients may
   reject artifacts with an origin field.
+
+### Link one result to an assessment observation
+
+Use the import ID and exact row values from `integrations status <import-id>`.
+Add the observation to the corresponding decision in the complete assessment
+draft. For example, replace the placeholders below before previewing.
+
+```yaml
+method: Examine
+reference: Admin MFA policy
+note: Reviewed the policy test separately from sign-in exercises.
+final: true
+artifact_ids: ["<import-id>"]
+result_ref:
+  check_id: MT.1006
+  subject: "<tenant-guid>"
+  scope_note: Policy presence only. User exclusions and effective coverage are unknown.
+```
+
+Each result reference requires one imported snapshot, a scope note and no
+validator run. Use separate observations for other checks. Imported evidence
+alone leaves MET pending with `partial_support`. Include substantive evidence
+such as a separately captured sign-in exercise. A linked non-pass also blocks MET.
+A whole-file observation retains file-level freshness checks. A MET proposal
+using an imported report or a byte-identical copy requires a result reference
+on the original import. For `result_reference_required`, replace that whole-file
+observation with the reviewed row and provide independent evidence.
+The CLI cannot recognize rewritten copies or authenticate a human reviewer
+in an unprotected workspace.
+
+Run `assessments preview` before `assessments put`. Inspect `assessments impact <id>`
+for the pinned row and related result IDs. Within one workspace, matching uses
+adapter, producer, tenant, subject and check ID. A newer matching result
+requires human review even after a pass. A failure stays visible through
+recovery until a reviewer updates the reference. Older observations of the
+check cannot supersede a newer review. Times tied to the millisecond and
+changed tool versions require review. The CLI trusts reported timestamps
+for ordering and cannot authenticate them. A partial scan omitting a check
+does not refresh that check. No renamed-test inference or coverage inference.
 
 ## Evidence snapshots and validation
 

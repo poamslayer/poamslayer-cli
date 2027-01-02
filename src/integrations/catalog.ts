@@ -1,11 +1,13 @@
+import { prowler, prowlerOrigin } from './prowler.js';
 import { z } from 'zod';
-import { jsonInput } from '../json-input.js';
+import { identifier, maxBytes, readReport } from './input.js';
+import { maester, maesterOrigin } from './maester.js';
 
-const identifier = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,159}$/);
 const event = { producer: identifier, tenant: identifier, source_run_id: identifier };
-export const originSchema = z.strictObject({
+const genericOrigin = z.strictObject({
   adapter: z.literal('results-json'), parser_version: z.literal(1), ...event,
 });
+export const originSchema = z.discriminatedUnion('adapter', [genericOrigin, maesterOrigin, prowlerOrigin]);
 export type Origin = z.infer<typeof originSchema>;
 
 export function eventKey(o: Origin) {
@@ -23,19 +25,12 @@ const report = z.strictObject({
 
 const generic = {
   id: 'results-json', parser_version: 1, roles: ['evaluate'], transport: 'file',
-  max_bytes: 2 * 1024 * 1024,
+  max_bytes: maxBytes,
   description: 'Import external results in results-v1 format as unreviewed evidence.',
   schema: z.toJSONSchema(report),
+  normalizeTenant: (value: string) => value,
   parse(bytes: Buffer) {
-    if (bytes.length > generic.max_bytes) throw new Error('Integration report too large');
-    let input: unknown;
-    try { input = jsonInput(bytes); } catch { throw new Error('Expected unambiguous UTF-8 JSON'); }
-    const checked = report.safeParse(input);
-    if (!checked.success) {
-      const issue = checked.error.issues[0];
-      throw new Error('Invalid results-v1 report at ' + (issue.path.join('.') || 'root') + ' (' + issue.code + ')');
-    }
-    const { producer, tenant, source_run_id, tool_version, observed_at, results } = checked.data;
+    const { producer, tenant, source_run_id, tool_version, observed_at, results } = readReport(bytes, report, 'results-v1');
     const keys = results.map(row => JSON.stringify([row.check_id, row.subject]));
     if (new Set(keys).size !== keys.length) throw new Error('Duplicate check and subject');
     const origin: Origin = { adapter: generic.id, parser_version: generic.parser_version, producer, tenant, source_run_id };
@@ -43,9 +38,9 @@ const generic = {
   },
 } as const;
 
-const adapters = [generic];
-export type ParsedReport = ReturnType<typeof generic.parse>;
-export const integrations = adapters.map(({ schema, parse, ...info }) => info);
+const adapters = [generic, maester, prowler];
+export type ParsedReport = ReturnType<(typeof adapters)[number]['parse']>;
+export const integrations = adapters.map(({ schema, parse, normalizeTenant, ...info }) => info);
 
 export function adapterFor(id: string) {
   const adapter = adapters.find(item => item.id === id);
