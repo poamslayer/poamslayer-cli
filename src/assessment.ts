@@ -24,9 +24,13 @@ export const decision = z.strictObject({
   reviewer: text, rationale: text,
   observations: z.array(z.strictObject({
     observation_id: text.optional(), method: z.enum(methodology.methods), reference: text, note: text,
+    result_ref: z.strictObject({ check_id: text, subject: text, scope_note: text }).optional(),
     artifact_ids: uniqueList(text, 1).optional(), final: z.boolean(), run_id: text.optional(),
   })),
 }).superRefine((d, ctx) => {
+  if (d.observations.some(o => o.result_ref && (o.run_id || o.artifact_ids?.length !== 1))) {
+    ctx.addIssue({ code: 'custom', message: 'A result reference requires one artifact and no validator run' });
+  }
   if (d.proposed !== 'N_A' && !d.observations.length) {
     ctx.addIssue({ code: 'custom', message: 'Record an observation for this decision' });
   }
@@ -67,7 +71,8 @@ function deduction(r: Requirement, a: Assessment, decisions: Map<string, Decisio
   return r.sprs_points;
 }
 
-export function readiness(a: Assessment, review = new Map<string, string>()) {
+export function readiness(a: Assessment, review = new Map<string, string>(),
+  review_reasons: Record<string, string[]> = Object.fromEntries([...review].map(([id, reason]) => [id, [reason]]))) {
   const decisions = new Map(a.decisions.filter(d => !review.has(d.objective_id)).map(d => [d.objective_id, d]));
   const blockers: string[] = [];
   if (a.ssp_status !== 'current') blockers.push('ssp_' + a.ssp_status);
@@ -102,7 +107,7 @@ export function readiness(a: Assessment, review = new Map<string, string>()) {
   return {
     assessment_id: a.assessment_id, readiness_only: true, methodology: a.methodology, assessment_type: a.assessment_type,
     scope: a.scope, boundary: a.boundary, ssp_status: a.ssp_status, mfa: a.mfa, encryption: a.encryption,
-    score, maximum, pending_objectives: pending, blockers, review: Object.fromEntries(review),
+    score, maximum, pending_objectives: pending, blockers, review: Object.fromEntries(review), review_reasons,
     conditional_poam: { status: conditional, excluded: rejected, minimum_score: Math.ceil(maximum * methodology.minimum_ratio) },
     sources: methodology.sources, requirements: rows,
   };

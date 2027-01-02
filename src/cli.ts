@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { registerIntegrations } from './integrations/cli.js';
 import { Refusal, writer } from './writer.js';
 import { isatty } from 'node:tty';
 import { isDeepStrictEqual } from 'node:util';
@@ -207,6 +208,7 @@ function collection<T>(
 }
 collection('components', 'component_id', schemas.component, w => w.components);
 const evidence = collection('evidence', 'evidence_id', schemas.evidence, w => w.evidence);
+registerIntegrations(cli, dir, () => !!options().dryRun, send);
 registerAssessments(cli, dir, () => !!options().dryRun, stdin, send);
 registerAssurance(cli, evidence, dir, () => !!options().dryRun, stdin, send);
 collection('poams', 'requirement_id', schemas.poam, w => w.poams);

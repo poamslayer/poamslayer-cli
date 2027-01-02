@@ -56,10 +56,22 @@ test('workspace import checks linked runs and the report flags superseded captur
     run(['artifacts', 'capture', 'device-register']);
     draft.decisions[0].observations[0].run_id = run(['validators', 'run', 'file']).run_id;
     run(['assessments', 'put'], draft);
-    expect(run(['assessments', 'report', 'review']).pending_objectives).toBe(319);
+    const pending = { pending_objectives: 320, review: { '3.1.1[c]': 'partial_support' } };
+    expect(run(['assessments', 'report', 'review'])).toMatchObject(pending);
+    expect(run(['assessments', 'preview'], draft)).toMatchObject(pending);
+    expect(run(['assessments', 'impact', 'review'])[0].review).toBe('partial_support');
+    expect(run(['remediation', 'review', 'review']).review).toEqual(pending.review);
+    const manual = { method: 'Examine', final: true, reference: 'Register review', note: 'Compared records' };
+    const withManual = (extra: object) => ({ ...draft, decisions: [{ ...draft.decisions[0],
+      observations: [...draft.decisions[0].observations, { ...manual, ...extra }] }] });
+    expect(run(['assessments', 'preview'], withManual({}))).toMatchObject(pending);
+    const artifact = run(['artifacts', 'list'])[0];
+    expect(run(['assessments', 'preview'], withManual({ artifact_ids: [artifact.artifact_id] }))
+      .pending_objectives).toBe(319);
     run(['artifacts', 'capture', 'device-register']);
     expect(run(['assessments', 'report', 'review'])).toMatchObject({
       pending_objectives: 320, review: { '3.1.1[c]': 'recheck_evidence' },
+      review_reasons: { '3.1.1[c]': ['recheck_evidence', 'partial_support'] },
     });
     expect(run(['validations', 'list'])).toHaveLength(1);
   } finally {

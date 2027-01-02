@@ -78,7 +78,11 @@ test.each(['MET', 'NOT_MET'])('Juniper keeps enclave %s out of Research', propos
       expect(report(dir, ws, manual).review[d.objective_id]).toBe('conflicting_run');
       manual.boundary!.boundary_id = 'research';
       d.population_review = { ...target, boundary_id: 'research', population: shared.population };
-      expect(report(dir, ws, manual).review).toEqual({});
+      // Research has its own failed run against its former population.
+      expect(report(dir, ws, manual).review[d.objective_id]).toBe('review_scope_change');
+      const enclaveOnly = structuredClone(ws);
+      enclaveOnly.assurance!.runs = data.runs.filter(r => r.run_id !== second.run_id);
+      expect(report(dir, enclaveOnly, manual).review).toEqual({});
     }
 
     draft.boundary!.revision = ws.topology!.boundaries[0].revision = 2;
@@ -121,6 +125,60 @@ test.each(['MET', 'NOT_MET'])('Juniper keeps enclave %s out of Research', propos
       decision.observations[0].run_id = retest.run_id;
       expect(row()?.proposed).toBe('MET');
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('scope changes retain unresolved failures until the same check passes in current scope', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'reconcile-'));
+  try {
+    cpSync('examples/acme-precision', dir, { recursive: true });
+    const read = (file: string) => parse(readFileSync(join(dir, file + '.yaml'), 'utf8'));
+    const ws = workspaceSchema.parse({ ...read('workspace'), topology: read('topology'),
+      assurance: { requirements: [], runs: [], artifacts: [] } });
+    const data = ws.assurance!;
+    const b = ws.topology!.boundaries[0];
+    const draft = assessmentSchema.parse(read('assessment'));
+    const d = draft.decisions[0];
+    draft.decisions = [d];
+    function align() {
+      draft.boundary = { boundary_id: b.boundary_id, revision: b.revision };
+      d.population_review = { ...draft.boundary, population: b.population };
+    }
+    align();
+    const path = join(dir, 'evidence/devices.csv');
+    const original = readFileSync(path);
+    function run(id: string) {
+      const artifact = capture(dir, ws, 'device-register', false);
+      data.artifacts.push(artifact);
+      data.requirements = data.requirements.filter(r => r.request_id !== id);
+      data.requirements.push({ request_id: id, objective_id: d.objective_id, scope: draft.scope,
+        question: 'Any bytes?', validator: 'nonempty', inputs: { file: 'device-register' },
+        coverage: { ...d.population_review!, artifact_ids: [artifact.artifact_id],
+          reviewer: 'Reviewer', rationale: 'Reviewed the inventory' } });
+      data.runs.push(evaluate(dir, ws, id));
+    }
+    const review = () => report(dir, ws, draft).review[d.objective_id];
+    writeFileSync(path, '');
+    run('original');
+    expect(review()).toBe('conflicting_run');
+    b.revision++;
+    align();
+    writeFileSync(path, original);
+    run('other');
+    expect(review()).toBe('review_scope_change');
+    const other = structuredClone(b);
+    other.boundary_id = 'separate';
+    ws.topology!.boundaries.push(other);
+    draft.boundary!.boundary_id = d.population_review!.boundary_id = other.boundary_id;
+    expect(review()).toBeUndefined();
+    align();
+    run('original');
+    expect(review()).toBeUndefined();
+    expect(data.runs[0].result).toBe('fail');
+    writeFileSync(path, 'changed again');
+    expect(review()).toBe('review_scope_change');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

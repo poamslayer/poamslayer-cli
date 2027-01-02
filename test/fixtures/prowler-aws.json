@@ -1,0 +1,397 @@
+[{
+    "message": "Fixture",
+    "metadata": {
+        "event_code": "s3_bucket_public_access",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.55.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "PASS",
+    "status_detail": "Fixture",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "01a292e4-d500-74d5-be1d-574775c159d4",
+        "provider_uid": "123456789012",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "category": "s3",
+            "name": "Synthetic example",
+            "type": "Rule",
+            "type_id": 1,
+            "uid": "s3_bucket_public_access"
+        },
+        "created_time": 1797760800,
+        "created_time_dt": "2026-12-20T10:00:00Z",
+        "desc": "Fixture",
+        "title": "Synthetic example",
+        "types": [],
+        "uid": "finding-0"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "eu-west-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "bucket-0",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::demo-0"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Demo",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "123456789012",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "ou_uid": "",
+            "ou_name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "eu-west-1"
+    },
+    "remediation": {
+        "desc": "Example",
+        "references": []
+    },
+    "risk_details": "Example",
+    "time": 1797760800,
+    "time_dt": "2026-12-20T10:00:00Z",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Fixture",
+    "metadata": {
+        "event_code": "s3_bucket_public_access",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.55.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "FAIL",
+    "status_detail": "Fixture",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "01a292e4-d500-74d5-be1d-574775c159d4",
+        "provider_uid": "123456789012",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "category": "s3",
+            "name": "Synthetic example",
+            "type": "Rule",
+            "type_id": 1,
+            "uid": "s3_bucket_public_access"
+        },
+        "created_time": 1797760801,
+        "created_time_dt": "2026-12-20T10:00:01Z",
+        "desc": "Fixture",
+        "title": "Synthetic example",
+        "types": [],
+        "uid": "finding-1"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "eu-west-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "bucket-1",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::demo-1"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Demo",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "123456789012",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "ou_uid": "",
+            "ou_name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "eu-west-1"
+    },
+    "remediation": {
+        "desc": "Example",
+        "references": []
+    },
+    "risk_details": "Example",
+    "time": 1797760801,
+    "time_dt": "2026-12-20T10:00:01Z",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Fixture",
+    "metadata": {
+        "event_code": "s3_bucket_public_access",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.55.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "Suppressed",
+    "status_code": "FAIL",
+    "status_detail": "Fixture",
+    "status_id": 3,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "01a292e4-d500-74d5-be1d-574775c159d4",
+        "provider_uid": "123456789012",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "category": "s3",
+            "name": "Synthetic example",
+            "type": "Rule",
+            "type_id": 1,
+            "uid": "s3_bucket_public_access"
+        },
+        "created_time": 1797760802,
+        "created_time_dt": "2026-12-20T10:00:02Z",
+        "desc": "Fixture",
+        "title": "Synthetic example",
+        "types": [],
+        "uid": "finding-2"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "eu-west-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "bucket-2",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::demo-2"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Demo",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "123456789012",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "ou_uid": "",
+            "ou_name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "eu-west-1"
+    },
+    "remediation": {
+        "desc": "Example",
+        "references": []
+    },
+    "risk_details": "Example",
+    "time": 1797760802,
+    "time_dt": "2026-12-20T10:00:02Z",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+},{
+    "message": "Fixture",
+    "metadata": {
+        "event_code": "s3_bucket_public_access",
+        "product": {
+            "name": "Prowler",
+            "uid": "prowler",
+            "vendor_name": "Prowler",
+            "version": "5.55.0"
+        },
+        "profiles": [
+            "cloud",
+            "datetime"
+        ],
+        "tenant_uid": "",
+        "version": "1.5.0"
+    },
+    "severity_id": 3,
+    "severity": "Medium",
+    "status": "New",
+    "status_code": "MANUAL",
+    "status_detail": "Fixture",
+    "status_id": 1,
+    "unmapped": {
+        "related_url": "",
+        "categories": [],
+        "depends_on": [],
+        "related_to": [],
+        "additional_urls": [],
+        "notes": "",
+        "compliance": {},
+        "scan_id": "01a292e4-d500-74d5-be1d-574775c159d4",
+        "provider_uid": "123456789012",
+        "provider": "aws"
+    },
+    "activity_name": "Create",
+    "activity_id": 1,
+    "finding_info": {
+        "analytic": {
+            "category": "s3",
+            "name": "Synthetic example",
+            "type": "Rule",
+            "type_id": 1,
+            "uid": "s3_bucket_public_access"
+        },
+        "created_time": 1797760803,
+        "created_time_dt": "2026-12-20T10:00:03Z",
+        "desc": "Fixture",
+        "title": "Synthetic example",
+        "types": [],
+        "uid": "finding-3"
+    },
+    "resources": [
+        {
+            "cloud_partition": "aws",
+            "region": "eu-west-1",
+            "data": {
+                "details": "",
+                "metadata": {}
+            },
+            "group": {
+                "name": "s3"
+            },
+            "labels": [],
+            "name": "bucket-3",
+            "type": "AwsS3Bucket",
+            "uid": "arn:aws:s3:::demo-3"
+        }
+    ],
+    "category_name": "Findings",
+    "category_uid": 2,
+    "class_name": "Detection Finding",
+    "class_uid": 2004,
+    "cloud": {
+        "account": {
+            "name": "Demo",
+            "type": "AWS Account",
+            "type_id": 10,
+            "uid": "123456789012",
+            "labels": []
+        },
+        "org": {
+            "name": "",
+            "ou_uid": "",
+            "ou_name": "",
+            "uid": ""
+        },
+        "provider": "aws",
+        "region": "eu-west-1"
+    },
+    "remediation": {
+        "desc": "Example",
+        "references": []
+    },
+    "risk_details": "Example",
+    "time": 1797760803,
+    "time_dt": "2026-12-20T10:00:03Z",
+    "type_uid": 200401,
+    "type_name": "Detection Finding: Create"
+}]
