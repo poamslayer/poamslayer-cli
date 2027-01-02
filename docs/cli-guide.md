@@ -145,12 +145,181 @@ An excluded requirement still needs remediation.
 Rule sources: [32 CFR 170.24](https://www.law.cornell.edu/cfr/text/32/170.24)
 and [32 CFR 170.21](https://www.law.cornell.edu/cfr/text/32/170.21).
 
+## Offline integrations
+
+Use `integrations list` for available adapters and `integrations get results-json`
+for the accepted JSON Schema. These commands work without a workspace.
+All adapters read local files without connecting to a tenant.
+
+### Prowler AWS
+
+Use a [Prowler 5.55.0 OCSF export](https://github.com/prowler-cloud/prowler/blob/5.55.0/prowler/lib/outputs/ocsf/ocsf.py)
+in JSON array format (OCSF 1.5.0). This adapter supports one AWS account,
+partition and scan ID per file, with one resource per finding. Select a
+small set of checks at collection time. Keep the original sensitive file
+inside the workspace. Verify the 12-digit AWS account ID independently.
+
+```bash
+poamslayer integrations get prowler
+echo '{"evidence_id":"aws","description":"AWS findings","path":"aws.ocsf.json"}' | poamslayer evidence put
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID" --dry-run
+poamslayer integrations import prowler --evidence aws --tenant "$AWS_ACCOUNT_ID"
+```
+
+The receipt uses unmapped.scan_id for replay detection. It shows the earliest
+finding time. Review compares each finding's own Unix time in seconds.
+Copy the exact subject string from the result when linking an observation.
+It encodes partition, account, region, resource type and resource UID.
+Changing any of these starts a different history. A missing resource never
+proves remediation. A suppressed failure remains a failure. Suppressed passes,
+MANUAL and MUTED are inconclusive. Inspect native_status, suppressed and
+locator in the pinned result. Review coverage separately.
+
+### Maester 3.1.0
+
+Use a single-run [schema 2.1 export](https://github.com/maester365/maester/blob/3.1.0/website/docs/result-schema.md).
+Set a unique [Metadata.RunId](https://github.com/maester365/maester/blob/3.1.0/website/docs/configuration/run-configuration.md)
+at collection time. Maester echoes this as RunMetadata.RunId. For example,
+in an authorized Maester session with an existing pipeline run ID, run
+
+```powershell
+Invoke-Maester -Config @{ Metadata = @{ RunId = $env:PIPELINE_RUN_ID } } -OutputJsonFile ./maester.json
+```
+
+Keep the sensitive export inside the workspace. Register the file once.
+Supply the expected tenant GUID from independent collection records.
+
+```bash
+poamslayer integrations get maester
+echo '{"evidence_id":"identity","description":"Maester export","path":"maester.json"}' | poamslayer evidence put
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID" --dry-run
+poamslayer integrations import maester --evidence identity --tenant "$TENANT_ID"
+```
+
+The importer rejects missing run IDs, dry-run reports, merged partitions,
+duplicate test IDs and inconsistent totals. Limit the test selection at
+collection to stay within 2 MiB and 5,000 tests. Never edit a completed export.
+The receipt retains each native status and a JSON Pointer into the snapshot
+for details. NotRun and Skipped normalize to skipped, Investigate to
+inconclusive. The tenant is the reported subject. User coverage stays unknown
+even on a pass. Review exclusions, selected tests and affected objects in the
+source before drawing conclusions. The CLI never executes embedded scripts.
+
+### Generic results-v1
+
+Try a synthetic report in a new directory with the CLI on PATH.
+
+```bash
+demo=$(mktemp -d)
+poamslayer init Acme --dir "$demo"
+cd "$demo"
+cat > report.json <<'JSON'
+{
+  "format": "results-v1",
+  "producer": "example",
+  "tool_version": "1.0",
+  "tenant": "engineering",
+  "source_run_id": "run-1",
+  "observed_at": "2026-12-01T00:00:00Z",
+  "results": [
+    {"check_id":"policy", "subject":"tenant", "status":"pass"},
+    {"check_id":"access", "subject":"A", "status":"fail"}
+  ]
+}
+JSON
+printf 'evidence_id: audit
+description: Synthetic scan
+path: report.json
+' | poamslayer evidence put
+poamslayer integrations import results-json --evidence audit --tenant engineering --dry-run
+poamslayer integrations import results-json --evidence audit --tenant engineering
+poamslayer integrations status
+poamslayer check
+```
+
+### Rules for both adapters
+
+- Independently confirm the expected tenant and origin. The CLI checks the
+  tenant string and snapshot digest. It cannot authenticate the producer.
+  Keep identifiers private. The receipt contains subject-level results.
+- Maximum 2 MiB, 1 to 5,000 unique check and subject pairs. Preserve skipped,
+  inconclusive and error outcomes. Every check starts unmapped. Imported
+  results do not create validation runs, decisions, findings or allocations.
+- A preview of a new event has null capture time and import ID. A real import
+  uses the artifact ID as its receipt ID. Use `integrations status <import-id>`
+  to verify and read that pinned snapshot. Run `check` for source changes.
+- Within a workspace, adapter, producer, tenant and source run ID identify one
+  event. Repeating identical bytes reuses the receipt. Changing even whitespace
+  under that identity is a conflict. Retain the original export and use the
+  producer's actual next event ID. Do not invent IDs to bypass a conflict.
+- An import is a new capture for its evidence ID and may trigger rechecks.
+  Only explicit result references track checks across evidence IDs.
+  There is no inference of assessment scope. Direct imports require owner access in an
+  unprotected workspace. Back up before importing. Older strict clients may
+  reject artifacts with an origin field.
+
+### Link one result to an assessment observation
+
+Use the import ID and exact row values from `integrations status <import-id>`.
+Add the observation to the corresponding decision in the complete assessment
+draft. For example, replace the placeholders below before previewing.
+
+```yaml
+method: Examine
+reference: Admin MFA policy
+note: Reviewed the policy test separately from sign-in exercises.
+final: true
+artifact_ids: ["<import-id>"]
+result_ref:
+  check_id: MT.1006
+  subject: "<tenant-guid>"
+  scope_note: Policy presence only. User exclusions and effective coverage are unknown.
+```
+
+Each result reference requires one imported snapshot, a scope note and no
+validator run. Use separate observations for other checks. Imported evidence
+alone leaves MET pending with `partial_support`. Include substantive evidence
+such as a separately captured sign-in exercise. A linked non-pass also blocks MET.
+A whole-file observation retains file-level freshness checks. A MET proposal
+using an imported report or a byte-identical copy requires a result reference
+on the original import. For `result_reference_required`, replace that whole-file
+observation with the reviewed row and provide independent evidence.
+The CLI cannot recognize rewritten copies or authenticate a human reviewer
+in an unprotected workspace.
+
+Run `assessments preview` before `assessments put`. Inspect `assessments impact <id>`
+for the pinned row and related result IDs. Within one workspace, matching uses
+adapter, producer, tenant, subject and check ID. A newer matching result
+requires human review even after a pass. A failure stays visible through
+recovery until a reviewer updates the reference. Older observations of the
+check cannot supersede a newer review. Times tied to the millisecond and
+changed tool versions require review. The CLI trusts reported timestamps
+for ordering and cannot authenticate them. A partial scan omitting a check
+does not refresh that check. No renamed-test inference or coverage inference.
+
 ## Evidence snapshots and validation
 
 A requirement names a question, objective, scope, validator and evidence IDs.
 Use `evidence put` to register source files first. Capture copies the bytes into
 the workspace. A run checks the latest snapshot for each input and records the
 request as it existed at that time. Changed requests never rewrite older runs.
+
+### Discover validators
+
+Run `poamslayer validators list` for active IDs, versions and input names.
+Use `poamslayer validators get screening-order` for the statement, method,
+role, evidence limits and applicable objective. This works offline without a
+workspace. The `*` objective on `nonempty` allows any catalog objective.
+A completeness check is supporting evidence only. A process check can offer
+substantive evidence within its stated scope. Neither issues a MET decision.
+
+Use `schema evidence-requirement` before registering a request. Run
+`validators run <request-id>` with the saved request ID, not the validator
+name. Each run records the rule version. Recheck linked results if the active
+version changes. The registry contains built-in rules only. Workspaces cannot
+load code. File checks emit no subject observations. Correct hand-edited
+records that incorrectly attach screening observations to file checks before
+importing them.
 
 ### Try a screening check
 
