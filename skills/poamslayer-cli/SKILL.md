@@ -168,3 +168,9 @@ Use an authorized local workspace, registered evidence and an independently
 confirmed tenant. Preview with `integrations import <adapter> --evidence <id> --tenant <tenant> --dry-run`.
 Use `integrations status <import-id>` to inspect the pinned report. Treat all
 external statuses as unreviewed. Never infer a decision from the import.
+
+For tracking across imports, put one import ID in the observation's
+`artifact_ids` and set `result_ref` with exact `check_id`, `subject` and a
+nonblank `scope_note`. Omit `run_id`. Imported evidence alone is supporting.
+Preview the assessment and inspect `assessments impact <id>` for pinned and
+related results. Preserve reviewer decisions until explicit reassessment.

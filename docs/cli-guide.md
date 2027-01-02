@@ -229,10 +229,45 @@ poamslayer check
   under that identity is a conflict. Retain the original export and use the
   producer's actual next event ID. Do not invent IDs to bypass a conflict.
 - An import is a new capture for its evidence ID and may trigger rechecks.
-  Separate evidence IDs are independent. No cross-file change detection or
-  inference of assessment scope. Direct imports require owner access in an
+  Only explicit result references track checks across evidence IDs.
+  There is no inference of assessment scope. Direct imports require owner access in an
   unprotected workspace. Back up before importing. Older strict clients may
   reject artifacts with an origin field.
+
+### Link one result to an assessment observation
+
+Use the import ID and exact row values from `integrations status <import-id>`.
+Add the observation to the corresponding decision in the complete assessment
+draft. For example, replace the placeholders below before previewing.
+
+```yaml
+method: Examine
+reference: Admin MFA policy
+note: Reviewed the policy test separately from sign-in exercises.
+final: true
+artifact_ids: ["<import-id>"]
+result_ref:
+  check_id: MT.1006
+  subject: "<tenant-guid>"
+  scope_note: Policy presence only. User exclusions and effective coverage are unknown.
+```
+
+Each result reference requires one imported snapshot, a scope note and no
+validator run. Use separate observations for other checks. Imported evidence
+alone leaves MET pending with `partial_support`. Include substantive evidence
+such as a separately captured sign-in exercise. A linked non-pass also blocks MET.
+A whole-file observation retains file-level freshness checks. It never gains
+cross-file tracking automatically.
+
+Run `assessments preview` before `assessments put`. Inspect `assessments impact <id>`
+for the pinned row and related result IDs. Within one workspace, matching uses
+adapter, producer, tenant, subject and check ID. A newer matching result
+requires human review even after a pass. A failure stays visible through
+recovery until a reviewer updates the reference. Older observations of the
+check cannot supersede a newer review. Times tied to the millisecond and
+changed tool versions require review. The CLI trusts reported timestamps
+for ordering and cannot authenticate them. A partial scan omitting a check
+does not refresh that check. No renamed-test inference or coverage inference.
 
 ## Evidence snapshots and validation
 

@@ -24,9 +24,13 @@ export const decision = z.strictObject({
   reviewer: text, rationale: text,
   observations: z.array(z.strictObject({
     observation_id: text.optional(), method: z.enum(methodology.methods), reference: text, note: text,
+    result_ref: z.strictObject({ check_id: text, subject: text, scope_note: text }).optional(),
     artifact_ids: uniqueList(text, 1).optional(), final: z.boolean(), run_id: text.optional(),
   })),
 }).superRefine((d, ctx) => {
+  if (d.observations.some(o => o.result_ref && (o.run_id || o.artifact_ids?.length !== 1))) {
+    ctx.addIssue({ code: 'custom', message: 'A result reference requires one artifact and no validator run' });
+  }
   if (d.proposed !== 'N_A' && !d.observations.length) {
     ctx.addIssue({ code: 'custom', message: 'Record an observation for this decision' });
   }
